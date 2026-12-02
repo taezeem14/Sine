@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:just_audio/just_audio.dart';
@@ -96,9 +97,13 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   bool _eqEnabled = false;
   double _bassBoost = 0.0;
+  double _vocalBoost = 0.0;
   String _currentPreset = 'Flat';
+  static const MethodChannel _dspChannel = MethodChannel('com.taezeem.spotify_newpipe/dsp');
   final Map<int, double> _userCustomBandGains = {0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0};
   final Map<int, double> _appliedHardwareBandGains = {};
+
+  double get vocalBoost => _vocalBoost;
 
   int _lastEqSyncedPlayRequestId = -1;
   bool _isSyncingDsp = false;
@@ -987,15 +992,24 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       if (_bassBoost > 0) {
         maxBoost += (_bassBoost * 4.5);
       }
+      if (_vocalBoost > 0) {
+        maxBoost += (_vocalBoost * 3.8);
+      }
+      if (_bassExciter > 0) {
+        maxBoost += (_bassExciter * 2.2);
+      }
+      if (_spatializer > 0) {
+        maxBoost += (_spatializer * 1.4);
+      }
     }
 
     if (maxBoost > 1.5) {
-      // Gentle logarithmic preamp headroom (-0.0 to -2.8 dB max) so enabling EQ stays punchy and rich
-      // without sounding noticeably quieter than bypass.
-      final excessDb = (maxBoost - 1.5).clamp(0.0, 10.5);
-      final attenuationDb = (excessDb * 0.26).clamp(0.0, 2.8);
+      // Gentle logarithmic preamp headroom (-0.0 to -3.2 dB max) so enabling EQ stays punchy and rich
+      // without sounding noticeably quieter than bypass or clipping heavy bass + vocal combos.
+      final excessDb = (maxBoost - 1.5).clamp(0.0, 12.5);
+      final attenuationDb = (excessDb * 0.25).clamp(0.0, 3.2);
       final linearFactor = math.pow(10.0, -attenuationDb / 20.0).toDouble();
-      _headroomAttenuation = (linearFactor * pitchSpeedHeadroom).clamp(0.68, 1.0);
+      _headroomAttenuation = (linearFactor * pitchSpeedHeadroom).clamp(0.66, 1.0);
     } else {
       _headroomAttenuation = pitchSpeedHeadroom;
     }
@@ -1015,6 +1029,9 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     String? preset,
     Map<int, double>? customGains,
     double? bassBoost,
+    double? vocalBoost,
+    double? bassExciter,
+    double? spatializer,
   }) async {
     if (enabled != null) _eqEnabled = enabled;
     if (preset != null) _currentPreset = preset;
@@ -1024,11 +1041,19 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         ..addAll(customGains);
     }
     if (bassBoost != null) _bassBoost = bassBoost.clamp(0.0, 1.0);
+    if (vocalBoost != null) _vocalBoost = vocalBoost.clamp(0.0, 1.0);
+    if (bassExciter != null) _bassExciter = bassExciter.clamp(0.0, 1.0);
+    if (spatializer != null) _spatializer = spatializer.clamp(0.0, 1.0);
     await _scheduleDspSync(forceRebind: false);
   }
 
   Future<void> setBassBoost(double gain) async {
     _bassBoost = gain.clamp(0.0, 1.0);
+    await _scheduleDspSync(forceRebind: false);
+  }
+
+  Future<void> setVocalBoost(double gain) async {
+    _vocalBoost = gain.clamp(0.0, 1.0);
     await _scheduleDspSync(forceRebind: false);
   }
 
@@ -1078,6 +1103,103 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     return sixBandGains[count - 1];
   }
 
+  static double _logBell(double freqHz, double centerHz, double sigmaOctaves) {
+    final distOctaves = math.log(freqHz / centerHz) / math.ln2;
+    return math.exp(-(distOctaves * distOctaves) / (2.0 * sigmaOctaves * sigmaOctaves));
+  }
+
+  /// Frequency-domain shaping for Hearth Bass, Harmonic Bass Exciter, Vocal Clarity,
+  /// and 3D Soundstage — isolating sub-bass weight cleanly from 230-350 Hz mud so
+  /// bass hits deeper while vocals remain crisp and forward.
+  @visibleForTesting
+  static double computeAcousticEnhancementDb(
+    double hwCenterFreqHz, {
+    double bassBoost = 0.0,
+    double vocalBoost = 0.0,
+    double bassExciter = 0.0,
+    double spatializer = 0.0,
+  }) {
+    final freq = hwCenterFreqHz.clamp(20.0, 20000.0);
+    double deltaDb = 0.0;
+
+    final clampedBass = bassBoost.clamp(0.0, 1.0);
+    if (clampedBass > 0.0) {
+      // Deep Hearth sub-bass chest punch (~58 Hz) + tight kick punch (~130 Hz)
+      final subPunch = 6.8 * clampedBass * _logBell(freq, 58.0, 0.72);
+      final bodyPunch = 2.4 * clampedBass * _logBell(freq, 130.0, 0.50);
+      // Anti-mud carve (~280 Hz) prevents bloated low-mids from masking vocals
+      final antiMud = -1.8 * clampedBass * _logBell(freq, 280.0, 0.45);
+      deltaDb += subPunch + bodyPunch + antiMud;
+    }
+
+    final clampedExciter = bassExciter.clamp(0.0, 1.0);
+    if (clampedExciter > 0.0) {
+      final subWarmth = 2.2 * clampedExciter * _logBell(freq, 65.0, 0.65);
+      final upperHarmonics = 3.0 * clampedExciter * _logBell(freq, 155.0, 0.55);
+      final transientBite = 1.5 * clampedExciter * _logBell(freq, 2200.0, 0.65);
+      deltaDb += subWarmth + upperHarmonics + transientBite;
+    }
+
+    final clampedVocal = vocalBoost.clamp(0.0, 1.0);
+    if (clampedVocal > 0.0) {
+      final mudCarve = -2.2 * clampedVocal * _logBell(freq, 300.0, 0.50);
+      final vocalBody = 2.8 * clampedVocal * _logBell(freq, 1000.0, 0.58);
+      final vocalPresence = 4.4 * clampedVocal * _logBell(freq, 2850.0, 0.68);
+      final vocalAir = freq >= 4500.0
+          ? 2.6 * clampedVocal * ((math.log(freq / 4500.0) / math.log(15000.0 / 4500.0)).clamp(0.0, 1.0))
+          : 0.0;
+      deltaDb += mudCarve + vocalBody + vocalPresence + vocalAir;
+    }
+
+    final clampedSpatial = spatializer.clamp(0.0, 1.0);
+    if (clampedSpatial > 0.0) {
+      final airShimmer = 2.2 * clampedSpatial * _logBell(freq, 12000.0, 0.80);
+      final upperStage = 1.0 * clampedSpatial * _logBell(freq, 2400.0, 0.60);
+      final centerDip = -0.8 * clampedSpatial * _logBell(freq, 420.0, 0.50);
+      deltaDb += airShimmer + upperStage + centerDip;
+    }
+
+    return deltaDb;
+  }
+
+  /// Combines log-interpolated 6-band curve with Hearth Bass, Vocal Clarity, Exciter & Spatializer.
+  static double computeHardwareTargetGain(
+    double hwCenterFreqHz,
+    List<double> sixBandGains, {
+    double bassBoost = 0.0,
+    double vocalBoost = 0.0,
+    double bassExciter = 0.0,
+    double spatializer = 0.0,
+  }) {
+    final base = interpolateSixBandGain(hwCenterFreqHz, sixBandGains);
+    return base +
+        computeAcousticEnhancementDb(
+          hwCenterFreqHz,
+          bassBoost: bassBoost,
+          vocalBoost: vocalBoost,
+          bassExciter: bassExciter,
+          spatializer: spatializer,
+        );
+  }
+
+  Future<void> _syncNativeDsp({required bool shouldEnableEq}) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      final bassEnabled = shouldEnableEq && _bassBoost > 0.0;
+      final bassStrength = bassEnabled ? (_bassBoost * 850.0).round().clamp(0, 1000) : 0;
+      final virtualizerEnabled = shouldEnableEq && _spatializer > 0.0;
+      final virtualizerStrength = virtualizerEnabled ? (_spatializer * 750.0).round().clamp(0, 1000) : 0;
+      await _dspChannel.invokeMethod('configureNativeDsp', {
+        'bassEnabled': bassEnabled,
+        'bassStrength': bassStrength,
+        'virtualizerEnabled': virtualizerEnabled,
+        'virtualizerStrength': virtualizerStrength,
+      });
+    } catch (_) {
+      // Ignored safely in unit tests or unsupported desktop/legacy runtimes
+    }
+  }
+
   /// Serialized single-writer DSP sync queue. Prevents concurrent track/session/UI calls
   /// from interleaving or overriding newer EQ curves with stale futures.
   Future<void> _scheduleDspSync({bool forceRebind = false}) {
@@ -1119,15 +1241,19 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     try {
       final bool isPitchOrSpeedShifted =
           (_activeSpeed - 1.0).abs() > 0.005 || (_activePitch - 1.0).abs() > 0.005;
-      if (_bassBoost > 0.0 && shouldEnableEq) {
+      if ((_bassBoost > 0.0 || _vocalBoost > 0.0) && shouldEnableEq) {
         final targetGain = isPitchOrSpeedShifted ? (_bassBoost * 2.5) : (_bassBoost * 3.5);
+        final vocalLoudness = isPitchOrSpeedShifted ? (_vocalBoost * 0.8) : (_vocalBoost * 1.4);
+        final effectiveGain = math.min(4.2, targetGain + vocalLoudness);
         await _loudnessEnhancer.setEnabled(true).catchError((_) {});
-        await _loudnessEnhancer.setTargetGain(targetGain).catchError((_) {});
+        await _loudnessEnhancer.setTargetGain(effectiveGain).catchError((_) {});
       } else {
         await _loudnessEnhancer.setTargetGain(0.0).catchError((_) {});
         await _loudnessEnhancer.setEnabled(false).catchError((_) {});
       }
     } catch (_) {}
+
+    await _syncNativeDsp(shouldEnableEq: shouldEnableEq);
 
     // 2. If disabled, push disabled state and recalculate headroom
     if (!shouldEnableEq) {
@@ -1165,10 +1291,6 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         final maxDb = params.maxDecibels;
         double clampGain(double g) => g.clamp(minDb, maxDb);
 
-        // Deep, punchy, rich Hearth Bass boost (pure hardware low-shelf harmonics)
-        final bassAdd = _bassBoost * 9.0;
-        final lowMidAdd = _bassBoost * 4.5;
-
         // Read live state fields rather than a stale closure parameter
         final activePreset = _currentPreset;
         final lowerPreset = activePreset.toLowerCase().trim();
@@ -1183,24 +1305,26 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         }
 
         for (int i = 0; i < n; i++) {
-          final hwFreq = bands[i].centerFrequency;
-          var g = hwFreq > 0
-              ? interpolateSixBandGain(hwFreq, sixBandTarget)
-              : sixBandTarget[((i / (n > 1 ? (n - 1) : 1)) * (sixBandTarget.length - 1))
+          final hwFreq = bands[i].centerFrequency > 0
+              ? bands[i].centerFrequency
+              : uiBandCenterFrequenciesHz[((i / (n > 1 ? (n - 1) : 1)) * (uiBandCenterFrequenciesHz.length - 1))
                   .round()
-                  .clamp(0, sixBandTarget.length - 1)];
-          if (i == 0) {
-            g += bassAdd;
-          } else if (i == 1) {
-            g += lowMidAdd;
-          }
+                  .clamp(0, uiBandCenterFrequenciesHz.length - 1)];
+          final g = computeHardwareTargetGain(
+            hwFreq,
+            sixBandTarget,
+            bassBoost: _bassBoost,
+            vocalBoost: _vocalBoost,
+            bassExciter: _bassExciter,
+            spatializer: _spatializer,
+          );
           final finalGain = clampGain(g);
           _appliedHardwareBandGains[i] = finalGain;
           await bands[i].setGain(finalGain);
         }
 
         await _updateHeadroomGain();
-        debugPrint('[AudioHandler] Equalizer preset "$activePreset" synced cleanly ($n hardware bands, session=${_player.androidAudioSessionId}, forceRebind=$forceRebind)');
+        debugPrint('[AudioHandler] Equalizer preset "$activePreset" synced cleanly ($n hardware bands, bass=${(_bassBoost * 100).toInt()}%, vocal=${(_vocalBoost * 100).toInt()}%, session=${_player.androidAudioSessionId}, forceRebind=$forceRebind)');
         return;
       } catch (e) {
         if (attempt < 4) {

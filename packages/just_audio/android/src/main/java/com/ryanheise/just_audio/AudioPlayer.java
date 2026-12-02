@@ -3,8 +3,10 @@ package com.ryanheise.just_audio;
 import android.content.Context;
 import android.media.AudioManager;
 import android.media.audiofx.AudioEffect;
+import android.media.audiofx.BassBoost;
 import android.media.audiofx.Equalizer;
 import android.media.audiofx.LoudnessEnhancer;
+import android.media.audiofx.Virtualizer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -67,6 +69,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -77,6 +80,11 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     static final String TAG = "AudioPlayer";
 
     private static Random random = new Random();
+    private static final List<WeakReference<AudioPlayer>> activePlayers = new ArrayList<WeakReference<AudioPlayer>>();
+    private static volatile boolean sineNativeBassEnabled = false;
+    private static volatile int sineNativeBassStrength = 0;
+    private static volatile boolean sineVirtualizerEnabled = false;
+    private static volatile int sineVirtualizerStrength = 0;
 
     private final Context context;
     private final MethodChannel methodChannel;
@@ -108,6 +116,9 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private final Map<Short, Short> savedEqBandLevels = new HashMap<Short, Short>();
     private Boolean savedLoudnessEnabled = null;
     private Integer savedLoudnessGainMb = null;
+    private BassBoost sineBassBoost;
+    @SuppressWarnings("deprecation")
+    private Virtualizer sineVirtualizer;
     private int lastPlaylistLength = 0;
     private Map<String, Object> pendingPlaybackEvent;
 
@@ -213,6 +224,9 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 livePlaybackSpeedControl = builder.build();
             }
         }
+        synchronized (activePlayers) {
+            activePlayers.add(new WeakReference<AudioPlayer>(this));
+        }
     }
 
     private void startWatchingBuffer() {
@@ -276,6 +290,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 audioEffectsMap.put(type, audioEffect);
             }
         }
+        applySineNativeDsp();
         enqueuePlaybackEvent();
     }
 
@@ -779,6 +794,109 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             it.remove();
         }
         audioEffectsMap.clear();
+        releaseSineNativeDsp();
+    }
+
+    public static synchronized void setSineDspTuning(
+        boolean bassEnabled,
+        int bassStrength,
+        boolean virtualizerEnabled,
+        int virtualizerStrength
+    ) {
+        sineNativeBassEnabled = bassEnabled;
+        sineNativeBassStrength = Math.max(0, Math.min(1000, bassStrength));
+        sineVirtualizerEnabled = virtualizerEnabled;
+        sineVirtualizerStrength = Math.max(0, Math.min(1000, virtualizerStrength));
+
+        final List<AudioPlayer> snapshot = new ArrayList<AudioPlayer>();
+        synchronized (activePlayers) {
+            for (Iterator<WeakReference<AudioPlayer>> it = activePlayers.iterator(); it.hasNext();) {
+                AudioPlayer ref = it.next().get();
+                if (ref == null) {
+                    it.remove();
+                } else {
+                    snapshot.add(ref);
+                }
+            }
+        }
+        for (final AudioPlayer ap : snapshot) {
+            ap.handler.post(ap::applySineNativeDsp);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applySineNativeDsp() {
+        if (audioSessionId == null || audioSessionId == 0) {
+            return;
+        }
+        final int sessionId = audioSessionId;
+        try {
+            if (sineNativeBassEnabled && sineNativeBassStrength > 0) {
+                if (sineBassBoost == null) {
+                    try {
+                        sineBassBoost = new BassBoost(1000, sessionId);
+                    } catch (Throwable ignored) {
+                        sineBassBoost = new BassBoost(0, sessionId);
+                    }
+                }
+                if (sineBassBoost.getStrengthSupported()) {
+                    short strength = (short) Math.max(0, Math.min(1000, sineNativeBassStrength));
+                    sineBassBoost.setStrength(strength);
+                }
+                sineBassBoost.setEnabled(true);
+            } else if (sineBassBoost != null) {
+                if (sineBassBoost.getStrengthSupported()) {
+                    sineBassBoost.setStrength((short) 0);
+                }
+                sineBassBoost.setEnabled(false);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "Error configuring native BassBoost on session " + sessionId + ": " + e);
+        }
+
+        try {
+            if (sineVirtualizerEnabled && sineVirtualizerStrength > 0) {
+                if (sineVirtualizer == null) {
+                    try {
+                        sineVirtualizer = new Virtualizer(1000, sessionId);
+                    } catch (Throwable ignored) {
+                        sineVirtualizer = new Virtualizer(0, sessionId);
+                    }
+                }
+                if (sineVirtualizer.getStrengthSupported()) {
+                    short vStrength = (short) Math.max(0, Math.min(1000, sineVirtualizerStrength));
+                    sineVirtualizer.setStrength(vStrength);
+                }
+                sineVirtualizer.setEnabled(true);
+            } else if (sineVirtualizer != null) {
+                if (sineVirtualizer.getStrengthSupported()) {
+                    sineVirtualizer.setStrength((short) 0);
+                }
+                sineVirtualizer.setEnabled(false);
+            }
+        } catch (Throwable e) {
+            Log.w(TAG, "Error configuring native Virtualizer on session " + sessionId + ": " + e);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void releaseSineNativeDsp() {
+        if (sineBassBoost != null) {
+            try {
+                sineBassBoost.setEnabled(false);
+                sineBassBoost.release();
+            } catch (Throwable ignored) {
+            }
+            sineBassBoost = null;
+        }
+        if (sineVirtualizer != null) {
+            try {
+                sineVirtualizer.setEnabled(false);
+                sineVirtualizer.release();
+            } catch (Throwable ignored) {
+            }
+            sineVirtualizer = null;
+        }
     }
 
     private DataSource.Factory buildDataSourceFactory(Map<?, ?> headers) {
@@ -1167,6 +1285,14 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     }
 
     public void dispose() {
+        synchronized (activePlayers) {
+            for (Iterator<WeakReference<AudioPlayer>> it = activePlayers.iterator(); it.hasNext();) {
+                AudioPlayer ref = it.next().get();
+                if (ref == null || ref == this) {
+                    it.remove();
+                }
+            }
+        }
         if (processingState == ProcessingState.loading) {
             abortExistingConnection(true);
         }

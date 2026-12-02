@@ -4,6 +4,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
+import '../widgets/dsp_studio_controls.dart';
 import '../widgets/spotify_graph_equalizer.dart';
 
 class SoundShapingSheet extends StatefulWidget {
@@ -28,14 +29,36 @@ class SoundShapingSheet extends StatefulWidget {
 
 class _SoundShapingSheetState extends State<SoundShapingSheet> {
   double? _draggingBassBoost;
-  DateTime _lastBassSent = DateTime.fromMillisecondsSinceEpoch(0);
+  double? _draggingVocalBoost;
+  double? _draggingBassExciter;
+  double? _draggingSpatializer;
+  final DspDragThrottler _dspThrottler = DspDragThrottler();
   bool _isDraggingGraph = false;
+
+  void _clearLocalDrags() {
+    if (_draggingBassBoost != null ||
+        _draggingVocalBoost != null ||
+        _draggingBassExciter != null ||
+        _draggingSpatializer != null) {
+      setState(() {
+        _draggingBassBoost = null;
+        _draggingVocalBoost = null;
+        _draggingBassExciter = null;
+        _draggingSpatializer = null;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final player = context.read<PlayerProvider>();
     final eqEnabled = context.select<PlayerProvider, bool>((p) => p.eqEnabled);
     final bassBoost = context.select<PlayerProvider, double>((p) => p.bassBoost);
+    final vocalBoost = context.select<PlayerProvider, double>((p) => p.vocalBoost);
+    final bassExciter =
+        context.select<PlayerProvider, double>((p) => p.bassExciterLevel);
+    final spatializer =
+        context.select<PlayerProvider, double>((p) => p.spatializerLevel);
     final isolationMode = context.select<PlayerProvider, IsolationMode>((p) => p.isolationMode);
     final isLoadingStem = context.select<PlayerProvider, bool>((p) => p.isLoadingStem);
     final stemStatusBadgeText = context.select<PlayerProvider, String?>((p) => p.stemStatusBadgeText);
@@ -43,6 +66,9 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
     final speed = context.select<PlayerProvider, double>((p) => p.speed);
     final volumeNormEnabled = context.select<PlayerProvider, bool>((p) => p.isLoudnessNormalizationEnabled);
     final activeBass = (_draggingBassBoost ?? bassBoost).clamp(0.0, 1.0);
+    final activeVocal = (_draggingVocalBoost ?? vocalBoost).clamp(0.0, 1.0);
+    final activeExciter = (_draggingBassExciter ?? bassExciter).clamp(0.0, 1.0);
+    final activeSpatial = (_draggingSpatializer ?? spatializer).clamp(0.0, 1.0);
     final accent = Theme.of(context).colorScheme.primary;
     final isOled = EmberTheme.isOled(context);
 
@@ -112,9 +138,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                     children: [
                       TextButton(
                         onPressed: () {
-                          setState(() {
-                            _draggingBassBoost = null;
-                          });
+                          _clearLocalDrags();
                           player.resetEqualizer();
                           player.setPitchSemitones(0);
                         },
@@ -253,54 +277,77 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
               ],
               const SizedBox(height: 18),
 
-              // Bass Boost / Sub-Warmth Slider
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Hearth Bass Boost',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text('${(activeBass * 100).toInt()}%', style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.bold)),
-                ],
+              // Mastering Profiles + Hearth Bass, Vocal Clarity, Exciter & 3D Stage
+              MasteringProfileChipBar(onProfileApplied: _clearLocalDrags),
+              const SizedBox(height: 12),
+
+              DspEffectSliderRow(
+                title: 'Hearth Bass Boost',
+                subtitle: 'Hardware sub-bass < 110 Hz + clean low punch',
+                icon: Icons.speaker_rounded,
+                value: activeBass,
+                onChanged: (val) {
+                  setState(() => _draggingBassBoost = val);
+                  _dspThrottler.send('bass', val, player.setBassBoost);
+                },
+                onChangeEnd: (val) {
+                  setState(() => _draggingBassBoost = null);
+                  player.setBassBoost(val);
+                },
               ),
-              SliderTheme(
-                data: SliderTheme.of(context).copyWith(
-                  trackHeight: 4,
-                  activeTrackColor: accent,
-                  thumbColor: accent,
-                  inactiveTrackColor: EmberColors.outlineVariant.withValues(alpha: 0.4),
-                ),
-                child: Slider(
-                  value: activeBass,
-                  min: 0.0,
-                  max: 1.0,
-                  onChanged: (val) {
-                    setState(() => _draggingBassBoost = val);
-                    final now = DateTime.now();
-                    if (now.difference(_lastBassSent).inMilliseconds >= 50) {
-                      _lastBassSent = now;
-                      player.setBassBoost(val);
-                    }
-                  },
-                  onChangeEnd: (val) {
-                    setState(() => _draggingBassBoost = null);
-                    player.setBassBoost(val);
-                  },
-                ),
+              DspEffectSliderRow(
+                title: 'Vocal Clarity & Presence',
+                subtitle: '290 Hz anti-mud carve + 2.8 kHz presence & air',
+                icon: Icons.mic_rounded,
+                value: activeVocal,
+                onChanged: (val) {
+                  setState(() => _draggingVocalBoost = val);
+                  _dspThrottler.send('vocal', val, player.setVocalBoost);
+                },
+                onChangeEnd: (val) {
+                  setState(() => _draggingVocalBoost = null);
+                  player.setVocalBoost(val);
+                },
+              ),
+              DspEffectSliderRow(
+                title: 'Harmonic Bass Exciter',
+                subtitle: '80-220 Hz upper-bass warmth & sub harmonics',
+                icon: Icons.bolt_rounded,
+                value: activeExciter,
+                onChanged: (val) {
+                  setState(() => _draggingBassExciter = val);
+                  _dspThrottler.send('exciter', val, player.setBassExciterLevel);
+                },
+                onChangeEnd: (val) {
+                  setState(() => _draggingBassExciter = null);
+                  player.setBassExciterLevel(val);
+                },
+              ),
+              DspEffectSliderRow(
+                title: '3D Soundstage',
+                subtitle: 'Hardware Virtualizer + stereo air projection',
+                icon: Icons.surround_sound_rounded,
+                value: activeSpatial,
+                onChanged: (val) {
+                  setState(() => _draggingSpatializer = val);
+                  _dspThrottler.send('spatial', val, player.setSpatializerLevel);
+                },
+                onChangeEnd: (val) {
+                  setState(() => _draggingSpatializer = null);
+                  player.setSpatializerLevel(val);
+                },
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               const Divider(color: EmberColors.outlineVariant, height: 1),
               const SizedBox(height: 14),
 
               // Spotify-Style Interactive Graph Equalizer & Presets
               SpotifyGraphEqualizer(
+                liveBassBoost: activeBass,
+                liveVocalBoost: activeVocal,
+                liveBassExciter: activeExciter,
+                liveSpatializer: activeSpatial,
                 onDragStateChanged: (dragging) {
                   if (_isDraggingGraph != dragging) {
                     setState(() => _isDraggingGraph = dragging);

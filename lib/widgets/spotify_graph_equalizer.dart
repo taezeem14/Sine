@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/player_provider.dart';
+import '../services/audio_handler.dart';
 import '../theme/ember_theme.dart';
 
 class SpotifyEqPreset {
@@ -21,10 +23,20 @@ class SpotifyEqPreset {
 
 class SpotifyGraphEqualizer extends StatefulWidget {
   final ValueChanged<bool>? onDragStateChanged;
+  final double? liveBassBoost;
+  final double? liveVocalBoost;
+  final double? liveBassExciter;
+  final double? liveSpatializer;
+  final Widget? belowGraphChild;
 
   const SpotifyGraphEqualizer({
     super.key,
     this.onDragStateChanged,
+    this.liveBassBoost,
+    this.liveVocalBoost,
+    this.liveBassExciter,
+    this.liveSpatializer,
+    this.belowGraphChild,
   });
 
   static const List<String> frequencyLabels = [
@@ -427,12 +439,27 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     // Surgical selectors: avoid full-tree rebuilds on unrelated playback updates
     final activePreset = context.select<PlayerProvider, String>((p) => p.eqPreset);
     final isEqEnabled = context.select<PlayerProvider, bool>((p) => p.eqEnabled);
+    final playerBass = context.select<PlayerProvider, double>((p) => p.bassBoost);
+    final playerVocal = context.select<PlayerProvider, double>((p) => p.vocalBoost);
+    final playerExciter = context.select<PlayerProvider, double>((p) => p.bassExciterLevel);
+    final playerSpatial = context.select<PlayerProvider, double>((p) => p.spatializerLevel);
+    final effectiveBass = widget.liveBassBoost ?? playerBass;
+    final effectiveVocal = widget.liveVocalBoost ?? playerVocal;
+    final effectiveExciter = widget.liveBassExciter ?? playerExciter;
+    final effectiveSpatial = widget.liveSpatializer ?? playerSpatial;
+    final hasLiveOverlay = isEqEnabled &&
+        (effectiveBass > 0.01 ||
+            effectiveVocal > 0.01 ||
+            effectiveExciter > 0.01 ||
+            effectiveSpatial > 0.01);
     final accent = Theme.of(context).colorScheme.primary;
     final accentDark = Color.lerp(accent, Colors.black, 0.25) ?? accent;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
     final graphBg = isOled ? EmberColors.pitchBlack : EmberColors.cardSurface(false);
     final chipBg = EmberColors.elevatedSurface(isOled);
+    final bool accentIsAmberLike = accent.r > 0.78 && accent.g > 0.45 && accent.b < 0.4;
+    final liveCurveColor = accentIsAmberLike ? const Color(0xFF00E5FF) : const Color(0xFFFFCA28);
 
     if (_activeDragBand == null && _lastSyncedPreset != null && _lastSyncedPreset != activePreset) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -471,47 +498,93 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
           child: Column(
             children: [
               Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final size = Size(constraints.maxWidth, constraints.maxHeight);
-                    return Listener(
-                      behavior: HitTestBehavior.opaque,
-                      onPointerDown: (e) {
-                        widget.onDragStateChanged?.call(true);
-                        _handlePointerDown(e.localPosition, size);
+                child: Stack(
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final size = Size(constraints.maxWidth, constraints.maxHeight);
+                        return Listener(
+                          behavior: HitTestBehavior.opaque,
+                          onPointerDown: (e) {
+                            widget.onDragStateChanged?.call(true);
+                            _handlePointerDown(e.localPosition, size);
+                          },
+                          onPointerMove: (e) {
+                            if (_activeDragBand != null) {
+                              _handlePointerMove(e.localPosition, size);
+                            }
+                          },
+                          onPointerUp: (e) {
+                            widget.onDragStateChanged?.call(false);
+                            _handlePointerRelease();
+                          },
+                          onPointerCancel: (e) {
+                            widget.onDragStateChanged?.call(false);
+                            _handlePointerRelease();
+                          },
+                          child: RepaintBoundary(
+                            child: ValueListenableBuilder<int>(
+                              valueListenable: _graphRevision,
+                              builder: (context, _, _) => CustomPaint(
+                                size: size,
+                                painter: _SpotifyEqPainter(
+                                  gains: List<double>.of(_currentGains),
+                                  activeBand: _activeDragBand,
+                                  strokeColor: isEqEnabled ? accent : Colors.white.withValues(alpha: 0.35),
+                                  gradientDark: isEqEnabled ? accentDark : Colors.white.withValues(alpha: 0.14),
+                                  liveCurveColor: liveCurveColor,
+                                  graphBg: graphBg,
+                                  bubbleBg: chipBg,
+                                  isEnabled: isEqEnabled,
+                                  bassBoost: effectiveBass,
+                                  vocalBoost: effectiveVocal,
+                                  bassExciter: effectiveExciter,
+                                  spatializer: effectiveSpatial,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
                       },
-                      onPointerMove: (e) {
-                        if (_activeDragBand != null) {
-                          _handlePointerMove(e.localPosition, size);
-                        }
-                      },
-                      onPointerUp: (e) {
-                        widget.onDragStateChanged?.call(false);
-                        _handlePointerRelease();
-                      },
-                      onPointerCancel: (e) {
-                        widget.onDragStateChanged?.call(false);
-                        _handlePointerRelease();
-                      },
-                      child: RepaintBoundary(
-                        child: ValueListenableBuilder<int>(
-                          valueListenable: _graphRevision,
-                          builder: (context, _, _) => CustomPaint(
-                            size: size,
-                            painter: _SpotifyEqPainter(
-                              gains: List<double>.of(_currentGains),
-                              activeBand: _activeDragBand,
-                              strokeColor: isEqEnabled ? accent : Colors.white.withValues(alpha: 0.35),
-                              gradientDark: isEqEnabled ? accentDark : Colors.white.withValues(alpha: 0.14),
-                              graphBg: graphBg,
-                              bubbleBg: chipBg,
-                              isEnabled: isEqEnabled,
+                    ),
+                    if (hasLiveOverlay)
+                      Positioned(
+                        top: 8,
+                        right: 12,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: chipBg.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: liveCurveColor.withValues(alpha: 0.45)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: liveCurveColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'Live DSP Output',
+                                  style: TextStyle(
+                                    color: liveCurveColor,
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                    );
-                  },
+                  ],
                 ),
               ),
               // Frequency Labels
@@ -541,6 +614,8 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
             ],
           ),
         ),
+
+        if (widget.belowGraphChild != null) widget.belowGraphChild!,
 
         const SizedBox(height: 10),
 
@@ -738,18 +813,28 @@ class _SpotifyEqPainter extends CustomPainter {
   final int? activeBand;
   final Color strokeColor;
   final Color gradientDark;
+  final Color liveCurveColor;
   final Color graphBg;
   final Color bubbleBg;
   final bool isEnabled;
+  final double bassBoost;
+  final double vocalBoost;
+  final double bassExciter;
+  final double spatializer;
 
   _SpotifyEqPainter({
     required this.gains,
     required this.activeBand,
     required this.strokeColor,
     required this.gradientDark,
+    required this.liveCurveColor,
     this.graphBg = const Color(0xFF141414),
     this.bubbleBg = const Color(0xFF1E1E24),
     this.isEnabled = true,
+    this.bassBoost = 0.0,
+    this.vocalBoost = 0.0,
+    this.bassExciter = 0.0,
+    this.spatializer = 0.0,
   });
 
   @override
@@ -787,7 +872,74 @@ class _SpotifyEqPainter extends CustomPainter {
       zeroPaint,
     );
 
-    // 3. Compute control points (x, y) for each frequency band
+    // 3. Draw combined Live Hardware DSP Output Curve (Hearth Bass + Vocal Clarity + Exciter + 3D)
+    final hasDspOverlay = isEnabled &&
+        (bassBoost > 0.01 || vocalBoost > 0.01 || bassExciter > 0.01 || spatializer > 0.01);
+    if (hasDspOverlay) {
+      const anchors = SineAudioHandler.uiBandCenterFrequenciesHz;
+      const samples = 30;
+      final livePoints = <Offset>[];
+      for (int s = 0; s <= samples; s++) {
+        final u = s / samples;
+        final x = horizontalPadding + u * usableWidth;
+        final pos = u * (anchors.length - 1);
+        final seg = pos.floor().clamp(0, anchors.length - 2);
+        final frac = pos - seg;
+        final freqHz = anchors[seg] * math.pow(anchors[seg + 1] / anchors[seg], frac);
+        final netDb = SineAudioHandler.computeHardwareTargetGain(
+          freqHz,
+          gains,
+          bassBoost: bassBoost,
+          vocalBoost: vocalBoost,
+          bassExciter: bassExciter,
+          spatializer: spatializer,
+        ).clamp(-12.0, 12.0);
+        final normalizedLive = (netDb + 12.0) / 24.0;
+        final y = size.height - verticalPadding - (normalizedLive * usableHeight);
+        livePoints.add(Offset(x, y));
+      }
+
+      final livePath = Path()..moveTo(livePoints.first.dx, livePoints.first.dy);
+      for (int i = 0; i < livePoints.length - 1; i++) {
+        final p0 = livePoints[i];
+        final p1 = livePoints[i + 1];
+        final mid = Offset((p0.dx + p1.dx) * 0.5, (p0.dy + p1.dy) * 0.5);
+        livePath.quadraticBezierTo(p0.dx, p0.dy, mid.dx, mid.dy);
+      }
+      livePath.lineTo(livePoints.last.dx, livePoints.last.dy);
+
+      final liveFill = Path.from(livePath)
+        ..lineTo(livePoints.last.dx, size.height - verticalPadding + 14)
+        ..lineTo(livePoints.first.dx, size.height - verticalPadding + 14)
+        ..close();
+
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 6, size.width, size.height - 6));
+      canvas.drawPath(
+        liveFill,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              liveCurveColor.withValues(alpha: 0.22),
+              liveCurveColor.withValues(alpha: 0.02),
+            ],
+          ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
+      );
+      canvas.drawPath(
+        livePath,
+        Paint()
+          ..color = liveCurveColor.withValues(alpha: 0.92)
+          ..strokeWidth = 2.0
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.restore();
+    }
+
+    // 4. Compute control points (x, y) for each user frequency band
     final points = <Offset>[];
     for (int i = 0; i < gains.length; i++) {
       final x = horizontalPadding + (i * colWidth);
@@ -796,7 +948,7 @@ class _SpotifyEqPainter extends CustomPainter {
       points.add(Offset(x, y));
     }
 
-    // 4. Generate smooth Monotone/Cubic Bezier curve through all points
+    // 5. Generate smooth Monotone/Cubic Bezier curve through all points
     final path = Path();
     path.moveTo(points.first.dx, points.first.dy);
 
@@ -817,7 +969,7 @@ class _SpotifyEqPainter extends CustomPainter {
       );
     }
 
-    // 5. Draw filled gradient area under the curve
+    // 6. Draw filled gradient area under the curve
     final fillPath = Path.from(path);
     fillPath.lineTo(points.last.dx, size.height - verticalPadding + 14);
     fillPath.lineTo(points.first.dx, size.height - verticalPadding + 14);
@@ -828,8 +980,8 @@ class _SpotifyEqPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          strokeColor.withValues(alpha: 0.75),
-          gradientDark.withValues(alpha: 0.35),
+          strokeColor.withValues(alpha: hasDspOverlay ? 0.45 : 0.75),
+          gradientDark.withValues(alpha: hasDspOverlay ? 0.22 : 0.35),
           graphBg.withValues(alpha: 0.05),
         ],
         stops: const [0.0, 0.45, 1.0],
@@ -837,7 +989,7 @@ class _SpotifyEqPainter extends CustomPainter {
 
     canvas.drawPath(fillPath, fillPaint);
 
-    // 6. Draw bright stroke line
+    // 7. Draw bright stroke line
     final strokePaint = Paint()
       ..color = strokeColor
       ..strokeWidth = 3.5
@@ -847,7 +999,7 @@ class _SpotifyEqPainter extends CustomPainter {
 
     canvas.drawPath(path, strokePaint);
 
-    // 7. Draw circular white draggable control knobs with floating dB readout
+    // 8. Draw circular white draggable control knobs with floating dB readout
     for (int i = 0; i < points.length; i++) {
       final pt = points[i];
       final isDragged = activeBand == i;
@@ -931,8 +1083,13 @@ class _SpotifyEqPainter extends CustomPainter {
         oldDelegate.activeBand != activeBand ||
         oldDelegate.strokeColor != strokeColor ||
         oldDelegate.gradientDark != gradientDark ||
+        oldDelegate.liveCurveColor != liveCurveColor ||
         oldDelegate.graphBg != graphBg ||
         oldDelegate.bubbleBg != bubbleBg ||
-        oldDelegate.isEnabled != isEnabled;
+        oldDelegate.isEnabled != isEnabled ||
+        oldDelegate.bassBoost != bassBoost ||
+        oldDelegate.vocalBoost != vocalBoost ||
+        oldDelegate.bassExciter != bassExciter ||
+        oldDelegate.spatializer != spatializer;
   }
 }

@@ -55,6 +55,7 @@ class StorageService {
   static const String _acousticPresetKey = 'sine_acoustic_preset';
   static const String _bassExciterKey = 'sine_bass_exciter';
   static const String _spatializerKey = 'sine_spatializer';
+  static const String _vocalBoostKey = 'sine_vocal_boost';
   static const String _shakeToSkipKey = 'sine_shake_to_skip';
   static const String _flipToPauseKey = 'sine_flip_to_pause';
 
@@ -640,6 +641,15 @@ class StorageService {
     await _prefs?.setDouble(_spatializerKey, val);
   }
 
+  // Studio Vocal Clarity / Presence (0.0 to 1.0)
+  double loadVocalBoost() {
+    return _prefs?.getDouble(_vocalBoostKey) ?? 0.0;
+  }
+
+  Future<void> saveVocalBoost(double val) async {
+    await _prefs?.setDouble(_vocalBoostKey, val);
+  }
+
   // Shake to Skip
   bool loadShakeToSkip() {
     return _prefs?.getBool(_shakeToSkipKey) ?? false;
@@ -681,6 +691,7 @@ class StorageService {
       'acousticPreset': loadAcousticPreset(),
       'bassExciter': loadBassExciter(),
       'spatializer': loadSpatializer(),
+      'vocalBoost': loadVocalBoost(),
       'themePreset': loadThemePreset(),
       'customThemeColor': loadCustomThemeColor(),
       'oledBlack': loadOledBlack(),
@@ -738,6 +749,8 @@ class StorageService {
     if (bassExciter != null) await saveBassExciter(bassExciter);
     final spatializer = toDouble(settings['spatializer']);
     if (spatializer != null) await saveSpatializer(spatializer);
+    final vocalBoost = toDouble(settings['vocalBoost']);
+    if (vocalBoost != null) await saveVocalBoost(vocalBoost.clamp(0.0, 1.0));
     if (settings['themePreset'] != null) await saveThemePreset(settings['themePreset'].toString());
     final customColor = toInt(settings['customThemeColor']);
     if (customColor != null) await saveCustomThemeColor(customColor);

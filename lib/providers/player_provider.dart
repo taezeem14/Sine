@@ -144,6 +144,7 @@ class PlayerProvider extends ChangeNotifier {
   String _eqPreset = 'Flat';
   bool _eqEnabled = false;
   double _bassBoost = 0.0;
+  double _vocalBoost = 0.0;
   Map<int, double> _bandGains = {};
   IsolationMode _isolationMode = IsolationMode.none;
   // Studio Stem Isolation & Seamless Stream Swapping
@@ -191,6 +192,7 @@ class PlayerProvider extends ChangeNotifier {
   Timer? _sleepTimer;
   Timer? _bandSaveTimer;
   Timer? _bassSaveTimer;
+  Timer? _vocalSaveTimer;
   int _sleepSecondsRemaining = 0;
   bool _sleepAtTrackEnd = false;
   int _crossfadeSeconds = 0;
@@ -374,6 +376,7 @@ class PlayerProvider extends ChangeNotifier {
   String get eqPreset => _eqPreset;
   bool get eqEnabled => _eqEnabled;
   double get bassBoost => _bassBoost;
+  double get vocalBoost => _vocalBoost;
   Map<int, double> get bandGains => _bandGains;
   IsolationMode get isolationMode => _isolationMode;
   SineAudioHandler get audioHandler => _audioHandler;
@@ -419,7 +422,8 @@ class PlayerProvider extends ChangeNotifier {
     _isShuffle = _storageService.loadShuffle();
     _eqPreset = _storageService.loadEqualizerPreset();
     _eqEnabled = _storageService.loadEqualizerEnabled();
-    _bassBoost = _storageService.loadBassBoost();
+    _bassBoost = _storageService.loadBassBoost().clamp(0.0, 1.0);
+    _vocalBoost = _storageService.loadVocalBoost().clamp(0.0, 1.0);
     _bandGains = _storageService.loadBandGains();
     _isAutoplayEnabled = _storageService.loadAutoplayEnabled();
     _crossfadeSeconds = _storageService.loadCrossfadeSeconds();
@@ -564,6 +568,9 @@ class PlayerProvider extends ChangeNotifier {
       preset: _eqPreset,
       customGains: _bandGains.isNotEmpty ? _bandGains : null,
       bassBoost: _bassBoost,
+      vocalBoost: _vocalBoost,
+      bassExciter: _bassExciterLevel,
+      spatializer: _spatializerLevel,
     );
     _audioHandler.setSpeed(_speed);
     _audioHandler.setPlayerRepeatMode(_repeatMode);
@@ -2411,6 +2418,103 @@ class PlayerProvider extends ChangeNotifier {
     );
   }
 
+  Future<void> setVocalBoost(double gain) async {
+    final clamped = gain.clamp(0.0, 1.0);
+    final bool autoEnable = clamped > 0.0 && !_eqEnabled;
+    _vocalBoost = clamped;
+    if (autoEnable) {
+      _eqEnabled = true;
+    }
+    notifyListenersPlatform();
+
+    if (autoEnable) {
+      unawaited(_storageService.saveEqualizerEnabled(true));
+    }
+    _vocalSaveTimer?.cancel();
+    _vocalSaveTimer = Timer(const Duration(milliseconds: 160), () {
+      _storageService.saveVocalBoost(_vocalBoost);
+    });
+    await _audioHandler.configureEqualizer(
+      enabled: _eqEnabled,
+      vocalBoost: clamped,
+    );
+  }
+
+  /// Applies a curated 1-tap Bass + Vocal studio mastering profile atomically.
+  Future<void> applyMasteringProfile(String profileId) async {
+    String preset = 'Custom';
+    List<double> gains = [3.5, 1.5, -1.0, 2.5, 3.5, 2.5];
+    double bass = 0.55;
+    double vocal = 0.65;
+    double exciter = 0.30;
+    double spatial = 0.20;
+
+    switch (profileId) {
+      case 'hearth_vocals':
+        preset = 'Custom';
+        gains = [4.0, 1.5, -1.0, 2.5, 3.5, 2.5];
+        bass = 0.55;
+        vocal = 0.65;
+        exciter = 0.30;
+        spatial = 0.20;
+        break;
+      case 'deep_hearth':
+        preset = 'Bass Boost';
+        gains = SpotifyGraphEqualizer.getPresetGains('Bass Boost');
+        bass = 0.80;
+        vocal = 0.35;
+        exciter = 0.50;
+        spatial = 0.15;
+        break;
+      case 'crystal_vocals':
+        preset = 'Vocal Booster';
+        gains = SpotifyGraphEqualizer.getPresetGains('Vocal Booster');
+        bass = 0.20;
+        vocal = 0.85;
+        exciter = 0.10;
+        spatial = 0.25;
+        break;
+      case 'wide_hifi':
+        preset = 'Acoustic';
+        gains = SpotifyGraphEqualizer.getPresetGains('Acoustic');
+        bass = 0.35;
+        vocal = 0.50;
+        exciter = 0.25;
+        spatial = 0.70;
+        break;
+    }
+
+    _eqEnabled = true;
+    _eqPreset = preset;
+    _isolationMode = IsolationMode.none;
+    for (int i = 0; i < gains.length; i++) {
+      _bandGains[i] = gains[i];
+    }
+    _bassBoost = bass;
+    _vocalBoost = vocal;
+    _bassExciterLevel = exciter;
+    _spatializerLevel = spatial;
+    notifyListeners();
+
+    unawaited(_storageService.saveEqualizerEnabled(true));
+    unawaited(_storageService.saveEqualizerPreset(preset));
+    unawaited(_storageService.saveBandGains(_bandGains));
+    unawaited(_storageService.saveBassBoost(bass));
+    unawaited(_storageService.saveVocalBoost(vocal));
+    unawaited(_storageService.saveBassExciter(exciter));
+    unawaited(_storageService.saveSpatializer(spatial));
+
+    await _audioHandler.configureEqualizer(
+      enabled: true,
+      preset: preset,
+      customGains: _bandGains,
+      bassBoost: bass,
+      vocalBoost: vocal,
+      bassExciter: exciter,
+      spatializer: spatial,
+    );
+  }
+
   void notifyListenersPlatform() => notifyListeners();
 
   Future<void> setBandGain(int index, double gain) async {
@@ -2452,6 +2556,9 @@ class PlayerProvider extends ChangeNotifier {
   Future<void> resetEqualizer() async {
     _eqEnabled = false;
     _bassBoost = 0.0;
+    _vocalBoost = 0.0;
+    _bassExciterLevel = 0.0;
+    _spatializerLevel = 0.0;
     _eqPreset = 'Flat';
     _isolationMode = IsolationMode.none;
     _bandGains.clear();
@@ -2459,6 +2566,9 @@ class PlayerProvider extends ChangeNotifier {
 
     unawaited(_storageService.saveEqualizerEnabled(false));
     unawaited(_storageService.saveBassBoost(0.0));
+    unawaited(_storageService.saveVocalBoost(0.0));
+    unawaited(_storageService.saveBassExciter(0.0));
+    unawaited(_storageService.saveSpatializer(0.0));
     unawaited(_storageService.saveEqualizerPreset('Flat'));
     unawaited(_storageService.saveBandGains({}));
 
@@ -2467,6 +2577,9 @@ class PlayerProvider extends ChangeNotifier {
       preset: 'Flat',
       customGains: {0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0},
       bassBoost: 0.0,
+      vocalBoost: 0.0,
+      bassExciter: 0.0,
+      spatializer: 0.0,
     );
   }
 
@@ -2494,27 +2607,41 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> setBassExciterLevel(double val) async {
-    _bassExciterLevel = val.clamp(0.0, 1.0);
-    if (_bassExciterLevel > 0.0 && !_eqEnabled) {
+    final clamped = val.clamp(0.0, 1.0);
+    final bool autoEnable = clamped > 0.0 && !_eqEnabled;
+    _bassExciterLevel = clamped;
+    if (autoEnable) {
       _eqEnabled = true;
-      await _storageService.saveEqualizerEnabled(true);
-      await _audioHandler.setEqualizerEnabled(true);
     }
-    await _storageService.saveBassExciter(_bassExciterLevel);
-    await _audioHandler.setBassExciter(_bassExciterLevel);
-    notifyListeners();
+    notifyListenersPlatform();
+
+    if (autoEnable) {
+      unawaited(_storageService.saveEqualizerEnabled(true));
+    }
+    unawaited(_storageService.saveBassExciter(clamped));
+    await _audioHandler.configureEqualizer(
+      enabled: _eqEnabled,
+      bassExciter: clamped,
+    );
   }
 
   Future<void> setSpatializerLevel(double val) async {
-    _spatializerLevel = val.clamp(0.0, 1.0);
-    if (_spatializerLevel > 0.0 && !_eqEnabled) {
+    final clamped = val.clamp(0.0, 1.0);
+    final bool autoEnable = clamped > 0.0 && !_eqEnabled;
+    _spatializerLevel = clamped;
+    if (autoEnable) {
       _eqEnabled = true;
-      await _storageService.saveEqualizerEnabled(true);
-      await _audioHandler.setEqualizerEnabled(true);
     }
-    await _storageService.saveSpatializer(_spatializerLevel);
-    await _audioHandler.setSpatializer(_spatializerLevel);
-    notifyListeners();
+    notifyListenersPlatform();
+
+    if (autoEnable) {
+      unawaited(_storageService.saveEqualizerEnabled(true));
+    }
+    unawaited(_storageService.saveSpatializer(clamped));
+    await _audioHandler.configureEqualizer(
+      enabled: _eqEnabled,
+      spatializer: clamped,
+    );
   }
 
   Future<void> setShakeToSkipEnabled(bool enabled) async {
@@ -2847,6 +2974,9 @@ class PlayerProvider extends ChangeNotifier {
         preset: _eqPreset,
         customGains: _bandGains.isNotEmpty ? _bandGains : null,
         bassBoost: _bassBoost,
+        vocalBoost: _vocalBoost,
+        bassExciter: _bassExciterLevel,
+        spatializer: _spatializerLevel,
       );
     } catch (_) {}
   }
@@ -3065,6 +3195,7 @@ class PlayerProvider extends ChangeNotifier {
     _sleepTimer?.cancel();
     _bandSaveTimer?.cancel();
     _bassSaveTimer?.cancel();
+    _vocalSaveTimer?.cancel();
     _searchDebounce?.cancel();
     super.dispose();
   }

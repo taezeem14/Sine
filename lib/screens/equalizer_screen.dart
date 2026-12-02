@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../theme/ember_theme.dart';
 import '../providers/player_provider.dart';
+import '../widgets/dsp_studio_controls.dart';
 import '../widgets/spotify_graph_equalizer.dart';
 import 'sound_shaping_sheet.dart';
 
@@ -27,7 +28,24 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   bool _showAdvancedShaping = false;
   bool _isDraggingGraph = false;
   double? _draggingBass;
-  DateTime _lastBassSent = DateTime.fromMillisecondsSinceEpoch(0);
+  double? _draggingVocal;
+  double? _draggingExciter;
+  double? _draggingSpatial;
+  final DspDragThrottler _dspThrottler = DspDragThrottler();
+
+  void _clearLocalDrags() {
+    if (_draggingBass != null ||
+        _draggingVocal != null ||
+        _draggingExciter != null ||
+        _draggingSpatial != null) {
+      setState(() {
+        _draggingBass = null;
+        _draggingVocal = null;
+        _draggingExciter = null;
+        _draggingSpatial = null;
+      });
+    }
+  }
 
   void _showDspCreditsDialog(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
@@ -94,9 +112,17 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     final player = context.read<PlayerProvider>();
     final eqEnabled = context.select<PlayerProvider, bool>((p) => p.eqEnabled);
     final bassBoost = context.select<PlayerProvider, double>((p) => p.bassBoost);
+    final vocalBoost = context.select<PlayerProvider, double>((p) => p.vocalBoost);
+    final bassExciter =
+        context.select<PlayerProvider, double>((p) => p.bassExciterLevel);
+    final spatializer =
+        context.select<PlayerProvider, double>((p) => p.spatializerLevel);
     final isolationMode = context.select<PlayerProvider, IsolationMode>((p) => p.isolationMode);
     final isLoadingStem = context.select<PlayerProvider, bool>((p) => p.isLoadingStem);
     final activeBass = (_draggingBass ?? bassBoost).clamp(0.0, 1.0);
+    final activeVocal = (_draggingVocal ?? vocalBoost).clamp(0.0, 1.0);
+    final activeExciter = (_draggingExciter ?? bassExciter).clamp(0.0, 1.0);
+    final activeSpatial = (_draggingSpatial ?? spatializer).clamp(0.0, 1.0);
     final accent = Theme.of(context).colorScheme.primary;
     final isOled = EmberTheme.isOled(context);
     final bgColor = isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase;
@@ -177,13 +203,24 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                   ),
                 ),
 
-              // Interactive 6-Band Graph Equalizer with Electric Blue Theme
+              // Interactive 6-Band Graph Equalizer + Live Composite DSP Curve
               SpotifyGraphEqualizer(
+                liveBassBoost: activeBass,
+                liveVocalBoost: activeVocal,
+                liveBassExciter: activeExciter,
+                liveSpatializer: activeSpatial,
                 onDragStateChanged: (dragging) {
                   if (_isDraggingGraph != dragging) {
                     setState(() => _isDraggingGraph = dragging);
                   }
                 },
+                belowGraphChild: _buildBassAndVocalsStudioCard(
+                  player: player,
+                  isOled: isOled,
+                  accent: accent,
+                  activeBass: activeBass,
+                  activeVocal: activeVocal,
+                ),
               ),
 
               const SizedBox(height: 16),
@@ -193,7 +230,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Quick Access Sound Shaping Accordion (Hearth Bass & Stem Isolation)
+              // Quick Access Sound Shaping Accordion (Exciter, 3D Stage & Stem Isolation)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Material(
@@ -218,7 +255,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                         child: FaIcon(FontAwesomeIcons.sliders, size: 13, color: accent),
                       ),
                       title: const Text(
-                        'Hearth Bass & Studio Stems',
+                        '3D Stage, Exciter & AI Stems',
                         style: TextStyle(
                           color: EmberColors.textPrimary,
                           fontSize: 14,
@@ -226,7 +263,9 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        'Bass Boost: ${(activeBass * 100).toInt()}% • Mode: ${isolationMode == IsolationMode.vocalsOnly ? "Acapella" : (isolationMode == IsolationMode.instrumentsOnly ? "Karaoke" : "Full Track")}',
+                        'Exciter: ${(activeExciter * 100).round()}% • 3D: ${(activeSpatial * 100).round()}% • Mode: ${isolationMode == IsolationMode.vocalsOnly ? "Acapella" : (isolationMode == IsolationMode.instrumentsOnly ? "Karaoke" : "Full Track")}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: EmberColors.textMuted,
                           fontSize: 11.5,
@@ -241,48 +280,38 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                               Divider(color: EmberColors.outlineVariant.withValues(alpha: 0.35)),
                               const SizedBox(height: 8),
 
-                              // Bass Boost Slider
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text(
-                                    'Hearth Bass Boost',
-                                    style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
-                                  ),
-                                  Text(
-                                    '${(activeBass * 100).toInt()}%',
-                                    style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.bold),
-                                  ),
-                                ],
+                              DspEffectSliderRow(
+                                title: 'Harmonic Bass Exciter',
+                                subtitle: '80-220 Hz upper-bass warmth & sub harmonics',
+                                icon: Icons.bolt_rounded,
+                                value: activeExciter,
+                                onChanged: (val) {
+                                  setState(() => _draggingExciter = val);
+                                  _dspThrottler.send(
+                                      'exciter', val, player.setBassExciterLevel);
+                                },
+                                onChangeEnd: (val) {
+                                  setState(() => _draggingExciter = null);
+                                  player.setBassExciterLevel(val);
+                                },
                               ),
-                              SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  trackHeight: 3.5,
-                                  activeTrackColor: accent,
-                                  thumbColor: EmberColors.textPrimary,
-                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                                  inactiveTrackColor: EmberColors.outlineVariant.withValues(alpha: 0.5),
-                                ),
-                                child: Slider(
-                                  value: activeBass,
-                                  min: 0.0,
-                                  max: 1.0,
-                                  onChanged: (val) {
-                                    setState(() => _draggingBass = val);
-                                    final now = DateTime.now();
-                                    if (now.difference(_lastBassSent).inMilliseconds >= 45) {
-                                      _lastBassSent = now;
-                                      player.setBassBoost(val);
-                                    }
-                                  },
-                                  onChangeEnd: (val) {
-                                    setState(() => _draggingBass = null);
-                                    player.setBassBoost(val);
-                                  },
-                                ),
+                              DspEffectSliderRow(
+                                title: '3D Soundstage',
+                                subtitle: 'Hardware Virtualizer + stereo air projection',
+                                icon: Icons.surround_sound_rounded,
+                                value: activeSpatial,
+                                onChanged: (val) {
+                                  setState(() => _draggingSpatial = val);
+                                  _dspThrottler.send(
+                                      'spatial', val, player.setSpatializerLevel);
+                                },
+                                onChangeEnd: (val) {
+                                  setState(() => _draggingSpatial = null);
+                                  player.setSpatializerLevel(val);
+                                },
                               ),
 
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 6),
                               // Stem Isolation quick toggles
                               const Text(
                                 'AI STEM ISOLATION',
@@ -354,6 +383,85 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
               ),
 
               const SizedBox(height: 32),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBassAndVocalsStudioCard({
+    required PlayerProvider player,
+    required bool isOled,
+    required Color accent,
+    required double activeBass,
+    required double activeVocal,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: Material(
+        color: EmberColors.cardSurface(isOled),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: EmberColors.outlineVariant.withValues(alpha: 0.45),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.tune_rounded, size: 14, color: accent),
+                  const SizedBox(width: 7),
+                  const Expanded(
+                    child: Text(
+                      'BASS & VOCALS STUDIO',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: EmberColors.textSecondary,
+                        fontSize: 11,
+                        letterSpacing: 1.0,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              MasteringProfileChipBar(onProfileApplied: _clearLocalDrags),
+              const SizedBox(height: 10),
+              DspEffectSliderRow(
+                title: 'Hearth Bass Boost',
+                subtitle: 'Hardware sub-bass < 110 Hz + clean low punch',
+                icon: Icons.speaker_rounded,
+                value: activeBass,
+                onChanged: (val) {
+                  setState(() => _draggingBass = val);
+                  _dspThrottler.send('bass', val, player.setBassBoost);
+                },
+                onChangeEnd: (val) {
+                  setState(() => _draggingBass = null);
+                  player.setBassBoost(val);
+                },
+              ),
+              DspEffectSliderRow(
+                title: 'Vocal Clarity & Presence',
+                subtitle: '290 Hz anti-mud carve + 2.8 kHz presence & air',
+                icon: Icons.mic_rounded,
+                value: activeVocal,
+                onChanged: (val) {
+                  setState(() => _draggingVocal = val);
+                  _dspThrottler.send('vocal', val, player.setVocalBoost);
+                },
+                onChangeEnd: (val) {
+                  setState(() => _draggingVocal = null);
+                  player.setVocalBoost(val);
+                },
+              ),
             ],
           ),
         ),

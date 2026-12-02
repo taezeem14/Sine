@@ -31,8 +31,8 @@ AntiFeatures:
 
 AutoUpdateMode: Version v%v
 UpdateCheckMode: Tags
-CurrentVersion: 1.4.7
-CurrentVersionCode: 47
+CurrentVersion: 1.4.8
+CurrentVersionCode: 48
 
 Builds:
   - versionName: 1.2.5

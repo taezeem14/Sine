@@ -26,6 +26,7 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
     private val WIDGET_CHANNEL = "com.taezeem.spotify_newpipe/widget"
     private val GESTURE_CHANNEL = "com.taezeem.spotify_newpipe/gestures"
     private val STORAGE_CHANNEL = "com.taezeem.spotify_newpipe/storage"
+    private val DSP_CHANNEL = "com.taezeem.spotify_newpipe/dsp"
 
     companion object {
         private const val REQ_SAVE_JSON = 9101
@@ -161,7 +162,27 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
             }
         }
 
-        // 3. Native Storage & MediaStore Bridge (SAF Export/Import, File Share & Device Audio Query)
+        // 3. Native Hardware DSP Bridge (BassBoost low-shelf & Spatial Virtualizer)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DSP_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "configureNativeDsp" -> {
+                    val bassEnabled = call.argument<Boolean>("bassEnabled") ?: false
+                    val bassStrength = call.argument<Int>("bassStrength") ?: 0
+                    val virtualizerEnabled = call.argument<Boolean>("virtualizerEnabled") ?: false
+                    val virtualizerStrength = call.argument<Int>("virtualizerStrength") ?: 0
+                    com.ryanheise.just_audio.AudioPlayer.setSineDspTuning(
+                        bassEnabled,
+                        bassStrength,
+                        virtualizerEnabled,
+                        virtualizerStrength
+                    )
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        // 4. Native Storage & MediaStore Bridge (SAF Export/Import, File Share & Device Audio Query)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, STORAGE_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "queryDeviceAudio" -> {

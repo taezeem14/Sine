@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.4.7%20(Build%2047)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.4.8%20(Build%2048)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.4.7)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.7.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.4.8)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.8.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.4.8](#-whats-new-in-v148)
 - [What's New in v1.4.7](#-whats-new-in-v147)
 - [What's New in v1.4.6](#-whats-new-in-v146)
 - [What's New in v1.4.5](#-whats-new-in-v145)
@@ -75,6 +76,15 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.4.8
+
+### 🎚️ Studio-Grade Hearth Bass & Crystal Vocal Clarity Engine
+- **Hardware Sub-Bass (`BassBoost`) + 3D Stage (`Virtualizer`)**: Wired real Android `android.media.audiofx.BassBoost` (< 110 Hz hardware low-shelf) and `Virtualizer` DSP stages per `audioSessionId` directly inside our vendored `just_audio` `AudioPlayer` bridge.
+- **Zero-Mud Frequency Shaping**: Fixed legacy Hearth Bass from bleeding +4.5 dB at 230 Hz into vocals; Hearth Bass now lifts sub/punch (< 140 Hz) while gently carving ~280 Hz vocal mud.
+- **Dedicated Vocal Clarity & Presence Slider**: Carves 290 Hz boxiness while lifting 1 kHz vocal body, 2.85 kHz vocal presence, and crisp top-end air.
+- **Live Harmonic Exciter & 3D Soundstage**: Both sliders now actively shape multi-band hardware EQ curves alongside native hardware virtualization and persistent settings backup.
+- **Prominent Bass & Vocals Studio + Live Curve Overlay**: 1-tap Mastering Profiles (`Hearth + Vocals`, `Deep Hearth`, `Crystal Vocals`, `3D Studio Air`) sit right below the 6-band EQ spline with a real-time composite **Live DSP Output** curve overlay.
 
 ## 🌟 What's New in v1.4.7
 - **Restored Classic v1.4.5 Sine Song Fetch & Audio Playback Configuration**:
