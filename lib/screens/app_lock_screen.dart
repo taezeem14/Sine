@@ -278,12 +278,12 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                 padding: const EdgeInsets.symmetric(horizontal: 44),
                 child: Column(
                   children: [
-                    _buildKeypadRow(['1', '2', '3'], accent),
-                    const SizedBox(height: 16),
-                    _buildKeypadRow(['4', '5', '6'], accent),
-                    const SizedBox(height: 16),
-                    _buildKeypadRow(['7', '8', '9'], accent),
-                    const SizedBox(height: 16),
+                    _buildKeypadRow(['1', '2', '3'], accent, isOled),
+                    const SizedBox(height: 10),
+                    _buildKeypadRow(['4', '5', '6'], accent, isOled),
+                    const SizedBox(height: 10),
+                    _buildKeypadRow(['7', '8', '9'], accent, isOled),
+                    const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
@@ -300,7 +300,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                             : const SizedBox(width: 72, height: 72),
 
                         // Zero Key
-                        _buildNumberKey('0', accent),
+                        _buildNumberKey('0', accent, isOled),
 
                         // Backspace Key
                         SizedBox(
@@ -328,20 +328,20 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
     );
   }
 
-  Widget _buildKeypadRow(List<String> digits, Color accent) {
+  Widget _buildKeypadRow(List<String> digits, Color accent, bool isOled) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: digits.map((d) => _buildNumberKey(d, accent)).toList(),
+      children: digits.map((d) => _buildNumberKey(d, accent, isOled)).toList(),
     );
   }
 
-  Widget _buildNumberKey(String digit, Color accent) {
+  Widget _buildNumberKey(String digit, Color accent, bool isOled) {
     return Container(
       width: 72,
       height: 72,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: EmberColors.surfaceContainerLow,
+        color: EmberColors.cardSurface(isOled),
         border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
       ),
       child: Material(

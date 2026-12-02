@@ -83,6 +83,8 @@ class AestheticPlaylistCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rawCover = coverUrl?.trim() ?? '';
+    final isOled = EmberTheme.isOled(context);
+    final accent = Theme.of(context).colorScheme.primary;
 
     // 1. Procedural Aesthetic Gradient Preset
     if (rawCover.startsWith('aesthetic:')) {
@@ -129,7 +131,7 @@ class AestheticPlaylistCover extends StatelessWidget {
           cacheWidth: cacheDim,
           cacheHeight: cacheDim,
           fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => _buildDefaultFallback(),
+          errorBuilder: (context, error, stackTrace) => _buildDefaultFallback(isOled: isOled, accent: accent),
         ),
       );
     }
@@ -145,11 +147,11 @@ class AestheticPlaylistCover extends StatelessWidget {
           memCacheWidth: 200,
           memCacheHeight: 200,
           fit: BoxFit.cover,
-          errorWidget: (context, url, error) => _buildDefaultFallback(),
+          errorWidget: (context, url, error) => _buildDefaultFallback(isOled: isOled, accent: accent),
           placeholder: (context, url) => Container(
             width: size,
             height: size,
-            color: EmberColors.charcoalCard,
+            color: EmberColors.cardSurface(isOled),
             child: Center(
               child: FaIcon(
                 FontAwesomeIcons.music,
@@ -163,18 +165,18 @@ class AestheticPlaylistCover extends StatelessWidget {
     }
 
     // 4. Default Fallback
-    return _buildDefaultFallback();
+    return _buildDefaultFallback(isOled: isOled, accent: accent);
   }
 
-  Widget _buildDefaultFallback() {
+  Widget _buildDefaultFallback({required bool isOled, required Color accent}) {
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: EmberColors.charcoalCard,
+        color: EmberColors.cardSurface(isOled),
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
-          color: EmberColors.glassBorder.withValues(alpha: 0.25),
+          color: EmberColors.outlineVariant.withValues(alpha: 0.35),
           width: 1,
         ),
       ),
@@ -183,7 +185,7 @@ class AestheticPlaylistCover extends StatelessWidget {
             FaIcon(
               FontAwesomeIcons.music,
               size: size * 0.35,
-              color: EmberColors.primaryBlue.withValues(alpha: 0.7),
+              color: accent.withValues(alpha: 0.7),
             ),
       ),
     );

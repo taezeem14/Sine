@@ -76,20 +76,34 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
         if (_selectedLines.length > 1) {
           _selectedLines.removeAt(idx);
         } else {
+          final isOled = EmberTheme.isOled(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('At least 1 lyric line must be selected'),
-              duration: Duration(milliseconds: 1000),
+            SnackBar(
+              backgroundColor: EmberColors.elevatedSurface(isOled),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              content: const Text(
+                'At least 1 lyric line must be selected',
+                style: TextStyle(color: EmberColors.textPrimary, fontSize: 13),
+              ),
+              duration: const Duration(milliseconds: 1000),
             ),
           );
         }
       } else {
         if (_selectedLines.length >= 4) {
           HapticFeedback.heavyImpact();
+          final isOled = EmberTheme.isOled(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Maximum 4 lyric lines can be selected'),
-              duration: Duration(milliseconds: 1200),
+            SnackBar(
+              backgroundColor: EmberColors.elevatedSurface(isOled),
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              content: const Text(
+                'Maximum 4 lyric lines can be selected',
+                style: TextStyle(color: EmberColors.textPrimary, fontSize: 13),
+              ),
+              duration: const Duration(milliseconds: 1200),
             ),
           );
           return;
@@ -229,14 +243,16 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
       }
 
       if (mounted) {
+        final accent = Theme.of(context).colorScheme.primary;
+        final isOled = EmberTheme.isOled(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            backgroundColor: EmberColors.surfaceContainerHigh,
+            backgroundColor: EmberColors.elevatedSurface(isOled),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             content: Row(
               children: [
-                Icon(Icons.check_circle_rounded, color: EmberColors.primaryBlue, size: 20),
+                Icon(Icons.check_circle_rounded, color: accent, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -245,11 +261,11 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                     children: [
                       const Text(
                         'Saved to Pictures/Sine',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13),
+                        style: TextStyle(fontWeight: FontWeight.bold, color: EmberColors.textPrimary, fontSize: 13),
                       ),
                       Text(
                         fileName,
-                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                        style: const TextStyle(color: EmberColors.textSecondary, fontSize: 11),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -260,7 +276,7 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
             ),
             action: SnackBarAction(
               label: 'OPEN',
-              textColor: EmberColors.primaryBlueHi,
+              textColor: accent,
               onPressed: () {
                 try {
                   const channel = MethodChannel('com.taezeem.spotify_newpipe/widget');
@@ -273,8 +289,17 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
       }
     } catch (e) {
       if (mounted) {
+        final isOled = EmberTheme.isOled(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to export card: $e')),
+          SnackBar(
+            backgroundColor: EmberColors.elevatedSurface(isOled),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            content: Text(
+              'Failed to export card: $e',
+              style: const TextStyle(color: EmberColors.error, fontSize: 13),
+            ),
+          ),
         );
       }
     } finally {
@@ -287,10 +312,26 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
     final formatted = '"$text"\n\n— ${widget.song.title} • ${widget.song.artist} via Sine';
     Clipboard.setData(ClipboardData(text: formatted));
     HapticFeedback.selectionClick();
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Lyrics copied to clipboard!'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        backgroundColor: EmberColors.elevatedSurface(isOled),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Row(
+          children: [
+            Icon(Icons.check_circle_rounded, color: accent, size: 18),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Lyrics copied to clipboard!',
+                style: TextStyle(color: EmberColors.textPrimary, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -298,11 +339,15 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
   @override
   Widget build(BuildContext context) {
     final selectableLyrics = widget.allLyrics.where((l) => l.text.trim().isNotEmpty).toList();
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
 
     return Container(
-      decoration: const BoxDecoration(
-        color: EmberColors.charcoalCard,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: EmberColors.dialogSurface(isOled),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
       constraints: BoxConstraints(
@@ -319,31 +364,36 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
               height: 4,
               margin: const EdgeInsets.only(bottom: 14),
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: EmberColors.textMuted.withValues(alpha: 0.4),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
 
             // Header
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    FaIcon(FontAwesomeIcons.quoteLeft, size: 15, color: EmberColors.primaryBlue),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Lyric Story (${_selectedLines.length}/4)',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Row(
+                    children: [
+                      FaIcon(FontAwesomeIcons.quoteLeft, size: 15, color: accent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Lyric Story (${_selectedLines.length}/4)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EmberColors.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white60, size: 20),
+                  icon: const Icon(Icons.close, color: EmberColors.textMuted, size: 20),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -478,11 +528,11 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: EmberColors.surfaceContainerLow,
+                    color: EmberColors.cardSurface(isOled),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: _showLinePicker
-                          ? EmberColors.primaryBlue
+                          ? accent
                           : EmberColors.outlineVariant.withValues(alpha: 0.5),
                     ),
                   ),
@@ -491,14 +541,14 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                       Icon(
                         Icons.checklist_rounded,
                         size: 16,
-                        color: _showLinePicker ? EmberColors.primaryBlue : EmberColors.textSecondary,
+                        color: _showLinePicker ? accent : EmberColors.textSecondary,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Choose Lines (${_selectedLines.length}/4 selected)',
                           style: TextStyle(
-                            color: _showLinePicker ? EmberColors.primaryBlue : EmberColors.textPrimary,
+                            color: _showLinePicker ? accent : EmberColors.textPrimary,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                           ),
@@ -518,7 +568,7 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                 Container(
                   constraints: const BoxConstraints(maxHeight: 180),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0D131F),
+                    color: EmberColors.cardSurface(isOled),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.3)),
                   ),
@@ -537,10 +587,10 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                           margin: const EdgeInsets.symmetric(vertical: 2),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: isSelected ? EmberColors.primaryBlue.withValues(alpha: 0.20) : Colors.transparent,
+                            color: isSelected ? accent.withValues(alpha: 0.20) : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
                             border: isSelected
-                                ? Border.all(color: EmberColors.primaryBlue.withValues(alpha: 0.6), width: 1)
+                                ? Border.all(color: accent.withValues(alpha: 0.6), width: 1)
                                 : null,
                           ),
                           child: Row(
@@ -548,14 +598,14 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                               Icon(
                                 isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
                                 size: 15,
-                                color: isSelected ? EmberColors.primaryBlue : Colors.white30,
+                                color: isSelected ? accent : EmberColors.textMuted,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   l.text,
                                   style: TextStyle(
-                                    color: isSelected ? Colors.white : Colors.white70,
+                                    color: isSelected ? EmberColors.textPrimary : EmberColors.textSecondary,
                                     fontSize: 12,
                                     fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                                   ),
@@ -581,13 +631,13 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  _buildThemePill('OLED Glass', LyricStoryTheme.oledGlass),
+                  _buildThemePill('OLED Glass', LyricStoryTheme.oledGlass, accent, onAccent, isOled),
                   const SizedBox(width: 8),
-                  _buildThemePill('Sunset', LyricStoryTheme.sunsetAura),
+                  _buildThemePill('Sunset', LyricStoryTheme.sunsetAura, accent, onAccent, isOled),
                   const SizedBox(width: 8),
-                  _buildThemePill('Cyber Neon', LyricStoryTheme.cyberNeon),
+                  _buildThemePill('Cyber Neon', LyricStoryTheme.cyberNeon, accent, onAccent, isOled),
                   const SizedBox(width: 8),
-                  _buildThemePill('Obsidian', LyricStoryTheme.minimalObsidian),
+                  _buildThemePill('Obsidian', LyricStoryTheme.minimalObsidian, accent, onAccent, isOled),
                 ],
               ),
             ),
@@ -602,10 +652,10 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                     icon: const FaIcon(FontAwesomeIcons.copy, size: 13),
                     label: const Text('Copy Text'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Color(0xFF334155)),
+                      foregroundColor: EmberColors.textPrimary,
+                      side: const BorderSide(color: EmberColors.outlineVariant),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: const StadiumBorder(),
                     ),
                     onPressed: _copyLyricText,
                   ),
@@ -614,18 +664,18 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                 Expanded(
                   child: ElevatedButton.icon(
                     icon: _isExporting
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(strokeWidth: 2, color: onAccent),
                           )
                         : const Icon(Icons.download_rounded, size: 16),
                     label: const Text('Save Card'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: EmberColors.primaryBlue,
-                      foregroundColor: Colors.white,
+                      backgroundColor: accent,
+                      foregroundColor: onAccent,
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: const StadiumBorder(),
                     ),
                     onPressed: _isExporting ? null : _exportAndShareImage,
                   ),
@@ -638,7 +688,7 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
     );
   }
 
-  Widget _buildThemePill(String name, LyricStoryTheme theme) {
+  Widget _buildThemePill(String name, LyricStoryTheme theme, Color accent, Color onAccent, bool isOled) {
     final isSelected = _theme == theme;
     return GestureDetector(
       onTap: () {
@@ -648,17 +698,17 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? EmberColors.primaryBlue : const Color(0xFF1E293B),
+          color: isSelected ? accent : EmberColors.cardSurface(isOled),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? EmberColors.primaryBlueHi : Colors.transparent,
+            color: isSelected ? accent.withValues(alpha: 0.9) : EmberColors.outlineVariant.withValues(alpha: 0.35),
             width: 1,
           ),
         ),
         child: Text(
           name,
           style: TextStyle(
-            color: isSelected ? Colors.white : Colors.white70,
+            color: isSelected ? onAccent : EmberColors.textSecondary,
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),

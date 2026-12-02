@@ -163,8 +163,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         androidLoadControl: AndroidLoadControl(
           minBufferDuration: Duration(seconds: 15),
           maxBufferDuration: Duration(seconds: 45),
-          bufferForPlaybackDuration: Duration(milliseconds: 1200),
-          bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2000),
+          bufferForPlaybackDuration: Duration(milliseconds: 400),
+          bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 1200),
           backBufferDuration: Duration(seconds: 10),
         ),
         darwinLoadControl: DarwinLoadControl(
@@ -532,8 +532,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             preload: true,
           ).timeout(const Duration(seconds: 12));
 
-          await _restorePlaybackParameters(forceRebindEq: false);
           _triggerPlayNonBlocking();
+          unawaited(_restorePlaybackParameters(forceRebindEq: false));
           reconnected = true;
           _isReconnecting = false;
           _consecutiveReconnectAttempts = 0;
@@ -615,8 +615,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
     if (currentRequestId != _playRequestId) return;
 
-    // Query SponsorBlock skip segments concurrently
-    Future.microtask(() {
+    // Query SponsorBlock skip segments after initial audio buffer completes
+    Future.delayed(const Duration(milliseconds: 650), () {
       if (currentRequestId != _playRequestId) return;
       String? ytVideoId;
       if (song.id.startsWith('yt_')) {
@@ -678,8 +678,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           try { await _player.pause(); } catch (_) {}
           return;
         }
-        await _restorePlaybackParameters(forceRebindEq: false);
         _triggerPlayNonBlocking();
+        unawaited(_restorePlaybackParameters(forceRebindEq: false));
         return;
       }
 
@@ -695,8 +695,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             try { await _player.pause(); } catch (_) {}
             return;
           }
-          await _restorePlaybackParameters(forceRebindEq: false);
           _triggerPlayNonBlocking();
+          unawaited(_restorePlaybackParameters(forceRebindEq: false));
           return;
         } else {
           // File does not exist locally anymore; fall through to online stream resolver
@@ -736,8 +736,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             try { await _player.pause(); } catch (_) {}
             return;
           }
-          await _restorePlaybackParameters(forceRebindEq: false);
           _triggerPlayNonBlocking();
+          unawaited(_restorePlaybackParameters(forceRebindEq: false));
           started = true;
           LogService.instance.recordPlaybackSuccess(song);
           debugPrint('Successfully playing "${song.title}" via candidate #${i + 1}');
@@ -760,8 +760,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
                 try { await _player.pause(); } catch (_) {}
                 return;
               }
-              await _restorePlaybackParameters(forceRebindEq: false);
               _triggerPlayNonBlocking();
+              unawaited(_restorePlaybackParameters(forceRebindEq: false));
               started = true;
               LogService.instance.recordPlaybackSuccess(song);
               debugPrint('Successfully playing "${song.title}" via candidate #${i + 1} (clean headers)');
@@ -798,8 +798,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
                 try { await _player.pause(); } catch (_) {}
                 return;
               }
-              await _restorePlaybackParameters(forceRebindEq: false);
               _triggerPlayNonBlocking();
+              unawaited(_restorePlaybackParameters(forceRebindEq: false));
               started = true;
               LogService.instance.recordPlaybackSuccess(song);
               debugPrint('Successfully playing "${song.title}" via fresh candidate #${i + 1}');
@@ -820,8 +820,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
                     try { await _player.pause(); } catch (_) {}
                     return;
                   }
-                  await _restorePlaybackParameters(forceRebindEq: false);
                   _triggerPlayNonBlocking();
+                  unawaited(_restorePlaybackParameters(forceRebindEq: false));
                   started = true;
                   LogService.instance.recordPlaybackSuccess(song);
                   debugPrint('Successfully playing "${song.title}" via fresh candidate #${i + 1} (clean headers)');
@@ -856,8 +856,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
                 try { await _player.pause(); } catch (_) {}
                 return;
               }
-              await _restorePlaybackParameters(forceRebindEq: false);
               _triggerPlayNonBlocking();
+              unawaited(_restorePlaybackParameters(forceRebindEq: false));
               started = true;
               LogService.instance.recordPlaybackSuccess(song);
               StreamResolverService.cacheStream(song.id, pipedUrl);

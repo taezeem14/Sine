@@ -80,14 +80,23 @@ class SineMobileApp extends StatelessWidget {
       ],
       child: Selector<PlayerProvider, ThemeData>(
         selector: (_, player) => player.themeData,
-        builder: (context, themeData, _) => MaterialApp(
-          title: 'Sine',
-          debugShowCheckedModeBanner: false,
-          theme: themeData,
-          builder: (context, child) => PerformanceHudOverlay(
-            child: child ?? const SizedBox.shrink(),
+        builder: (context, themeData, _) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
+            systemNavigationBarColor: themeData.scaffoldBackgroundColor,
+            systemNavigationBarDividerColor: EmberColors.outlineVariant.withValues(alpha: 0.25),
+            systemNavigationBarIconBrightness: Brightness.light,
           ),
-          home: const PulsePipeShellScreen(),
+          child: MaterialApp(
+            title: 'Sine',
+            debugShowCheckedModeBanner: false,
+            theme: themeData,
+            builder: (context, child) => PerformanceHudOverlay(
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: const PulsePipeShellScreen(),
+          ),
         ),
       ),
     );

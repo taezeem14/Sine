@@ -93,7 +93,7 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
                         width: 40,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: EmberColors.outlineVariant,
+                          color: EmberColors.textMuted.withValues(alpha: 0.4),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -116,27 +116,32 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
                               ),
                             ),
                             const SizedBox(width: 10),
-                            const Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Audile Music Detector',
-                                  style: TextStyle(
-                                    color: EmberColors.textPrimary,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Audile Music Detector',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: EmberColors.textPrimary,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  'Acoustic Fingerprint Recognition',
-                                  style: TextStyle(
-                                    color: EmberColors.textMuted,
-                                    fontSize: 11,
+                                  Text(
+                                    'Acoustic Fingerprint Recognition',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: EmberColors.textMuted,
+                                      fontSize: 11,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                            const Spacer(),
                             IconButton(
                               icon: FaIcon(
                                 _isLyricsSearchOpen ? FontAwesomeIcons.microphoneLines : FontAwesomeIcons.magnifyingGlass,
@@ -262,46 +267,56 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
                             amplitude: amplitude,
                             isListening: isListening,
                             isAnalyzing: isAnalyzing,
+                            accent: Theme.of(context).colorScheme.primary,
                           ),
                         );
                       },
                     ),
 
                     // Center Radar Touch Target Button
-                    GestureDetector(
-                      onTap: () {
-                        if (isListening) {
-                          service.stopAndIdentify();
-                        } else {
-                          service.startListening();
-                        }
-                      },
-                      child: Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [Color(0xFF1565C0), EmberColors.primaryBlue],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: EmberColors.primaryBlue.withValues(alpha: isListening ? 0.45 : 0.2),
-                              blurRadius: isListening ? 28 : 14,
-                              spreadRadius: isListening ? 6 + (amplitude * 12) : 2,
+                    Builder(
+                      builder: (context) {
+                        final accent = Theme.of(context).colorScheme.primary;
+                        final onAccent = EmberColors.onAccent(accent);
+                        return GestureDetector(
+                          onTap: () {
+                            if (isListening) {
+                              service.stopAndIdentify();
+                            } else {
+                              service.startListening();
+                            }
+                          },
+                          child: Container(
+                            width: 96,
+                            height: 96,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: [
+                                  Color.lerp(accent, Colors.black, 0.25) ?? accent,
+                                  accent,
+                                ],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: accent.withValues(alpha: isListening ? 0.45 : 0.2),
+                                  blurRadius: isListening ? 28 : 14,
+                                  spreadRadius: isListening ? 6 + (amplitude * 12) : 2,
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: Center(
-                          child: FaIcon(
-                            isAnalyzing ? FontAwesomeIcons.gear : FontAwesomeIcons.microphoneLines,
-                            color: Colors.white,
-                            size: 36,
+                            child: Center(
+                              child: FaIcon(
+                                isAnalyzing ? FontAwesomeIcons.gear : FontAwesomeIcons.microphoneLines,
+                                color: onAccent,
+                                size: 36,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -343,35 +358,42 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
           const SizedBox(height: 16),
 
           // Action Button
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: isListening ? EmberColors.surfaceContainerHigh : EmberColors.primaryBlue,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 11),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            ),
-            icon: FaIcon(
-              isListening ? FontAwesomeIcons.stop : FontAwesomeIcons.play,
-              size: 13,
-            ),
-            label: Text(
-              isListening ? 'Identify Now' : 'Start Listening',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-            onPressed: () {
-              if (isListening) {
-                service.stopAndIdentify();
-              } else {
-                service.startListening();
-              }
+          Builder(
+            builder: (context) {
+              final accent = Theme.of(context).colorScheme.primary;
+              final onAccent = EmberColors.onAccent(accent);
+              final isOled = EmberTheme.isOled(context);
+              return ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isListening ? EmberColors.elevatedSurface(isOled) : accent,
+                  foregroundColor: isListening ? EmberColors.textPrimary : onAccent,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 11),
+                  shape: const StadiumBorder(),
+                ),
+                icon: FaIcon(
+                  isListening ? FontAwesomeIcons.stop : FontAwesomeIcons.play,
+                  size: 13,
+                ),
+                label: Text(
+                  isListening ? 'Identify Now' : 'Start Listening',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                ),
+                onPressed: () {
+                  if (isListening) {
+                    service.stopAndIdentify();
+                  } else {
+                    service.startListening();
+                  }
+                },
+              );
             },
           ),
 
           const SizedBox(height: 10),
 
           TextButton.icon(
-            icon: FaIcon(FontAwesomeIcons.magnifyingGlass, size: 12, color: EmberColors.primaryBlue),
-            label: Text('Search by Lyrics or Humming', style: TextStyle(color: EmberColors.primaryBlue, fontSize: 12)),
+            icon: FaIcon(FontAwesomeIcons.magnifyingGlass, size: 12, color: Theme.of(context).colorScheme.primary),
+            label: Text('Search by Lyrics or Humming', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 12)),
             onPressed: () => setState(() => _isLyricsSearchOpen = !_isLyricsSearchOpen),
           ),
         ],
@@ -381,6 +403,8 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
 
   Widget _buildMatchedResultView(MusicDetectionResult result, PlayerProvider player) {
     final sineSong = result.sineSong;
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -393,7 +417,7 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: EmberColors.primaryBlue.withValues(alpha: 0.35),
+                  color: accent.withValues(alpha: 0.35),
                   blurRadius: 24,
                   spreadRadius: 2,
                 ),
@@ -410,15 +434,15 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
                       errorWidget: (_, _, _) => Container(
                         width: 140,
                         height: 140,
-                        color: EmberColors.surfaceContainerHigh,
-                        child: Icon(Icons.music_note, color: EmberColors.textMuted, size: 48),
+                        color: EmberColors.elevatedSurface(isOled),
+                        child: const Icon(Icons.music_note, color: EmberColors.textMuted, size: 48),
                       ),
                     )
                   : Container(
                       width: 140,
                       height: 140,
-                      color: EmberColors.surfaceContainerHigh,
-                      child: Icon(Icons.music_note, color: EmberColors.textMuted, size: 48),
+                      color: EmberColors.elevatedSurface(isOled),
+                      child: const Icon(Icons.music_note, color: EmberColors.textMuted, size: 48),
                     ),
             ),
           ),
@@ -429,19 +453,19 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: EmberColors.primaryBlue.withValues(alpha: 0.2),
+              color: accent.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: EmberColors.primaryBlue.withValues(alpha: 0.4)),
+              border: Border.all(color: accent.withValues(alpha: 0.4)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                FaIcon(FontAwesomeIcons.bolt, size: 10, color: EmberColors.primaryBlue),
-                SizedBox(width: 4),
+                FaIcon(FontAwesomeIcons.bolt, size: 10, color: accent),
+                const SizedBox(width: 4),
                 Text(
                   'VERIFIED AUDIO MATCH',
                   style: TextStyle(
-                    color: EmberColors.primaryBlueHi,
+                    color: accent,
                     fontSize: 9.5,
                     fontWeight: FontWeight.bold,
                   ),
@@ -485,10 +509,10 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
               Expanded(
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: EmberColors.primaryBlue,
-                    foregroundColor: Colors.white,
+                    backgroundColor: accent,
+                    foregroundColor: EmberColors.onAccent(accent),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: const StadiumBorder(),
                   ),
                   icon: const FaIcon(FontAwesomeIcons.play, size: 14),
                   label: const Text('Play Now', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
@@ -509,7 +533,7 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
                   ),
                   icon: FaIcon(
                     player.isFavorite(sineSong.id) ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
-                    color: player.isFavorite(sineSong.id) ? EmberColors.primaryBlue : EmberColors.textPrimary,
+                    color: player.isFavorite(sineSong.id) ? accent : EmberColors.textPrimary,
                     size: 16,
                   ),
                   tooltip: 'Add to Liked Songs',
@@ -518,10 +542,10 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
                   style: IconButton.styleFrom(
-                    backgroundColor: EmberColors.surfaceContainerHigh,
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
                     padding: const EdgeInsets.all(12),
                   ),
-                  icon: FaIcon(FontAwesomeIcons.alignLeft, color: EmberColors.textPrimary, size: 16),
+                  icon: const FaIcon(FontAwesomeIcons.alignLeft, color: EmberColors.textPrimary, size: 16),
                   tooltip: 'View Lyrics',
                   onPressed: () {
                     LyricsSheet.show(context, sineSong);
@@ -550,10 +574,10 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.redAccent.withValues(alpha: 0.15),
+              color: EmberColors.error.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
-            child: const FaIcon(FontAwesomeIcons.triangleExclamation, color: Colors.redAccent, size: 28),
+            child: const FaIcon(FontAwesomeIcons.triangleExclamation, color: EmberColors.error, size: 28),
           ),
           const SizedBox(height: 14),
           const Text(
@@ -583,21 +607,27 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: EmberColors.primaryBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('Try Again'),
-                onPressed: () => service.startListening(),
+              Builder(
+                builder: (context) {
+                  final accent = Theme.of(context).colorScheme.primary;
+                  final onAccent = EmberColors.onAccent(accent);
+                  return ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: onAccent,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Try Again'),
+                    onPressed: () => service.startListening(),
+                  );
+                },
               ),
               const SizedBox(width: 12),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: EmberColors.textPrimary,
-                  side: BorderSide(color: EmberColors.outlineVariant),
+                  side: const BorderSide(color: EmberColors.outlineVariant),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 icon: const FaIcon(FontAwesomeIcons.keyboard, size: 13),
@@ -618,12 +648,14 @@ class _RadarWavePainter extends CustomPainter {
   final double amplitude;
   final bool isListening;
   final bool isAnalyzing;
+  final Color accent;
 
   _RadarWavePainter({
     required this.progress,
     required this.amplitude,
     required this.isListening,
     required this.isAnalyzing,
+    required this.accent,
   });
 
   @override
@@ -635,10 +667,10 @@ class _RadarWavePainter extends CustomPainter {
       for (int i = 0; i < 3; i++) {
         final waveProgress = (progress + (i * 0.33)) % 1.0;
         final radius = 48.0 + (maxRadius - 48.0) * waveProgress * (1.0 + amplitude * 0.4);
-        final opacity = (1.0 - waveProgress).clamp(0.0, 1.0) * (isAnalyzing ? 0.35 : 0.65);
+        final opacity = (1.0 - waveProgress).clamp(0.0, 1.0) * (isAnalyzing ? 0.4 : 0.65);
 
         final paint = Paint()
-          ..color = (isAnalyzing ? EmberColors.secondaryCyan : EmberColors.primaryBlue).withValues(alpha: opacity)
+          ..color = accent.withValues(alpha: opacity)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0;
 
@@ -659,6 +691,7 @@ class _RadarWavePainter extends CustomPainter {
     return oldDelegate.progress != progress ||
         oldDelegate.amplitude != amplitude ||
         oldDelegate.isListening != isListening ||
-        oldDelegate.isAnalyzing != isAnalyzing;
+        oldDelegate.isAnalyzing != isAnalyzing ||
+        oldDelegate.accent != accent;
   }
 }

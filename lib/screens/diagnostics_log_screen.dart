@@ -73,17 +73,23 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
     try {
       await LogService.instance.copyReportToClipboard();
       if (!mounted) return;
+      final accent = Theme.of(context).colorScheme.primary;
+      final isOled = EmberTheme.isOled(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          backgroundColor: EmberColors.surfaceContainerHigh,
+          backgroundColor: EmberColors.elevatedSurface(isOled),
           behavior: SnackBarBehavior.floating,
           content: Row(
             children: [
-              FaIcon(FontAwesomeIcons.circleCheck, color: EmberColors.primaryAmber, size: 16),
+              FaIcon(FontAwesomeIcons.circleCheck, color: accent, size: 16),
               const SizedBox(width: 10),
-              const Text(
-                'Diagnostic report copied to clipboard!',
-                style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.w600),
+              const Expanded(
+                child: Text(
+                  'Diagnostic report copied to clipboard!',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),
@@ -94,8 +100,12 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
+          behavior: SnackBarBehavior.floating,
           backgroundColor: EmberColors.error,
-          content: Text('Failed to copy: $e'),
+          content: Text(
+            'Failed to copy: $e',
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
       );
     }
@@ -156,8 +166,9 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
       appBar: AppBar(
         backgroundColor: bgColor,
         elevation: 0,
+        centerTitle: false,
         leading: IconButton(
-          icon: FaIcon(FontAwesomeIcons.chevronLeft, size: 18, color: EmberColors.textPrimary),
+          icon: const FaIcon(FontAwesomeIcons.chevronLeft, size: 18, color: EmberColors.textPrimary),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Column(
@@ -192,9 +203,14 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
             onPressed: () {
               LogService.instance.clearLogs();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Diagnostic logs cleared.'),
-                  duration: Duration(seconds: 1),
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: EmberColors.elevatedSurface(isOled),
+                  content: const Text(
+                    'Diagnostic logs cleared.',
+                    style: TextStyle(color: EmberColors.textPrimary),
+                  ),
+                  duration: const Duration(seconds: 1),
                 ),
               );
             },
@@ -1067,9 +1083,10 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
     return ValueListenableBuilder<PerformanceSnapshot>(
       valueListenable: PerformanceService.instance.snapshotNotifier,
       builder: (context, snap, _) {
+        final accent = Theme.of(context).colorScheme.primary;
         final fpsColor = snap.currentFps >= 55.0
-            ? EmberColors.primaryAmber
-            : (snap.currentFps >= 40.0 ? Colors.orangeAccent : EmberColors.error);
+            ? accent
+            : (snap.currentFps >= 40.0 ? EmberColors.warning : EmberColors.error);
 
         return ListView(
           physics: const BouncingScrollPhysics(),
@@ -1150,7 +1167,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                       title: Text('Floating Performance HUD', style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
                       subtitle: Text('Display real-time FPS overlay across all app screens', style: TextStyle(color: EmberColors.textMuted, fontSize: 11)),
                       value: hudVisible,
-                      activeThumbColor: EmberColors.primaryAmber,
+                      activeThumbColor: accent,
                       onChanged: (val) {
                         context.read<PlayerProvider>().setPerformanceHudEnabled(val);
                       },
@@ -1160,12 +1177,20 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                 const Divider(color: EmberColors.outlineVariant, height: 16),
                 Center(
                   child: TextButton.icon(
-                    icon: FaIcon(FontAwesomeIcons.rotateRight, size: 12, color: EmberColors.primaryAmber),
-                    label: Text('Reset Telemetry Data', style: TextStyle(color: EmberColors.primaryAmber, fontSize: 12, fontWeight: FontWeight.bold)),
+                    icon: FaIcon(FontAwesomeIcons.rotateRight, size: 12, color: accent),
+                    label: Text('Reset Telemetry Data', style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.bold)),
                     onPressed: () {
                       PerformanceService.instance.resetStats();
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Performance metrics reset.'), duration: Duration(seconds: 1)),
+                        SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          backgroundColor: EmberColors.elevatedSurface(EmberTheme.isOled(context)),
+                          content: const Text(
+                            'Performance metrics reset.',
+                            style: TextStyle(color: EmberColors.textPrimary),
+                          ),
+                          duration: const Duration(seconds: 1),
+                        ),
                       );
                     },
                   ),

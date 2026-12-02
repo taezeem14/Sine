@@ -15,20 +15,29 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('v1.4.5 Release & Reverted v1.4.3 UI Integrity Suite', () {
-    test('All version artifacts strictly match v1.4.5+45', () {
-      expect(AppConstants.version, '1.4.5');
-      expect(AppConstants.buildNumber, 45);
-      expect(AppConstants.fullVersion, '1.4.5+45');
-      expect(AppConstants.releaseTag, 'v1.4.5');
+    test('All version artifacts strictly match semver >= 1.4.5+45', () {
+      expect(AppConstants.version, matches(RegExp(r'^1\.\d+\.\d+$')));
+      expect(AppConstants.buildNumber, greaterThanOrEqualTo(45));
+      expect(AppConstants.fullVersion, '${AppConstants.version}+${AppConstants.buildNumber}');
+      expect(AppConstants.releaseTag, 'v${AppConstants.version}');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.4.5+45'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: ${AppConstants.fullVersion}'));
       expect(
         File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml').readAsStringSync(),
-        allOf(contains('CurrentVersion: 1.4.5'), contains('CurrentVersionCode: 45')),
+        allOf(
+          contains('CurrentVersion: ${AppConstants.version}'),
+          contains('CurrentVersionCode: ${AppConstants.buildNumber}'),
+        ),
       );
-      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.4.5'"));
-      expect(File('README.md').readAsStringSync(), allOf(contains('v1.4.5'), contains('Sine-v1.4.5.apk')));
-      expect(File('index.html').readAsStringSync(), allOf(contains('v1.4.5'), contains('Sine-v1.4.5.apk')));
+      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'${AppConstants.releaseTag}'"));
+      expect(
+        File('README.md').readAsStringSync(),
+        allOf(contains(AppConstants.releaseTag), contains('Sine-${AppConstants.releaseTag}.apk')),
+      );
+      expect(
+        File('index.html').readAsStringSync(),
+        allOf(contains(AppConstants.releaseTag), contains('Sine-${AppConstants.releaseTag}.apk')),
+      );
     });
 
     test('UI reverted to v1.4.3 Sine aesthetic & Original OG MiniPlayer with 120 FPS swipes', () {

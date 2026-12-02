@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import '../models/song.dart';
+import 'http_client_pool.dart';
 import 'youtube_importer_service.dart';
 import 'log_service.dart';
 
@@ -794,17 +795,21 @@ class StemService {
       if (downloadUrl != null) {
         LogService.stream('StemService', 'Downloading audio buffer for AI stem separation: "${song.title}"...');
         final client = http.Client();
-        final req = http.Request('GET', Uri.parse(downloadUrl));
-        req.headers['User-Agent'] = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36';
-        req.headers['Range'] = 'bytes=0-8388608'; // First 8MB (covers up to ~7 mins of audio)
-        
-        final streamed = await client.send(req).timeout(const Duration(seconds: 15));
-        if (streamed.statusCode == 200 || streamed.statusCode == 206) {
-          final bytes = await streamed.stream.toBytes().timeout(const Duration(seconds: 20));
-          if (bytes.length > 20000) {
-            await tempFile.writeAsBytes(bytes);
-            return tempFile;
+        try {
+          final req = http.Request('GET', Uri.parse(downloadUrl));
+          req.headers['User-Agent'] = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36';
+          req.headers['Range'] = 'bytes=0-8388608'; // First 8MB (covers up to ~7 mins of audio)
+
+          final streamed = await client.send(req).timeout(const Duration(seconds: 15));
+          if (streamed.statusCode == 200 || streamed.statusCode == 206) {
+            final bytes = await streamed.stream.toBytes().timeout(const Duration(seconds: 20));
+            if (bytes.length > 20000) {
+              await tempFile.writeAsBytes(bytes);
+              return tempFile;
+            }
           }
+        } finally {
+          client.close();
         }
       }
     } catch (e) {
@@ -899,7 +904,7 @@ class StemService {
       // Model choice uses Unicode em-dash \u2014 as required by Gradio dropdown
       final modelChoice = type == StemType.vocals ? 'Standard \u2014 Vocals' : 'Standard \u2014 Instruments';
       final callUri = Uri.parse('$spaceBase/gradio_api/call/separate');
-      final callResp = await http.post(
+      final callResp = await HttpClientPool.client.post(
         callUri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
@@ -918,27 +923,30 @@ class StemService {
       if (eventId == null) return null;
 
       final sseUri = Uri.parse('$spaceBase/gradio_api/call/separate/$eventId');
-      final client = http.Client();
-      final sseReq = http.Request('GET', sseUri);
-      final sseResp = await client.send(sseReq).timeout(const Duration(seconds: 35));
-
       String? primaryUrl;
       String? secondaryUrl;
+      final sseClient = http.Client();
+      try {
+        final sseReq = http.Request('GET', sseUri);
+        final sseResp = await sseClient.send(sseReq).timeout(const Duration(seconds: 35));
 
-      await for (final line in sseResp.stream.transform(utf8.decoder).transform(const LineSplitter())) {
-        if (line.startsWith('data:')) {
-          final dataStr = line.replaceFirst('data:', '').trim();
-          try {
-            final parsedData = jsonDecode(dataStr);
-            if (parsedData is List && parsedData.length >= 2) {
-              final pObj = parsedData[0];
-              final sObj = parsedData[1];
-              primaryUrl = pObj['url'] as String? ?? '$spaceBase/gradio_api/file=${pObj['path']}';
-              secondaryUrl = sObj['url'] as String? ?? '$spaceBase/gradio_api/file=${sObj['path']}';
-              break;
-            }
-          } catch (_) {}
+        await for (final line in sseResp.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+          if (line.startsWith('data:')) {
+            final dataStr = line.replaceFirst('data:', '').trim();
+            try {
+              final parsedData = jsonDecode(dataStr);
+              if (parsedData is List && parsedData.length >= 2) {
+                final pObj = parsedData[0];
+                final sObj = parsedData[1];
+                primaryUrl = pObj['url'] as String? ?? '$spaceBase/gradio_api/file=${pObj['path']}';
+                secondaryUrl = sObj['url'] as String? ?? '$spaceBase/gradio_api/file=${sObj['path']}';
+                break;
+              }
+            } catch (_) {}
+          }
         }
+      } finally {
+        sseClient.close();
       }
 
       final vocalsUrl = type == StemType.vocals ? primaryUrl : secondaryUrl;
@@ -948,7 +956,7 @@ class StemService {
       if (targetUrl == null) return null;
 
       final targetFile = File('${stemsDir.path}/${cleanId}_${type.name}.wav');
-      final resp = await http.get(Uri.parse(targetUrl)).timeout(const Duration(seconds: 30));
+      final resp = await HttpClientPool.client.get(Uri.parse(targetUrl)).timeout(const Duration(seconds: 30));
       if (resp.statusCode == 200 && resp.bodyBytes.length > 10000) {
         await targetFile.writeAsBytes(resp.bodyBytes);
 
@@ -957,7 +965,7 @@ class StemService {
         final otherUrl = type == StemType.vocals ? instrumentalUrl : vocalsUrl;
         if (otherUrl != null) {
           final otherFile = File('${stemsDir.path}/${cleanId}_${otherType.name}.wav');
-          http.get(Uri.parse(otherUrl)).then((r) {
+          HttpClientPool.client.get(Uri.parse(otherUrl)).then((r) {
             if (r.statusCode == 200 && r.bodyBytes.length > 10000) {
               otherFile.writeAsBytes(r.bodyBytes);
             }
@@ -999,7 +1007,7 @@ class StemService {
       final serverAudioPath = parsed.first as String;
 
       final callUri = Uri.parse('$spaceBase/gradio_api/call/inference');
-      final callResp = await http.post(
+      final callResp = await HttpClientPool.client.post(
         callUri,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
@@ -1017,34 +1025,37 @@ class StemService {
       if (eventId == null) return null;
 
       final sseUri = Uri.parse('$spaceBase/gradio_api/call/inference/$eventId');
-      final client = http.Client();
-      final sseReq = http.Request('GET', sseUri);
-      final sseResp = await client.send(sseReq).timeout(const Duration(seconds: 35));
-
       String? vocalsUrl;
       String? instrumentalUrl;
+      final sseClient = http.Client();
+      try {
+        final sseReq = http.Request('GET', sseUri);
+        final sseResp = await sseClient.send(sseReq).timeout(const Duration(seconds: 35));
 
-      await for (final line in sseResp.stream.transform(utf8.decoder).transform(const LineSplitter())) {
-        if (line.startsWith('data:')) {
-          final dataStr = line.replaceFirst('data:', '').trim();
-          try {
-            final parsedData = jsonDecode(dataStr);
-            if (parsedData is List && parsedData.length >= 2) {
-              final vObj = parsedData[0];
-              final iObj = parsedData[1];
-              vocalsUrl = vObj['url'] as String? ?? '$spaceBase/gradio_api/file=${vObj['path']}';
-              instrumentalUrl = iObj['url'] as String? ?? '$spaceBase/gradio_api/file=${iObj['path']}';
-              break;
-            }
-          } catch (_) {}
+        await for (final line in sseResp.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+          if (line.startsWith('data:')) {
+            final dataStr = line.replaceFirst('data:', '').trim();
+            try {
+              final parsedData = jsonDecode(dataStr);
+              if (parsedData is List && parsedData.length >= 2) {
+                final vObj = parsedData[0];
+                final iObj = parsedData[1];
+                vocalsUrl = vObj['url'] as String? ?? '$spaceBase/gradio_api/file=${vObj['path']}';
+                instrumentalUrl = iObj['url'] as String? ?? '$spaceBase/gradio_api/file=${iObj['path']}';
+                break;
+              }
+            } catch (_) {}
+          }
         }
+      } finally {
+        sseClient.close();
       }
 
       final targetUrl = type == StemType.vocals ? vocalsUrl : instrumentalUrl;
       if (targetUrl == null) return null;
 
       final targetFile = File('${stemsDir.path}/${cleanId}_${type.name}.wav');
-      final resp = await http.get(Uri.parse(targetUrl)).timeout(const Duration(seconds: 30));
+      final resp = await HttpClientPool.client.get(Uri.parse(targetUrl)).timeout(const Duration(seconds: 30));
       if (resp.statusCode == 200 && resp.bodyBytes.length > 10000) {
         await targetFile.writeAsBytes(resp.bodyBytes);
 
@@ -1053,7 +1064,7 @@ class StemService {
         final otherUrl = type == StemType.vocals ? instrumentalUrl : vocalsUrl;
         if (otherUrl != null) {
           final otherFile = File('${stemsDir.path}/${cleanId}_${otherType.name}.wav');
-          http.get(Uri.parse(otherUrl)).then((r) {
+          HttpClientPool.client.get(Uri.parse(otherUrl)).then((r) {
             if (r.statusCode == 200 && r.bodyBytes.length > 10000) {
               otherFile.writeAsBytes(r.bodyBytes);
             }

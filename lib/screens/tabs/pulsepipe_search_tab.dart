@@ -244,22 +244,22 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: EmberColors.primaryBlue.withValues(alpha: 0.4),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                           width: 1,
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          FaIcon(FontAwesomeIcons.bolt, size: 11, color: EmberColors.primaryBlue),
+                          FaIcon(FontAwesomeIcons.bolt, size: 11, color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 5),
                           Text(
                             'Sine Hi-Fi',
                             style: TextStyle(
-                              color: EmberColors.primaryBlue,
+                              color: Theme.of(context).colorScheme.primary,
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                             ),
@@ -279,11 +279,11 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                 child: Container(
                   height: 48,
                   decoration: BoxDecoration(
-                    color: EmberColors.charcoalCard,
+                    color: EmberColors.cardSurface(EmberTheme.isOled(context)),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: _focusNode.hasFocus
-                          ? EmberColors.electricBlue
+                          ? Theme.of(context).colorScheme.primary
                           : EmberColors.glassBorder.withValues(alpha: 0.3),
                       width: 1.2,
                     ),
@@ -788,7 +788,7 @@ class _SearchResultRow extends StatelessWidget {
                         child: FaIcon(
                           isPlaying ? FontAwesomeIcons.volumeHigh : FontAwesomeIcons.play,
                           size: 16,
-                          color: EmberColors.electricBlue,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -808,7 +808,9 @@ class _SearchResultRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isCurrent ? EmberColors.electricBlue : EmberColors.textPrimary,
+                      color: isCurrent
+                          ? Theme.of(context).colorScheme.primary
+                          : EmberColors.textPrimary,
                       fontSize: 14.5,
                       fontWeight: isCurrent ? FontWeight.bold : FontWeight.w600,
                     ),
@@ -819,13 +821,13 @@ class _SearchResultRow extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                         decoration: BoxDecoration(
-                          color: EmberColors.primaryBlue.withValues(alpha: 0.18),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Text(
                           'Opus HQ',
                           style: TextStyle(
-                            color: EmberColors.primaryBlue,
+                            color: Theme.of(context).colorScheme.primary,
                             fontSize: 9,
                             fontWeight: FontWeight.bold,
                           ),
@@ -878,14 +880,16 @@ class _SpotifyTopResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
-        color: EmberColors.surfaceContainerLow,
+        color: EmberColors.cardSurface(isOled),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isCurrent
-              ? EmberColors.primaryBlue.withValues(alpha: 0.5)
+              ? accent.withValues(alpha: 0.5)
               : EmberColors.outlineVariant.withValues(alpha: 0.5),
           width: isCurrent ? 1.5 : 1.0,
         ),
@@ -916,7 +920,7 @@ class _SpotifyTopResultCard extends StatelessWidget {
                           width: 76,
                           height: 76,
                           color: EmberColors.surfaceContainerHigh,
-                          child: Icon(Icons.music_note_rounded, color: EmberColors.primaryBlue),
+                          child: Icon(Icons.music_note_rounded, color: accent),
                         ),
                       ),
                     ),
@@ -945,13 +949,13 @@ class _SpotifyTopResultCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF242424),
+                        color: EmberColors.elevatedSurface(EmberTheme.isOled(context)),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: const Text(
                         'Song',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: EmberColors.textPrimary,
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -973,23 +977,32 @@ class _SpotifyTopResultCard extends StatelessWidget {
                     if (isCurrent && isPlaying)
                       const SpectrumBars(isPlaying: true, height: 18)
                     else
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: EmberColors.primaryBlue,
-                          boxShadow: [
-                            BoxShadow(
-                              color: EmberColors.primaryBlue.withValues(alpha: 0.4),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
+                      Builder(
+                        builder: (context) {
+                          final accent = Theme.of(context).colorScheme.primary;
+                          return Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: accent,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.4),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Icon(Icons.play_arrow_rounded, color: Colors.white, size: 28),
-                        ),
+                            child: Center(
+                              child: Icon(
+                                Icons.play_arrow_rounded,
+                                color: EmberColors.onAccent(accent),
+                                size: 28,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                   ],
                 ),

@@ -49,9 +49,11 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.paused) {
-      AppLockService.isUnlockedThisSession = false;
+      AppLockService.markAppPaused();
     } else if (state == AppLifecycleState.resumed) {
-      _checkAppLock();
+      if (AppLockService.consumeShouldRelockOnResume()) {
+        _checkAppLock();
+      }
     }
   }
 
@@ -79,16 +81,18 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
     if (failedSong == null) return;
 
     final messenger = ScaffoldMessenger.of(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
-        backgroundColor: EmberColors.surfaceContainerHigh,
+        backgroundColor: EmberColors.elevatedSurface(isOled),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         content: Row(
           children: [
-            const FaIcon(FontAwesomeIcons.triangleExclamation, color: Color(0xFFFF5252), size: 16),
+            const FaIcon(FontAwesomeIcons.triangleExclamation, color: EmberColors.error, size: 16),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -101,7 +105,7 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
         ),
         action: SnackBarAction(
           label: 'VIEW LOG',
-          textColor: EmberColors.primaryAmber,
+          textColor: accent,
           onPressed: () {
             Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const DiagnosticsLogScreen()),

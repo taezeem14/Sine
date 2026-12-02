@@ -72,12 +72,17 @@ class SineQrCodeSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
+    final cardSurface = EmberColors.cardSurface(isOled);
+
     return Container(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-      decoration: const BoxDecoration(
-        color: EmberColors.obsidianBase,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border(top: BorderSide(color: EmberColors.outlineVariant, width: 1.2)),
+      decoration: BoxDecoration(
+        color: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45), width: 1.0),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -97,22 +102,22 @@ class SineQrCodeSheet extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 colors: [
-                  Color(0xFF1E2638),
-                  EmberColors.surfaceContainerLow,
+                  Color.lerp(cardSurface, accent, 0.14) ?? cardSurface,
+                  cardSurface,
                 ],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: EmberColors.primaryBlue.withValues(alpha: 0.35),
+                color: accent.withValues(alpha: 0.35),
                 width: 1.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                  color: accent.withValues(alpha: 0.15),
                   blurRadius: 24,
                   offset: const Offset(0, 8),
                 ),
@@ -137,20 +142,20 @@ class SineQrCodeSheet extends StatelessWidget {
                               errorWidget: (_, _, _) => Container(
                                 width: 56,
                                 height: 56,
-                                color: EmberColors.surfaceContainerHigh,
+                                color: EmberColors.elevatedSurface(isOled),
                                 child: Icon(
                                   playlist != null ? Icons.queue_music_rounded : Icons.music_note_rounded,
-                                  color: EmberColors.primaryBlue,
+                                  color: accent,
                                 ),
                               ),
                             )
                           : Container(
                               width: 56,
                               height: 56,
-                              color: EmberColors.surfaceContainerHigh,
+                              color: EmberColors.elevatedSurface(isOled),
                               child: Icon(
                                 playlist != null ? Icons.queue_music_rounded : Icons.music_note_rounded,
-                                color: EmberColors.primaryBlue,
+                                color: accent,
                               ),
                             ),
                     ),
@@ -228,7 +233,7 @@ class SineQrCodeSheet extends StatelessWidget {
                     ),
                     dataModuleStyle: const QrDataModuleStyle(
                       dataModuleShape: QrDataModuleShape.square,
-                      color: Color(0xFF1B263B),
+                      color: Color(0xFF121212),
                     ),
                   ),
                 ),
@@ -239,16 +244,20 @@ class SineQrCodeSheet extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.qr_code_scanner_rounded, size: 15, color: EmberColors.primaryBlue),
+                    Icon(Icons.qr_code_scanner_rounded, size: 15, color: accent),
                     const SizedBox(width: 8),
-                    Text(
-                      playlist != null
-                          ? 'Scan with Sine Camera to import playlist'
-                          : 'Scan with Sine Camera to play or save track',
-                      style: const TextStyle(
-                        color: EmberColors.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                    Flexible(
+                      child: Text(
+                        playlist != null
+                            ? 'Scan with Sine Camera to import playlist'
+                            : 'Scan with Sine Camera to play or save track',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: EmberColors.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
@@ -269,21 +278,22 @@ class SineQrCodeSheet extends StatelessWidget {
                     Navigator.of(context).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        backgroundColor: EmberColors.surfaceContainerHigh,
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: EmberColors.elevatedSurface(isOled),
                         content: Text(
                           playlist != null
                               ? 'Sine playlist QR link copied to clipboard!'
                               : 'Sine track QR link copied to clipboard!',
-                          style: TextStyle(color: EmberColors.primaryBlueHi),
+                          style: const TextStyle(color: EmberColors.textPrimary),
                         ),
                         duration: const Duration(seconds: 2),
                       ),
                     );
                   },
-                  icon: FaIcon(FontAwesomeIcons.copy, size: 14, color: EmberColors.primaryBlue),
-                  label: Text('Copy Link', style: TextStyle(color: EmberColors.textPrimary)),
+                  icon: FaIcon(FontAwesomeIcons.copy, size: 14, color: accent),
+                  label: const Text('Copy Link', style: TextStyle(color: EmberColors.textPrimary)),
                   style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: EmberColors.outlineVariant),
+                    side: const BorderSide(color: EmberColors.outlineVariant),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
@@ -293,10 +303,11 @@ class SineQrCodeSheet extends StatelessWidget {
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.check_rounded, size: 18, color: Colors.white),
-                  label: const Text('Done', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  icon: Icon(Icons.check_rounded, size: 18, color: onAccent),
+                  label: Text('Done', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: EmberColors.primaryBlue,
+                    backgroundColor: accent,
+                    foregroundColor: onAccent,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),

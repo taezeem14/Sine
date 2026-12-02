@@ -9,11 +9,14 @@ import '../models/song.dart';
 import '../models/playlist.dart';
 import '../models/downloaded_video.dart';
 import '../theme/ember_theme.dart';
+import '../services/app_lock_service.dart';
 import '../services/audio_handler.dart';
 import '../services/catalog_service.dart';
 import '../services/download_service.dart';
+import '../services/http_client_pool.dart';
 import '../services/lyrics_service.dart';
 import '../services/storage_service.dart';
+import '../services/youtube_cipher_service.dart';
 import '../services/youtube_importer_service.dart';
 import '../services/stream_resolver_service.dart';
 import '../services/stem_service.dart';
@@ -128,6 +131,8 @@ class PlayerProvider extends ChangeNotifier {
   bool _isLoadingYouTube = false;
   bool _isLoadingMoreYouTube = false;
   String _activeHomeCategory = 'trending';
+  int _homeCategoryRequestId = 0;
+  int _searchRequestId = 0;
   String? _homeContinuationToken;
   final Set<String> _homeSeenIds = {};
   String _searchEngine = 'YouTube';
@@ -308,6 +313,7 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> setOledBlack(bool enabled) async {
+    if (_isOledBlack == enabled && EmberColors.isOledBlack == enabled) return;
     _isOledBlack = enabled;
     EmberColors.setOledBlack(enabled);
     _updateThemeData();
@@ -316,6 +322,15 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> setThemePreset(SineThemePreset preset, {Color? customColor}) async {
+    final targetColor = preset == SineThemePreset.custom
+        ? (customColor ?? _customThemeColor)
+        : preset.accentColor;
+    if (_activeThemePreset == preset &&
+        (preset != SineThemePreset.custom ||
+            targetColor.toARGB32() == _customThemeColor.toARGB32()) &&
+        EmberColors.currentPrimary.toARGB32() == targetColor.toARGB32()) {
+      return;
+    }
     _activeThemePreset = preset;
     await _storageService.saveThemePreset(preset.name);
 
@@ -398,6 +413,9 @@ class PlayerProvider extends ChangeNotifier {
     _downloadedVideos = _storageService.loadDownloadedVideos();
     syncDownloadedVideos();
     _loadSavedSettings();
+    // Pre-warm YouTube TLS keep-alive pool and cipher config silently in background
+    unawaited(HttpClientPool.prewarmYouTube());
+    unawaited(YouTubeCipherService.initialize());
   }
 
   void _loadSavedSettings() {
@@ -899,8 +917,9 @@ class PlayerProvider extends ChangeNotifier {
       }
     }
 
-    // Correct swapped or mistaken artist/title metadata asynchronously via API
-    unawaited(
+    // Defer metadata correction slightly so 100% bandwidth serves initial audio buffers first
+    Future.delayed(const Duration(milliseconds: 800), () {
+      if (_playSessionId != thisSession || currentSong?.id != song.id) return;
       MetadataCorrectionService.correctMetadata(song.title, song.artist).then((corrected) {
         if (_playSessionId == thisSession && currentSong?.id == song.id) {
           if (corrected.wasSwapped || (corrected.isVerified && (corrected.cleanTitle != song.title || corrected.cleanArtist != song.artist))) {
@@ -917,8 +936,8 @@ class PlayerProvider extends ChangeNotifier {
             }
           }
         }
-      }).catchError((_) {}),
-    );
+      }).catchError((_) {});
+    });
 
     // Defer lyrics metadata until after song playback has initiated
     // (giving 100% network bandwidth to the initial audio chunks)
@@ -1449,6 +1468,7 @@ class PlayerProvider extends ChangeNotifier {
     }
     _searchQuery = query;
     _searchDebounce?.cancel();
+    final reqId = ++_searchRequestId;
 
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
@@ -1469,8 +1489,10 @@ class PlayerProvider extends ChangeNotifier {
       _isSearching = true;
       notifyListeners();
       importMediaUrl(trimmed).then((msg) {
-        _isSearching = false;
-        notifyListeners();
+        if (reqId == _searchRequestId) {
+          _isSearching = false;
+          notifyListeners();
+        }
       });
       return;
     }
@@ -1489,7 +1511,7 @@ class PlayerProvider extends ChangeNotifier {
           seenIds: seen,
         );
 
-        if (_searchQuery == query) {
+        if (reqId == _searchRequestId && _searchQuery == query) {
           _searchResults = page.songs;
           _searchContinuationToken = page.continuationToken;
           _searchSeenIds
@@ -1499,7 +1521,7 @@ class PlayerProvider extends ChangeNotifier {
           notifyListeners();
         }
       } catch (_) {
-        if (_searchQuery == query) {
+        if (reqId == _searchRequestId && _searchQuery == query) {
           _isSearching = false;
           notifyListeners();
         }
@@ -1518,6 +1540,7 @@ class PlayerProvider extends ChangeNotifier {
       return;
     }
 
+    final reqId = _searchRequestId;
     _isLoadingMoreSearch = true;
     notifyListeners();
 
@@ -1529,7 +1552,7 @@ class PlayerProvider extends ChangeNotifier {
         seenIds: _searchSeenIds,
       );
 
-      if (_searchQuery.trim() == q) {
+      if (reqId == _searchRequestId && _searchQuery.trim() == q) {
         _searchContinuationToken = page.continuationToken;
         if (page.songs.isNotEmpty) {
           final existingIds = _searchResults.map((s) => s.id).toSet();
@@ -1546,8 +1569,10 @@ class PlayerProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('[PlayerProvider] loadMoreSearchResults error: $e');
     } finally {
-      _isLoadingMoreSearch = false;
-      notifyListeners();
+      if (reqId == _searchRequestId) {
+        _isLoadingMoreSearch = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -1735,6 +1760,15 @@ class PlayerProvider extends ChangeNotifier {
     if (targetIndex <= _currentIndex) {
       _currentIndex++;
     }
+    notifyListeners();
+  }
+
+  /// Populates queue state directly in tests without starting native audio playback.
+  @visibleForTesting
+  void seedQueueForTest(List<Song> songs, {int currentIndex = 0}) {
+    _queue = List.from(songs);
+    _unshuffledQueue = List.from(songs);
+    _currentIndex = songs.isEmpty ? -1 : currentIndex.clamp(0, songs.length - 1);
     notifyListeners();
   }
 
@@ -2076,7 +2110,10 @@ class PlayerProvider extends ChangeNotifier {
   Future<void> syncDownloadedVideos() async {
     try {
       final saved = _storageService.loadDownloadedVideos();
-      final dir = await DownloadService.getMediaDirectory(isVideo: true);
+      final dir = await DownloadService.getMediaDirectory(
+        isVideo: true,
+        requestPermission: false,
+      );
       final list = List<DownloadedVideo>.from(saved);
       if (await dir.exists()) {
         final entities = await dir.list().toList();
@@ -2113,20 +2150,28 @@ class PlayerProvider extends ChangeNotifier {
 
   Future<bool> openDownloadedVideo(String filePath) async {
     if (filePath.isEmpty) return false;
-    try {
-      const channel = MethodChannel('com.taezeem.spotify_newpipe/widget');
-      final res = await channel.invokeMethod<bool>('openVideo', {'filePath': filePath});
-      if (res == true) return true;
-    } catch (e) {
-      debugPrint('[PlayerProvider] Native openVideo failed, attempting URL launcher fallback: $e');
+    if (_isPlaying) {
+      await pause();
     }
-
+    AppLockService.suppressNextLifecycleLock();
     try {
-      final uri = Uri.file(filePath);
-      return await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      debugPrint('[PlayerProvider] Fallback launchUrl failed: $e');
-      return false;
+      try {
+        const channel = MethodChannel('com.taezeem.spotify_newpipe/widget');
+        final res = await channel.invokeMethod<bool>('openVideo', {'filePath': filePath});
+        if (res == true) return true;
+      } catch (e) {
+        debugPrint('[PlayerProvider] Native openVideo failed, attempting URL launcher fallback: $e');
+      }
+
+      try {
+        final uri = Uri.file(filePath);
+        return await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (e) {
+        debugPrint('[PlayerProvider] Fallback launchUrl failed: $e');
+        return false;
+      }
+    } finally {
+      AppLockService.finishTransientSystemFlow();
     }
   }
 
@@ -2563,6 +2608,7 @@ class PlayerProvider extends ChangeNotifier {
       return;
     }
 
+    final reqId = ++_homeCategoryRequestId;
     _activeHomeCategory = normKey;
     final cachedPage = !force ? CatalogService.getCachedCategoryPage(normKey) : null;
     if (cachedPage != null && cachedPage.songs.isNotEmpty) {
@@ -2586,7 +2632,7 @@ class PlayerProvider extends ChangeNotifier {
         seenIds: seen,
         forceRefresh: force,
       );
-      if (_activeHomeCategory == normKey && page.songs.isNotEmpty) {
+      if (reqId == _homeCategoryRequestId && _activeHomeCategory == normKey && page.songs.isNotEmpty) {
         _youtubeTracks = List<Song>.from(page.songs);
         _homeContinuationToken = page.continuationToken;
         _homeSeenIds
@@ -2596,8 +2642,10 @@ class PlayerProvider extends ChangeNotifier {
     } catch (e) {
       debugPrint('Error loading YouTube category $normKey: $e');
     } finally {
-      _isLoadingYouTube = false;
-      notifyListeners();
+      if (reqId == _homeCategoryRequestId) {
+        _isLoadingYouTube = false;
+        notifyListeners();
+      }
     }
   }
 

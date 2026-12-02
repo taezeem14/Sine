@@ -62,8 +62,12 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
+
     return Scaffold(
-      backgroundColor: EmberColors.obsidianBase,
+      backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -77,21 +81,21 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
                   height: 80,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: const RadialGradient(
+                    gradient: RadialGradient(
                       colors: [
-                        Color(0x40F59E0B),
+                        accent.withValues(alpha: 0.25),
                         Colors.transparent,
                       ],
                     ),
                     border: Border.all(
-                      color: EmberColors.primaryAmber.withValues(alpha: 0.3),
+                      color: accent.withValues(alpha: 0.35),
                       width: 1.5,
                     ),
                   ),
                   child: Center(
                     child: FaIcon(
                       FontAwesomeIcons.fireFlameCurved,
-                      color: EmberColors.primaryAmber,
+                      color: accent,
                       size: 38,
                     ),
                   ),
@@ -102,7 +106,7 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
                 Text(
                   'SINE',
                   style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                        color: EmberColors.primaryAmberHi,
+                        color: accent,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 4.0,
                       ),
@@ -121,7 +125,7 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
                 Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
-                    color: EmberColors.surfaceContainerLow,
+                    color: EmberColors.cardSurface(isOled),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: EmberColors.outlineVariant.withValues(alpha: 0.4),
@@ -177,7 +181,7 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
                               letterSpacing: 3.0,
                             ),
                             filled: true,
-                            fillColor: EmberColors.surfaceContainerHigh,
+                            fillColor: EmberColors.elevatedSurface(isOled),
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 16,
                               vertical: 14,
@@ -191,7 +195,7 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
                               borderSide: BorderSide(
-                                color: EmberColors.primaryAmber,
+                                color: accent,
                                 width: 1.5,
                               ),
                             ),
@@ -221,20 +225,20 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
                         child: ElevatedButton(
                           onPressed: _loading ? null : _submit,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: EmberColors.primaryAmber,
-                            foregroundColor: EmberColors.obsidianBase,
+                            backgroundColor: accent,
+                            foregroundColor: onAccent,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
                             elevation: 0,
                           ),
                           child: _loading
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 20,
                                   height: 20,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: EmberColors.obsidianBase,
+                                    color: onAccent,
                                   ),
                                 )
                               : const Text(

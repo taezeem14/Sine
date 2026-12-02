@@ -4,10 +4,9 @@ import 'dart:convert';
 
 import 'dart:io';
 
-import 'package:http/http.dart' as http;
-
 import 'package:path_provider/path_provider.dart';
 
+import 'http_client_pool.dart';
 import 'log_service.dart';
 
 /// Single cipher transformation step (Reverse, Slice, Swap)
@@ -617,7 +616,7 @@ class YouTubeCipherService {
 
     try {
 
-      final iframeResp = await http.get(
+      final iframeResp = await HttpClientPool.client.get(
 
         Uri.parse('https://www.youtube.com/iframe_api'),
 
@@ -635,7 +634,7 @@ class YouTubeCipherService {
 
       final jsUrl = 'https://www.youtube.com/s/player/$hash/player_ias.vflset/en_GB/base.js';
 
-      final jsResp = await http.get(
+      final jsResp = await HttpClientPool.client.get(
 
         Uri.parse(jsUrl),
 
@@ -719,7 +718,7 @@ class YouTubeCipherService {
 
       }
 
-      final response = await http.get(
+      final response = await HttpClientPool.client.get(
 
         Uri.parse(_remoteConfigUrl),
 

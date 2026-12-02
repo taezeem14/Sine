@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'http_client_pool.dart';
 
 class LyricWord {
   final Duration timestamp;
@@ -478,7 +478,7 @@ class LyricsService {
           queryParams['duration'] = trackDuration.inSeconds.toString();
         }
         final getUrl = Uri.https('lrclib.net', '/api/get', queryParams);
-        final resp = await http.get(getUrl, headers: headers).timeout(const Duration(seconds: 3));
+        final resp = await HttpClientPool.client.get(getUrl, headers: headers).timeout(const Duration(seconds: 3));
 
         if (resp.statusCode == 200) {
           final decoded = jsonDecode(resp.body);
@@ -502,7 +502,7 @@ class LyricsService {
         final searchUrl = Uri.https('lrclib.net', '/api/search', {
           'q': cand.searchString,
         });
-        final searchResp = await http.get(searchUrl, headers: headers).timeout(const Duration(seconds: 4));
+        final searchResp = await HttpClientPool.client.get(searchUrl, headers: headers).timeout(const Duration(seconds: 4));
 
         if (searchResp.statusCode == 200) {
           final decodedList = jsonDecode(searchResp.body);
@@ -568,7 +568,7 @@ class LyricsService {
     for (final cand in candidates.where((c) => c.artist.isNotEmpty && c.title.isNotEmpty).take(2)) {
       try {
         final ovhUrl = Uri.https('api.lyrics.ovh', '/v1/${Uri.encodeComponent(cand.artist)}/${Uri.encodeComponent(cand.title)}');
-        final ovhResp = await http.get(ovhUrl, headers: headers).timeout(const Duration(seconds: 4));
+        final ovhResp = await HttpClientPool.client.get(ovhUrl, headers: headers).timeout(const Duration(seconds: 4));
 
         if (ovhResp.statusCode == 200) {
           final decoded = jsonDecode(ovhResp.body);
@@ -616,7 +616,7 @@ class LyricsService {
     try {
       final query = artist.isNotEmpty ? '$title $artist' : title;
       final searchUrl = Uri.parse('https://music.163.com/api/search/get/web?s=${Uri.encodeComponent(query)}&type=1&offset=0&total=true&limit=1');
-      final searchResp = await http.get(searchUrl, headers: {
+      final searchResp = await HttpClientPool.client.get(searchUrl, headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
         'Referer': 'https://music.163.com/',
       }).timeout(const Duration(seconds: 4));
@@ -630,7 +630,7 @@ class LyricsService {
       if (songId == null) return null;
 
       final lyricUrl = Uri.parse('https://music.163.com/api/song/lyric?os=pc&id=$songId&lv=-1&kv=-1&tv=-1');
-      final lyricResp = await http.get(lyricUrl, headers: {
+      final lyricResp = await HttpClientPool.client.get(lyricUrl, headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
         'Referer': 'https://music.163.com/',
       }).timeout(const Duration(seconds: 4));
@@ -702,7 +702,7 @@ class LyricsService {
           'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=$targetLang&dt=t&q=${Uri.encodeComponent(joinedText)}',
         );
 
-        final resp = await http.get(url).timeout(const Duration(seconds: 5));
+        final resp = await HttpClientPool.client.get(url).timeout(const Duration(seconds: 5));
         if (resp.statusCode == 200) {
           final json = jsonDecode(resp.body) as List;
           final parts = json[0] as List?;
@@ -749,7 +749,7 @@ class LyricsService {
           'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=rm&q=${Uri.encodeComponent(joinedText)}',
         );
 
-        final resp = await http.get(url).timeout(const Duration(seconds: 5));
+        final resp = await HttpClientPool.client.get(url).timeout(const Duration(seconds: 5));
         if (resp.statusCode == 200) {
           final json = jsonDecode(resp.body) as List;
           final parts = json[0] as List?;

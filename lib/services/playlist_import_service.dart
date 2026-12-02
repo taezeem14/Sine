@@ -1,7 +1,8 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 import '../models/song.dart';
 import 'catalog_service.dart';
+import 'http_client_pool.dart';
 
 enum ExternalPlaylistSource { spotify, appleMusic, youtube, unsupported, unknown }
 
@@ -33,6 +34,31 @@ class PlaylistImportResult {
 }
 
 class PlaylistImportService {
+  /// Decodes common HTML entities and escaped unicode ampersands from Spotify/Apple Music HTML.
+  @visibleForTesting
+  static String decodeHtmlEntities(String input) {
+    if (input.isEmpty) return input;
+    var out = input
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&#x27;', "'")
+        .replaceAll('&apos;', "'")
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll(r'\u0026', '&');
+
+    out = out.replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (m) {
+      final code = int.tryParse(m.group(1)!, radix: 16);
+      return code != null ? String.fromCharCode(code) : m.group(0)!;
+    });
+    out = out.replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
+      final code = int.tryParse(m.group(1)!);
+      return code != null ? String.fromCharCode(code) : m.group(0)!;
+    });
+    return out.trim();
+  }
   PlaylistImportService._();
 
   static ExternalPlaylistSource detectSource(String url) {
@@ -110,7 +136,7 @@ class PlaylistImportService {
 
       // Spotify Public Embed Endpoint (No OAuth / API Keys required)
       final embedUrl = Uri.parse('https://open.spotify.com/embed/playlist/$playlistId');
-      final res = await http.get(embedUrl, headers: {
+      final res = await HttpClientPool.client.get(embedUrl, headers: {
         'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       }).timeout(const Duration(seconds: 10));
@@ -131,7 +157,10 @@ class PlaylistImportService {
       String playlistTitle = 'Spotify Playlist';
       final titleMatch = RegExp(r'<title>([^<]+)<\/title>', caseSensitive: false).firstMatch(html);
       if (titleMatch != null) {
-        playlistTitle = titleMatch.group(1)?.replaceAll('| Spotify', '').trim() ?? playlistTitle;
+        final rawTitle = titleMatch.group(1)?.replaceAll('| Spotify', '').trim();
+        if (rawTitle != null && rawTitle.isNotEmpty) {
+          playlistTitle = decodeHtmlEntities(rawTitle);
+        }
       }
 
       // Extract tracks from __NEXT_DATA__ JSON script or regex fallback
@@ -144,11 +173,14 @@ class PlaylistImportService {
           final jsonData = jsonDecode(scriptMatch.group(1)!);
           final entity = jsonData['props']?['pageProps']?['state']?['data']?['entity'];
           if (entity != null) {
-            playlistTitle = entity['name']?.toString() ?? playlistTitle;
+            final entityName = entity['name']?.toString();
+            if (entityName != null && entityName.trim().isNotEmpty) {
+              playlistTitle = decodeHtmlEntities(entityName);
+            }
             final trackList = entity['trackList'] as List? ?? [];
             for (final t in trackList) {
-              final name = t['title']?.toString() ?? t['name']?.toString() ?? '';
-              final subtitle = t['subtitle']?.toString() ?? '';
+              final name = decodeHtmlEntities(t['title']?.toString() ?? t['name']?.toString() ?? '');
+              final subtitle = decodeHtmlEntities(t['subtitle']?.toString() ?? '');
               if (name.isNotEmpty) {
                 trackMetas.add(ImportedTrackMeta(title: name, artist: subtitle));
               }
@@ -164,7 +196,10 @@ class PlaylistImportService {
           final tName = m.group(1);
           final aName = m.group(2);
           if (tName != null && aName != null) {
-            trackMetas.add(ImportedTrackMeta(title: tName, artist: aName));
+            trackMetas.add(ImportedTrackMeta(
+              title: decodeHtmlEntities(tName),
+              artist: decodeHtmlEntities(aName),
+            ));
           }
         }
       }
@@ -204,7 +239,7 @@ class PlaylistImportService {
     void Function(int current, int total)? onProgress,
   ) async {
     try {
-      final res = await http.get(Uri.parse(url), headers: {
+      final res = await HttpClientPool.client.get(Uri.parse(url), headers: {
         'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       }).timeout(const Duration(seconds: 10));
@@ -223,7 +258,10 @@ class PlaylistImportService {
       String playlistTitle = 'Apple Music Playlist';
       final ogTitle = RegExp(r'<meta property="og:title" content="([^"]+)"').firstMatch(html);
       if (ogTitle != null) {
-        playlistTitle = ogTitle.group(1)?.replaceAll('on Apple Music', '').trim() ?? playlistTitle;
+        final raw = ogTitle.group(1)?.replaceAll('on Apple Music', '').trim();
+        if (raw != null && raw.isNotEmpty) {
+          playlistTitle = decodeHtmlEntities(raw);
+        }
       }
 
       final List<ImportedTrackMeta> trackMetas = [];
@@ -233,7 +271,10 @@ class PlaylistImportService {
         final t = m.group(1);
         final a = m.group(2);
         if (t != null && a != null) {
-          trackMetas.add(ImportedTrackMeta(title: t, artist: a));
+          trackMetas.add(ImportedTrackMeta(
+            title: decodeHtmlEntities(t),
+            artist: decodeHtmlEntities(a),
+          ));
         }
       }
 
@@ -241,7 +282,7 @@ class PlaylistImportService {
         // Fallback meta match
         final metaRegex = RegExp(r'<meta property="music:song" content="([^"]+)"');
         for (final m in metaRegex.allMatches(html)) {
-          final title = m.group(1) ?? '';
+          final title = decodeHtmlEntities(m.group(1) ?? '');
           if (title.isNotEmpty) {
             trackMetas.add(ImportedTrackMeta(title: title, artist: 'Apple Music'));
           }

@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../models/song.dart';
 import '../services/cover_color_service.dart';
-import '../theme/ember_theme.dart';
 
 /// Vivid, GPU-composited continuous ambient aurora driven strictly by the real
 /// extracted album artwork palette from [CoverColorService].
@@ -297,10 +296,10 @@ class _FluidMeshGradientBackgroundState extends State<FluidMeshGradientBackgroun
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  EmberColors.obsidianBase.withValues(alpha: 0.20),
+                  baseBg.withValues(alpha: 0.20),
                   Colors.transparent,
-                  EmberColors.obsidianBase.withValues(alpha: 0.34),
-                  EmberColors.obsidianBase.withValues(alpha: 0.72),
+                  baseBg.withValues(alpha: 0.34),
+                  baseBg.withValues(alpha: 0.72),
                 ],
                 stops: const [0.0, 0.32, 0.74, 1.0],
               ),

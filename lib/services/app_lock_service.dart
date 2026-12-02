@@ -9,6 +9,52 @@ class AppLockService {
   static const String _keyPinHash = 'sine_app_lock_pin_hash_v1';
 
   static bool isUnlockedThisSession = false;
+  static DateTime? _lifecycleSuppressionUntil;
+  static DateTime? _lastPausedAt;
+
+  /// Suppresses auto-lock across in-app OS sheets (SAF picker, Share, Permissions, external video).
+  static void suppressNextLifecycleLock({
+    Duration window = const Duration(minutes: 2),
+  }) {
+    final candidate = DateTime.now().add(window);
+    if (_lifecycleSuppressionUntil == null ||
+        candidate.isAfter(_lifecycleSuppressionUntil!)) {
+      _lifecycleSuppressionUntil = candidate;
+    }
+  }
+
+  /// Replaces a long suppression window with a short grace period once an OS sheet returns.
+  static void finishTransientSystemFlow({
+    Duration grace = const Duration(milliseconds: 1500),
+  }) {
+    _lifecycleSuppressionUntil = DateTime.now().add(grace);
+  }
+
+  static bool get isLifecycleLockSuppressed =>
+      _lifecycleSuppressionUntil != null &&
+      DateTime.now().isBefore(_lifecycleSuppressionUntil!);
+
+  static void markAppPaused() {
+    if (isLifecycleLockSuppressed) return;
+    _lastPausedAt ??= DateTime.now();
+  }
+
+  static bool consumeShouldRelockOnResume({
+    Duration minBackgroundDuration = const Duration(seconds: 2),
+  }) {
+    if (isLifecycleLockSuppressed) {
+      _lastPausedAt = null;
+      return false;
+    }
+    final pausedAt = _lastPausedAt;
+    _lastPausedAt = null;
+    if (pausedAt == null) return false;
+    if (DateTime.now().difference(pausedAt) >= minBackgroundDuration) {
+      isUnlockedThisSession = false;
+      return true;
+    }
+    return false;
+  }
 
   static String _hashPin(String pin) {
     final bytes = utf8.encode('sine_salt_${pin.trim()}');

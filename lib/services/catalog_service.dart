@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:http/http.dart' as http;
 import '../models/song.dart';
+import 'http_client_pool.dart';
 import 'youtube_importer_service.dart';
 
 class MusicCategory {
@@ -304,7 +304,7 @@ class CatalogService {
         final uri = Uri.parse(
           'https://itunes.apple.com/search?term=${Uri.encodeComponent(effectiveQuery)}&media=music&entity=song&limit=60',
         );
-        final resp = await http.get(uri).timeout(const Duration(seconds: 6));
+        final resp = await HttpClientPool.client.get(uri).timeout(const Duration(seconds: 6));
         if (resp.statusCode == 200) {
           final data = jsonDecode(resp.body) as Map<String, dynamic>;
           final results = data['results'] as List? ?? [];

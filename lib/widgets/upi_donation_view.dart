@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../services/app_lock_service.dart';
 import '../theme/ember_theme.dart';
 
 class UpiDonationView extends StatefulWidget {
@@ -52,10 +53,12 @@ class _UpiDonationViewState extends State<UpiDonationView> {
     final uri = Uri.parse(uriString);
 
     try {
+      AppLockService.suppressNextLifecycleLock();
       final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched) {
         // Fallback: try raw upi scheme if a specific app scheme failed
         if (scheme != 'upi') {
+          AppLockService.suppressNextLifecycleLock();
           final fallbackUri = Uri.parse(_buildUpiUri(scheme: 'upi'));
           final fallbackLaunched = await launchUrl(fallbackUri, mode: LaunchMode.externalApplication);
           if (fallbackLaunched) return;
@@ -70,15 +73,18 @@ class _UpiDonationViewState extends State<UpiDonationView> {
   void _handleLaunchFailure(String? appName) {
     _copyUpiId();
     if (!mounted) return;
+    final isOled = EmberTheme.isOled(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: EmberColors.surfaceContainerHigh,
+        backgroundColor: EmberColors.elevatedSurface(isOled),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         duration: const Duration(seconds: 4),
         content: Text(
           appName != null
               ? 'Could not open $appName. UPI ID ($upiId) copied to clipboard!'
               : 'No UPI app responded. UPI ID ($upiId) copied to clipboard!',
-          style: TextStyle(color: EmberColors.textPrimary, fontSize: 13),
+          style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13),
         ),
       ),
     );
@@ -88,17 +94,26 @@ class _UpiDonationViewState extends State<UpiDonationView> {
     Clipboard.setData(const ClipboardData(text: upiId));
     HapticFeedback.lightImpact();
     if (!mounted) return;
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: EmberColors.primaryAmber.withValues(alpha: 0.9),
+        backgroundColor: EmberColors.elevatedSurface(isOled),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: accent.withValues(alpha: 0.45)),
+        ),
         duration: const Duration(seconds: 2),
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: EmberColors.obsidianBase, size: 20),
-            SizedBox(width: 10),
-            Text(
-              'UPI ID ($upiId) copied to clipboard! ✨',
-              style: TextStyle(color: EmberColors.obsidianBase, fontWeight: FontWeight.bold, fontSize: 13),
+            Icon(Icons.check_circle_rounded, color: accent, size: 20),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'UPI ID ($upiId) copied to clipboard!',
+                style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13),
+              ),
             ),
           ],
         ),
@@ -108,7 +123,11 @@ class _UpiDonationViewState extends State<UpiDonationView> {
 
   @override
   Widget build(BuildContext context) {
-
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
+    final cardBg = EmberColors.cardSurface(isOled);
+    final elevatedBg = EmberColors.elevatedSurface(isOled);
 
     return ListView(
       controller: widget.scrollController,
@@ -122,20 +141,20 @@ class _UpiDonationViewState extends State<UpiDonationView> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                EmberColors.primaryAmber.withValues(alpha: 0.22),
-                EmberColors.surfaceContainerHigh.withValues(alpha: 0.85),
+                accent.withValues(alpha: 0.22),
+                elevatedBg.withValues(alpha: 0.90),
               ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: EmberColors.primaryAmber.withValues(alpha: 0.5),
+              color: accent.withValues(alpha: 0.45),
               width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
-                color: EmberColors.primaryAmber.withValues(alpha: 0.12),
+                color: accent.withValues(alpha: 0.12),
                 blurRadius: 20,
                 offset: const Offset(0, 6),
               ),
@@ -151,18 +170,18 @@ class _UpiDonationViewState extends State<UpiDonationView> {
                     height: 48,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: EmberColors.primaryAmber,
+                      color: accent,
                       boxShadow: [
                         BoxShadow(
-                          color: EmberColors.primaryAmber.withValues(alpha: 0.4),
+                          color: accent.withValues(alpha: 0.35),
                           blurRadius: 12,
                         ),
                       ],
                     ),
-                    child: const Center(
+                    child: Center(
                       child: FaIcon(
                         FontAwesomeIcons.heart,
-                        color: EmberColors.obsidianBase,
+                        color: onAccent,
                         size: 22,
                       ),
                     ),
@@ -172,7 +191,7 @@ class _UpiDonationViewState extends State<UpiDonationView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Support Sine Development',
                           style: TextStyle(
                             color: EmberColors.textPrimary,
@@ -184,7 +203,7 @@ class _UpiDonationViewState extends State<UpiDonationView> {
                         Text(
                           'Direct UPI Transfer • 100% Goes to Dev',
                           style: TextStyle(
-                            color: EmberColors.primaryAmberHi,
+                            color: accent,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -218,7 +237,7 @@ class _UpiDonationViewState extends State<UpiDonationView> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: EmberColors.surfaceContainerLow,
+              color: cardBg,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
             ),
@@ -227,12 +246,12 @@ class _UpiDonationViewState extends State<UpiDonationView> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: EmberColors.primaryAmber.withValues(alpha: 0.12),
+                    color: accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: FaIcon(
                     FontAwesomeIcons.qrcode,
-                    color: EmberColors.primaryAmber,
+                    color: accent,
                     size: 20,
                   ),
                 ),
@@ -273,18 +292,18 @@ class _UpiDonationViewState extends State<UpiDonationView> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: EmberColors.surfaceContainerHigh,
+                    color: elevatedBg,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: EmberColors.outlineVariant),
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.copy_rounded, size: 14, color: EmberColors.primaryAmber),
-                      SizedBox(width: 5),
+                      Icon(Icons.copy_rounded, size: 14, color: accent),
+                      const SizedBox(width: 5),
                       Text(
                         'Copy',
                         style: TextStyle(
-                          color: EmberColors.primaryAmber,
+                          color: accent,
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                         ),
@@ -330,13 +349,11 @@ class _UpiDonationViewState extends State<UpiDonationView> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? EmberColors.primaryAmber
-                        : EmberColors.surfaceContainerLow,
+                    color: isSelected ? accent : cardBg,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isSelected
-                          ? EmberColors.primaryAmberHi
+                          ? accent.withValues(alpha: 0.9)
                           : EmberColors.outlineVariant.withValues(alpha: 0.5),
                       width: 1.2,
                     ),
@@ -344,9 +361,7 @@ class _UpiDonationViewState extends State<UpiDonationView> {
                   child: Text(
                     '₹$amount',
                     style: TextStyle(
-                      color: isSelected
-                          ? EmberColors.obsidianBase
-                          : EmberColors.textPrimary,
+                      color: isSelected ? onAccent : EmberColors.textPrimary,
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                     ),
@@ -364,13 +379,11 @@ class _UpiDonationViewState extends State<UpiDonationView> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 decoration: BoxDecoration(
-                  color: _isCustomAmount
-                      ? EmberColors.primaryAmber
-                      : EmberColors.surfaceContainerLow,
+                  color: _isCustomAmount ? accent : cardBg,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: _isCustomAmount
-                        ? EmberColors.primaryAmberHi
+                        ? accent.withValues(alpha: 0.9)
                         : EmberColors.outlineVariant.withValues(alpha: 0.5),
                     width: 1.2,
                   ),
@@ -378,9 +391,7 @@ class _UpiDonationViewState extends State<UpiDonationView> {
                 child: Text(
                   'Custom',
                   style: TextStyle(
-                    color: _isCustomAmount
-                        ? EmberColors.obsidianBase
-                        : EmberColors.textPrimary,
+                    color: _isCustomAmount ? onAccent : EmberColors.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                   ),
@@ -395,22 +406,22 @@ class _UpiDonationViewState extends State<UpiDonationView> {
           TextField(
             controller: _customAmountController,
             keyboardType: TextInputType.number,
-            style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+            style: const TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
             decoration: InputDecoration(
               prefixText: '₹ ',
-              prefixStyle: TextStyle(color: EmberColors.primaryAmber, fontSize: 18, fontWeight: FontWeight.bold),
+              prefixStyle: TextStyle(color: accent, fontSize: 18, fontWeight: FontWeight.bold),
               hintText: 'Enter amount (e.g. 150)',
-              hintStyle: TextStyle(color: EmberColors.textMuted, fontSize: 14),
+              hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 14),
               filled: true,
-              fillColor: EmberColors.surfaceContainerLow,
+              fillColor: cardBg,
               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: EmberColors.outlineVariant),
+                borderSide: const BorderSide(color: EmberColors.outlineVariant),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: EmberColors.primaryAmber, width: 1.5),
+                borderSide: BorderSide(color: accent, width: 1.5),
               ),
             ),
             onChanged: (_) => setState(() {}),
@@ -433,13 +444,11 @@ class _UpiDonationViewState extends State<UpiDonationView> {
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: EmberColors.primaryAmber,
-              foregroundColor: EmberColors.obsidianBase,
+              backgroundColor: accent,
+              foregroundColor: onAccent,
               elevation: 4,
-              shadowColor: EmberColors.primaryAmber.withValues(alpha: 0.4),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
+              shadowColor: accent.withValues(alpha: 0.35),
+              shape: const StadiumBorder(),
             ),
           ),
         ),
@@ -508,7 +517,7 @@ class _UpiDonationViewState extends State<UpiDonationView> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: EmberColors.surfaceContainerLow,
+            color: cardBg,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
           ),
@@ -517,9 +526,9 @@ class _UpiDonationViewState extends State<UpiDonationView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  FaIcon(FontAwesomeIcons.camera, size: 14, color: EmberColors.primaryAmber),
-                  SizedBox(width: 8),
-                  Text(
+                  FaIcon(FontAwesomeIcons.camera, size: 14, color: accent),
+                  const SizedBox(width: 8),
+                  const Text(
                     'Scan with Any UPI App',
                     style: TextStyle(
                       color: EmberColors.textPrimary,
@@ -555,6 +564,7 @@ class _UpiDonationViewState extends State<UpiDonationView> {
               const SizedBox(height: 8),
               const Text(
                 'Point camera from GPay, PhonePe, Paytm, or FamPay',
+                textAlign: TextAlign.center,
                 style: TextStyle(color: EmberColors.textMuted, fontSize: 11),
               ),
             ],
@@ -582,13 +592,14 @@ class _UpiAppShortcut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isOled = EmberTheme.isOled(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: EmberColors.surfaceContainerLow,
+          color: EmberColors.cardSurface(isOled),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
         ),
@@ -598,6 +609,8 @@ class _UpiAppShortcut extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: EmberColors.textPrimary,
                 fontSize: 11,

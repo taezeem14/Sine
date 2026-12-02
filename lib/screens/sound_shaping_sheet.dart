@@ -10,9 +10,10 @@ class SoundShapingSheet extends StatefulWidget {
   const SoundShapingSheet({super.key});
 
   static void show(BuildContext context) {
+    final isOled = EmberTheme.isOled(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.surface,
+      backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -42,6 +43,8 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
     final speed = context.select<PlayerProvider, double>((p) => p.speed);
     final volumeNormEnabled = context.select<PlayerProvider, bool>((p) => p.isLoudnessNormalizationEnabled);
     final activeBass = (_draggingBassBoost ?? bassBoost).clamp(0.0, 1.0);
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
 
     return SafeArea(
       child: Padding(
@@ -72,10 +75,10 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                            color: accent.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
                           ),
-                          child: FaIcon(FontAwesomeIcons.sliders, size: 16, color: EmberColors.primaryBlue),
+                          child: FaIcon(FontAwesomeIcons.sliders, size: 16, color: accent),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -120,12 +123,12 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                           minimumSize: Size.zero,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                        child: Text('Reset', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
+                        child: const Text('Reset', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
                       ),
                       const SizedBox(width: 8),
                       Switch(
                         value: eqEnabled,
-                        activeTrackColor: EmberColors.primaryBlue,
+                        activeTrackColor: accent,
                         onChanged: (val) => player.setEqualizerEnabled(val),
                       ),
                     ],
@@ -156,12 +159,12 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                       duration: const Duration(milliseconds: 300),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
                       decoration: BoxDecoration(
-                        color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                        color: accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: EmberColors.primaryBlue.withValues(alpha: 0.5), width: 1.2),
+                        border: Border.all(color: accent.withValues(alpha: 0.5), width: 1.2),
                         boxShadow: [
                           BoxShadow(
-                            color: EmberColors.primaryBlue.withValues(alpha: 0.2),
+                            color: accent.withValues(alpha: 0.2),
                             blurRadius: 8,
                           ),
                         ],
@@ -173,14 +176,14 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                             SizedBox(
                               width: 10,
                               height: 10,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: EmberColors.primaryBlue),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: accent),
                             ),
                             const SizedBox(width: 6),
                           ],
                           Text(
                             stemStatusBadgeText,
                             style: TextStyle(
-                              color: EmberColors.primaryBlueHi,
+                              color: accent,
                               fontSize: 10.5,
                               fontWeight: FontWeight.bold,
                             ),
@@ -225,16 +228,16 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                       decoration: BoxDecoration(
-                        color: EmberColors.surfaceContainerHigh,
+                        color: EmberColors.elevatedSurface(isOled),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: EmberColors.surfaceContainerHighest),
+                        border: Border.all(color: EmberColors.outlineVariant),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.restore_rounded, size: 14, color: EmberColors.primaryBlue),
-                          SizedBox(width: 6),
-                          Text(
+                          Icon(Icons.restore_rounded, size: 14, color: accent),
+                          const SizedBox(width: 6),
+                          const Text(
                             'Revert to Original Studio Track',
                             style: TextStyle(
                               color: EmberColors.textPrimary,
@@ -254,16 +257,24 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Hearth Bass Boost', style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
-                  Text('${(activeBass * 100).toInt()}%', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 13, fontWeight: FontWeight.bold)),
+                  const Expanded(
+                    child: Text(
+                      'Hearth Bass Boost',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text('${(activeBass * 100).toInt()}%', style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.bold)),
                 ],
               ),
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   trackHeight: 4,
-                  activeTrackColor: EmberColors.primaryBlue,
-                  thumbColor: EmberColors.primaryBlueHi,
-                  inactiveTrackColor: EmberColors.surfaceContainerHigh,
+                  activeTrackColor: accent,
+                  thumbColor: accent,
+                  inactiveTrackColor: EmberColors.outlineVariant.withValues(alpha: 0.4),
                 ),
                 child: Slider(
                   value: activeBass,
@@ -302,47 +313,58 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
               const SizedBox(height: 16),
 
               // Pitch Transpose Section (Metrolist -6 to +6 semitones)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
+              Builder(
+                builder: (context) {
+                  final accent = Theme.of(context).colorScheme.primary;
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: EmberColors.primaryBlue.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: FaIcon(FontAwesomeIcons.music, size: 13, color: EmberColors.primaryBlue),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Pitch Transpose (${pitchSemitones > 0 ? "+$pitchSemitones" : "$pitchSemitones"} st)',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              color: EmberColors.textPrimary,
-                              fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.15),
+                                shape: BoxShape.circle,
+                              ),
+                              child: FaIcon(FontAwesomeIcons.music, size: 13, color: accent),
                             ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                'Pitch Transpose (${pitchSemitones > 0 ? "+$pitchSemitones" : "$pitchSemitones"} st)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                      color: EmberColors.textPrimary,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: pitchSemitones == 0 ? null : () => player.setPitchSemitones(0),
+                        child: Text(
+                          'Original Key',
+                          style: TextStyle(
+                            color: pitchSemitones == 0 ? EmberColors.textMuted : accent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                     ],
-                  ),
-                  TextButton(
-                    onPressed: pitchSemitones == 0 ? null : () => player.setPitchSemitones(0),
-                    child: Text(
-                      'Original Key',
-                      style: TextStyle(
-                        color: pitchSemitones == 0 ? EmberColors.textMuted : EmberColors.primaryBlue,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: EmberColors.primaryBlue,
-                  inactiveTrackColor: EmberColors.surfaceContainerHigh,
-                  thumbColor: EmberColors.primaryBlueHi,
+                  activeTrackColor: Theme.of(context).colorScheme.primary,
+                  inactiveTrackColor: EmberColors.elevatedSurface(EmberTheme.isOled(context)),
+                  thumbColor: Theme.of(context).colorScheme.primary,
                   trackHeight: 3.5,
                   thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
                 ),
@@ -363,21 +385,22 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                 physics: const BouncingScrollPhysics(),
                 child: Row(
                   children: [-3, -2, -1, 0, 1, 2, 3].map((st) {
+                    final accent = Theme.of(context).colorScheme.primary;
                     final isSelected = pitchSemitones == st;
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: ChoiceChip(
                         label: Text(st == 0 ? '0 (Key)' : (st > 0 ? '+$st' : '$st')),
                         selected: isSelected,
-                        selectedColor: EmberColors.primaryBlue.withValues(alpha: 0.25),
-                        backgroundColor: EmberColors.surfaceContainerLow,
+                        selectedColor: accent.withValues(alpha: 0.25),
+                        backgroundColor: EmberColors.cardSurface(EmberTheme.isOled(context)),
                         labelStyle: TextStyle(
-                          color: isSelected ? EmberColors.primaryBlue : EmberColors.textSecondary,
+                          color: isSelected ? accent : EmberColors.textSecondary,
                           fontSize: 11,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                         ),
                         side: BorderSide(
-                          color: isSelected ? EmberColors.primaryBlue : EmberColors.outlineVariant.withValues(alpha: 0.5),
+                          color: isSelected ? accent : EmberColors.outlineVariant.withValues(alpha: 0.5),
                         ),
                         onSelected: (_) {
                           player.setPitchSemitones(st);
@@ -397,25 +420,31 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: EmberColors.primaryBlue.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: FaIcon(FontAwesomeIcons.gaugeHigh, size: 14, color: accent),
                         ),
-                        child: FaIcon(FontAwesomeIcons.gaugeHigh, size: 14, color: EmberColors.primaryBlue),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Playback Speed (${speed.toStringAsFixed(2)}x)',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              color: EmberColors.textPrimary,
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                    ],
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            'Playback Speed (${speed.toStringAsFixed(2)}x)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                  color: EmberColors.textPrimary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   TextButton(
                     onPressed: speed == 1.0 ? null : () => player.setSpeed(1.0),
@@ -427,7 +456,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                     child: Text(
                       'Normal',
                       style: TextStyle(
-                        color: speed == 1.0 ? EmberColors.textMuted : EmberColors.primaryBlue,
+                        color: speed == 1.0 ? EmberColors.textMuted : accent,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -437,13 +466,13 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
               ),
               Row(
                 children: [
-                  Text('0.25x', style: TextStyle(color: EmberColors.textMuted, fontSize: 11)),
+                  const Text('0.25x', style: TextStyle(color: EmberColors.textMuted, fontSize: 11)),
                   Expanded(
                     child: SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: EmberColors.primaryBlue,
+                        activeTrackColor: accent,
                         inactiveTrackColor: EmberColors.outlineVariant.withValues(alpha: 0.4),
-                        thumbColor: EmberColors.primaryBlueHi,
+                        thumbColor: accent,
                         trackHeight: 3,
                         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
                       ),
@@ -459,7 +488,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                       ),
                     ),
                   ),
-                  Text('2.0x', style: TextStyle(color: EmberColors.textMuted, fontSize: 11)),
+                  const Text('2.0x', style: TextStyle(color: EmberColors.textMuted, fontSize: 11)),
                 ],
               ),
 
@@ -471,7 +500,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: EmberColors.surfaceContainerLow,
+                  color: EmberColors.cardSurface(isOled),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
                 ),
@@ -480,10 +509,10 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                        color: accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.equalizer_rounded, color: EmberColors.primaryBlue, size: 20),
+                      child: Icon(Icons.equalizer_rounded, color: accent, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -511,7 +540,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                     ),
                     Switch(
                       value: volumeNormEnabled,
-                      activeTrackColor: EmberColors.primaryBlue,
+                      activeTrackColor: accent,
                       onChanged: (val) => player.setVolumeNormalizationEnabled(val),
                     ),
                   ],
@@ -544,6 +573,9 @@ class _IsolationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -555,27 +587,27 @@ class _IsolationCard extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             gradient: isActive
-                ? const LinearGradient(
+                ? LinearGradient(
                     colors: [
-                      Color(0x3300D4FF),
-                      Color(0x1A2979FF),
+                      accent.withValues(alpha: 0.22),
+                      accent.withValues(alpha: 0.08),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   )
                 : null,
-            color: isActive ? null : EmberColors.surfaceContainerLow,
+            color: isActive ? null : EmberColors.cardSurface(isOled),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isActive
-                  ? EmberColors.primaryBlue
+                  ? accent
                   : EmberColors.outlineVariant.withValues(alpha: 0.6),
               width: isActive ? 1.6 : 1.0,
             ),
             boxShadow: isActive
                 ? [
                     BoxShadow(
-                      color: EmberColors.primaryBlue.withValues(alpha: 0.22),
+                      color: accent.withValues(alpha: 0.22),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
@@ -592,33 +624,33 @@ class _IsolationCard extends StatelessWidget {
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
                       color: isActive
-                          ? EmberColors.primaryBlue.withValues(alpha: 0.25)
-                          : EmberColors.surfaceContainerHigh,
+                          ? accent.withValues(alpha: 0.25)
+                          : EmberColors.elevatedSurface(isOled),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       icon,
                       size: 15,
-                      color: isActive ? EmberColors.primaryBlue : EmberColors.textSecondary,
+                      color: isActive ? accent : EmberColors.textSecondary,
                     ),
                   ),
                   if (isLoading)
                     SizedBox(
                       width: 14,
                       height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: EmberColors.primaryBlue),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: accent),
                     )
                   else if (isActive)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                       decoration: BoxDecoration(
-                        color: EmberColors.primaryBlue,
+                        color: accent,
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text(
+                      child: Text(
                         'AI ACTIVE',
                         style: TextStyle(
-                          color: Colors.black,
+                          color: onAccent,
                           fontSize: 9.0,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.5,
@@ -631,7 +663,7 @@ class _IsolationCard extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  color: isActive ? EmberColors.primaryBlueHi : EmberColors.textPrimary,
+                  color: isActive ? accent : EmberColors.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                 ),
@@ -642,7 +674,7 @@ class _IsolationCard extends StatelessWidget {
               Text(
                 subtitle,
                 style: TextStyle(
-                  color: isActive ? EmberColors.primaryBlue.withValues(alpha: 0.85) : EmberColors.textMuted,
+                  color: isActive ? accent.withValues(alpha: 0.85) : EmberColors.textMuted,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w500,
                 ),

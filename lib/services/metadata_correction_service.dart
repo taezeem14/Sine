@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'http_client_pool.dart';
 
 class MetadataCorrectionResult {
   final String cleanTitle;
@@ -205,19 +206,14 @@ class MetadataCorrectionService {
       'limit': '5',
     });
 
-    final c = client ?? customClient ?? http.Client();
-    final shouldClose = client == null && customClient == null;
-    try {
-      final resp = await c.get(url, headers: {
-        'User-Agent': 'Sine/1.2.6 (https://github.com/taezeem14/Sine)',
-      }).timeout(const Duration(seconds: 4));
+    final c = client ?? customClient ?? HttpClientPool.client;
+    final resp = await c.get(url, headers: {
+      'User-Agent': 'Sine/1.2.6 (https://github.com/taezeem14/Sine)',
+    }).timeout(const Duration(seconds: 4));
 
-      if (resp.statusCode != 200) return null;
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      return evaluateItunesResponse(data, inTitle, inArtist);
-    } finally {
-      if (shouldClose) c.close();
-    }
+    if (resp.statusCode != 200) return null;
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return evaluateItunesResponse(data, inTitle, inArtist);
   }
 
   /// Evaluates Deezer API JSON response against input title and artist.
@@ -274,19 +270,14 @@ class MetadataCorrectionService {
     final query = inArtist.isNotEmpty ? '$inTitle $inArtist' : inTitle;
     final url = Uri.parse('https://api.deezer.com/search?q=${Uri.encodeComponent(query)}&limit=5');
 
-    final c = client ?? customClient ?? http.Client();
-    final shouldClose = client == null && customClient == null;
-    try {
-      final resp = await c.get(url, headers: {
-        'User-Agent': 'Sine/1.2.6 (https://github.com/taezeem14/Sine)',
-      }).timeout(const Duration(seconds: 4));
+    final c = client ?? customClient ?? HttpClientPool.client;
+    final resp = await c.get(url, headers: {
+      'User-Agent': 'Sine/1.2.6 (https://github.com/taezeem14/Sine)',
+    }).timeout(const Duration(seconds: 4));
 
-      if (resp.statusCode != 200) return null;
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      return evaluateDeezerResponse(data, inTitle, inArtist);
-    } finally {
-      if (shouldClose) c.close();
-    }
+    if (resp.statusCode != 200) return null;
+    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    return evaluateDeezerResponse(data, inTitle, inArtist);
   }
 
   static void _cacheResult(String key, MetadataCorrectionResult result) {

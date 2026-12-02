@@ -40,11 +40,17 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
 
   void _showCreatePlaylistDialog(BuildContext context, PlayerProvider player) {
     final controller = TextEditingController();
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: EmberColors.charcoalCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: EmberColors.dialogSurface(isOled),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: EmberColors.outlineVariant),
+        ),
         title: const Text(
           'Create playlist',
           style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
@@ -52,28 +58,32 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: TextStyle(color: EmberColors.textPrimary),
+          style: const TextStyle(color: EmberColors.textPrimary),
           decoration: InputDecoration(
             hintText: 'Playlist name',
-            hintStyle: TextStyle(color: EmberColors.textMuted),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: EmberColors.electricBlue),
+            hintStyle: const TextStyle(color: EmberColors.textMuted),
+            filled: true,
+            fillColor: EmberColors.elevatedSurface(isOled),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide.none,
             ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: EmberColors.electricBlueHi, width: 2),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: accent, width: 1.5),
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+            child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: EmberColors.electricBlue,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              backgroundColor: accent,
+              foregroundColor: onAccent,
+              shape: const StadiumBorder(),
             ),
             onPressed: () {
               final name = controller.text.trim();
@@ -91,16 +101,29 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
 
   void _showImportUrlDialog(BuildContext context, PlayerProvider player) {
     final controller = TextEditingController();
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
+    final messenger = ScaffoldMessenger.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: EmberColors.charcoalCard,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: EmberColors.dialogSurface(isOled),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: EmberColors.outlineVariant),
+        ),
         title: Row(
           children: [
-            FaIcon(FontAwesomeIcons.link, size: 18, color: EmberColors.electricBlue),
-            SizedBox(width: 10),
-            Text('Import Link', style: TextStyle(color: EmberColors.textPrimary)),
+            FaIcon(FontAwesomeIcons.link, size: 18, color: accent),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'Import Link',
+                style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         content: Column(
@@ -115,15 +138,19 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
             TextField(
               controller: controller,
               autofocus: true,
-              style: TextStyle(color: EmberColors.textPrimary, fontSize: 13),
+              style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 hintText: 'Spotify / Apple Music / YouTube URL',
-                hintStyle: TextStyle(color: EmberColors.textMuted, fontSize: 12),
+                hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 12),
                 filled: true,
-                fillColor: EmberColors.surfaceDark,
+                fillColor: EmberColors.elevatedSurface(isOled),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: accent, width: 1.5),
                 ),
               ),
             ),
@@ -132,41 +159,58 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+            child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: EmberColors.electricBlue,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              backgroundColor: accent,
+              foregroundColor: onAccent,
+              shape: const StadiumBorder(),
             ),
             onPressed: () async {
               final url = controller.text.trim();
               if (url.isNotEmpty) {
                 Navigator.pop(ctx);
                 final isExternal = url.contains('spotify.com') || url.contains('music.apple.com');
-                ScaffoldMessenger.of(context).showSnackBar(
+                messenger.showSnackBar(
                   SnackBar(
-                    content: Text(isExternal ? 'Importing playlist & matching tracks...' : 'Importing stream metadata...'),
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    behavior: SnackBarBehavior.floating,
+                    content: Text(
+                      isExternal ? 'Importing playlist & matching tracks...' : 'Importing stream metadata...',
+                      style: const TextStyle(color: EmberColors.textPrimary),
+                    ),
                     duration: const Duration(seconds: 2),
                   ),
                 );
                 if (isExternal) {
                   final res = await player.importExternalPlaylist(url);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    messenger.showSnackBar(
                       SnackBar(
-                        content: Text(res.error != null
-                            ? 'Import error: ${res.error}'
-                            : 'Imported "${res.title}" (${res.resolvedSongs.length} tracks resolved)'),
+                        backgroundColor: res.error != null ? EmberColors.error : EmberColors.elevatedSurface(isOled),
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(
+                          res.error != null
+                              ? 'Import error: ${res.error}'
+                              : 'Imported "${res.title}" (${res.resolvedSongs.length} tracks resolved)',
+                          style: TextStyle(color: res.error != null ? Colors.white : EmberColors.textPrimary),
+                        ),
                       ),
                     );
                   }
                 } else {
                   final res = await player.importMediaUrl(url);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(res ?? 'Import complete')),
+                    messenger.showSnackBar(
+                      SnackBar(
+                        backgroundColor: EmberColors.elevatedSurface(isOled),
+                        behavior: SnackBarBehavior.floating,
+                        content: Text(
+                          res ?? 'Import complete',
+                          style: const TextStyle(color: EmberColors.textPrimary),
+                        ),
+                      ),
                     );
                   }
                 }
@@ -210,12 +254,20 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
             });
           }
 
+          final accent = Theme.of(context).colorScheme.primary;
+          final onAccent = EmberColors.onAccent(accent);
+          final isOled = EmberTheme.isOled(context);
+          final dialogBg = EmberColors.dialogSurface(isOled);
+
           return AlertDialog(
-            backgroundColor: EmberColors.charcoalCard,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            backgroundColor: dialogBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: EmberColors.outlineVariant),
+            ),
             title: Row(
               children: [
-                FaIcon(FontAwesomeIcons.fileImport, size: 18, color: EmberColors.electricBlue),
+                FaIcon(FontAwesomeIcons.fileImport, size: 18, color: accent),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
@@ -243,8 +295,8 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                         width: double.infinity,
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: EmberColors.electricBlue,
-                            foregroundColor: Colors.white,
+                            backgroundColor: accent,
+                            foregroundColor: onAccent,
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
@@ -266,10 +318,11 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                                   if (dCtx.mounted) nav.pop();
                                   messenger.showSnackBar(
                                     SnackBar(
-                                      backgroundColor: pickedRes.ok ? EmberColors.surfaceContainerHigh : Colors.redAccent,
+                                      behavior: SnackBarBehavior.floating,
+                                      backgroundColor: pickedRes.ok ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
                                       content: Text(
                                         pickedRes.message,
-                                        style: TextStyle(color: pickedRes.ok ? EmberColors.electricBlueHi : Colors.white),
+                                        style: TextStyle(color: pickedRes.ok ? EmberColors.textPrimary : Colors.white),
                                       ),
                                     ),
                                   );
@@ -328,10 +381,11 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                                             if (dCtx.mounted) nav.pop();
                                             messenger.showSnackBar(
                                               SnackBar(
-                                                backgroundColor: EmberColors.surfaceContainerHigh,
+                                                behavior: SnackBarBehavior.floating,
+                                                backgroundColor: EmberColors.elevatedSurface(isOled),
                                                 content: Text(
                                                   'Imported "${pl.title}" (${pl.songs.length} tracks)!',
-                                                  style: TextStyle(color: EmberColors.electricBlueHi),
+                                                  style: const TextStyle(color: EmberColors.textPrimary),
                                                 ),
                                               ),
                                             );
@@ -341,12 +395,13 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                                           if (dCtx.mounted) nav.pop();
                                           messenger.showSnackBar(
                                             SnackBar(
-                                              backgroundColor: res != null ? EmberColors.surfaceContainerHigh : Colors.redAccent,
+                                              behavior: SnackBarBehavior.floating,
+                                              backgroundColor: res != null ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
                                               content: Text(
                                                 res != null
                                                     ? 'Restored ${res.playlistsCount} playlist(s) & ${res.favoritesCount} favorite(s)!'
                                                     : 'Could not parse JSON file.',
-                                                style: TextStyle(color: res != null ? EmberColors.electricBlueHi : Colors.white),
+                                                style: TextStyle(color: res != null ? EmberColors.textPrimary : Colors.white),
                                               ),
                                             ),
                                           );
@@ -412,9 +467,9 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: EmberColors.electricBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  backgroundColor: accent,
+                  foregroundColor: onAccent,
+                  shape: const StadiumBorder(),
                 ),
                 onPressed: isImporting
                     ? null
@@ -432,10 +487,11 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                           }
                           messenger.showSnackBar(
                             SnackBar(
-                              backgroundColor: EmberColors.surfaceContainerHigh,
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: EmberColors.elevatedSurface(isOled),
                               content: Text(
                                 'Imported playlist "${pl.title}" (${pl.songs.length} tracks)!',
-                                style: TextStyle(color: EmberColors.electricBlueHi),
+                                style: const TextStyle(color: EmberColors.textPrimary),
                               ),
                             ),
                           );
@@ -450,10 +506,11 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                         if (backupRes != null) {
                           messenger.showSnackBar(
                             SnackBar(
-                              backgroundColor: EmberColors.surfaceContainerHigh,
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: EmberColors.elevatedSurface(isOled),
                               content: Text(
                                 'Restored ${backupRes.playlistsCount} playlists, ${backupRes.favoritesCount} favorites!',
-                                style: TextStyle(color: EmberColors.electricBlueHi),
+                                style: const TextStyle(color: EmberColors.textPrimary),
                               ),
                             ),
                           );
@@ -462,14 +519,16 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                           if (settingsRes) {
                             messenger.showSnackBar(
                               SnackBar(
-                                backgroundColor: EmberColors.surfaceContainerHigh,
-                                content: Text('Restored settings successfully!', style: TextStyle(color: EmberColors.electricBlueHi)),
+                                behavior: SnackBarBehavior.floating,
+                                backgroundColor: EmberColors.elevatedSurface(isOled),
+                                content: const Text('Restored settings successfully!', style: TextStyle(color: EmberColors.textPrimary)),
                               ),
                             );
                           } else {
                             messenger.showSnackBar(
                               const SnackBar(
-                                backgroundColor: Colors.redAccent,
+                                behavior: SnackBarBehavior.floating,
+                                backgroundColor: EmberColors.error,
                                 content: Text('Invalid JSON. Please verify the playlist/backup format.', style: TextStyle(color: Colors.white)),
                               ),
                             );
@@ -486,11 +545,13 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
   }
 
   void _showAddMenu(BuildContext context, PlayerProvider player) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.charcoalCard,
+      backgroundColor: EmberColors.dialogSurface(isOled),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => SafeArea(
         child: Column(
@@ -501,29 +562,29 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: EmberColors.glassBorder,
+                color: EmberColors.outline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
             ListTile(
-              leading: FaIcon(FontAwesomeIcons.circlePlus, color: EmberColors.electricBlue),
-              title: Text('Create Playlist', style: TextStyle(color: EmberColors.textPrimary)),
+              leading: FaIcon(FontAwesomeIcons.circlePlus, color: accent),
+              title: const Text('Create Playlist', style: TextStyle(color: EmberColors.textPrimary)),
               onTap: () {
                 Navigator.pop(ctx);
                 _showCreatePlaylistDialog(context, player);
               },
             ),
             ListTile(
-              leading: FaIcon(FontAwesomeIcons.link, color: EmberColors.electricBlue),
-              title: Text('Import YouTube Link', style: TextStyle(color: EmberColors.textPrimary)),
+              leading: FaIcon(FontAwesomeIcons.link, color: accent),
+              title: const Text('Import YouTube Link', style: TextStyle(color: EmberColors.textPrimary)),
               onTap: () {
                 Navigator.pop(ctx);
                 _showImportUrlDialog(context, player);
               },
             ),
             ListTile(
-              leading: FaIcon(FontAwesomeIcons.fileImport, color: EmberColors.electricBlue),
-              title: Text('Import Playlist / Backup from JSON', style: TextStyle(color: EmberColors.textPrimary)),
+              leading: FaIcon(FontAwesomeIcons.fileImport, color: accent),
+              title: const Text('Import Playlist / Backup from JSON', style: TextStyle(color: EmberColors.textPrimary)),
               onTap: () {
                 Navigator.pop(ctx);
                 _showImportPlaylistJsonDialog(context, player);
@@ -616,6 +677,8 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                   itemBuilder: (context, index) {
                     final filter = _filters[index];
                     final isSelected = _selectedFilter == filter;
+                    final accent = Theme.of(context).colorScheme.primary;
+                    final isOled = EmberTheme.isOled(context);
 
                     return GestureDetector(
                       onTap: () {
@@ -624,14 +687,14 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                         });
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                         decoration: BoxDecoration(
-                          color: isSelected ? EmberColors.electricBlue : EmberColors.charcoalCard,
-                          borderRadius: BorderRadius.circular(20),
+                          color: isSelected ? accent : EmberColors.cardSurface(isOled),
+                          borderRadius: BorderRadius.circular(9999),
                           border: Border.all(
                             color: isSelected
-                                ? EmberColors.electricBlue
-                                : EmberColors.glassBorder.withValues(alpha: 0.2),
+                                ? accent
+                                : EmberColors.outlineVariant,
                             width: 1,
                           ),
                         ),
@@ -639,7 +702,7 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                           child: Text(
                             filter,
                             style: TextStyle(
-                              color: isSelected ? Colors.white : EmberColors.textSecondary,
+                              color: isSelected ? EmberColors.onAccent(accent) : EmberColors.textPrimary,
                               fontSize: 13,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                             ),
@@ -657,30 +720,49 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
             // 3. Pinned "Liked Songs" Row (shown when filter is All or Liked Songs)
             if (_selectedFilter == 'All' || _selectedFilter == 'Liked Songs')
               SliverToBoxAdapter(
-                child: _LibraryRowItem(
-                  iconGradient: const [Color(0xFF1565C0), Color(0xFF2979FF)],
-                  icon: FontAwesomeIcons.solidHeart,
-                  title: 'Liked Songs',
-                  subtitle: 'Playlist • ${player.favorites.length} songs',
-                  isPinned: true,
-                  onTap: () => _openLikedSongs(context, player),
+                child: Builder(
+                  builder: (context) {
+                    final accent = Theme.of(context).colorScheme.primary;
+                    return _LibraryRowItem(
+                      iconGradient: [
+                        Color.lerp(accent, Colors.black, 0.35) ?? accent,
+                        accent,
+                      ],
+                      iconColor: EmberColors.onAccent(accent),
+                      icon: FontAwesomeIcons.solidHeart,
+                      title: 'Liked Songs',
+                      subtitle: 'Playlist • ${player.favorites.length} songs',
+                      isPinned: true,
+                      onTap: () => _openLikedSongs(context, player),
+                    );
+                  },
                 ),
               ),
 
             // 4. "Downloaded Songs" Row (shown when filter is All)
             if (_selectedFilter == 'All')
               SliverToBoxAdapter(
-                child: _LibraryRowItem(
-                  iconGradient: const [Color(0xFF00C853), Color(0xFF69F0AE)],
-                  icon: FontAwesomeIcons.circleArrowDown,
-                  title: 'Downloaded Songs',
-                  subtitle: 'Offline Storage • ${player.downloads.length} songs',
-                  isPinned: false,
-                  onTap: () {
-                    setState(() {
-                      _selectedFilter = 'Downloads';
-                      _downloadSubTab = 'Songs';
-                    });
+                child: Builder(
+                  builder: (context) {
+                    final accent = Theme.of(context).colorScheme.primary;
+                    final surface = EmberColors.cardSurface(EmberTheme.isOled(context));
+                    return _LibraryRowItem(
+                      iconGradient: [
+                        surface,
+                        Color.lerp(surface, accent, 0.22) ?? surface,
+                      ],
+                      iconColor: accent,
+                      icon: FontAwesomeIcons.circleArrowDown,
+                      title: 'Downloaded Songs',
+                      subtitle: 'Offline Storage • ${player.downloads.length} songs',
+                      isPinned: false,
+                      onTap: () {
+                        setState(() {
+                          _selectedFilter = 'Downloads';
+                          _downloadSubTab = 'Songs';
+                        });
+                      },
+                    );
                   },
                 ),
               ),
@@ -688,17 +770,27 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
             // 4B. "Downloaded Videos" Row (shown when filter is All)
             if (_selectedFilter == 'All')
               SliverToBoxAdapter(
-                child: _LibraryRowItem(
-                  iconGradient: const [Color(0xFF7C4DFF), Color(0xFF00D2FF)],
-                  icon: FontAwesomeIcons.video,
-                  title: 'Downloaded Videos',
-                  subtitle: 'MP4 Gallery • ${player.downloadedVideos.length} videos',
-                  isPinned: false,
-                  onTap: () {
-                    setState(() {
-                      _selectedFilter = 'Downloads';
-                      _downloadSubTab = 'Videos';
-                    });
+                child: Builder(
+                  builder: (context) {
+                    final accent = Theme.of(context).colorScheme.primary;
+                    final surface = EmberColors.cardSurface(EmberTheme.isOled(context));
+                    return _LibraryRowItem(
+                      iconGradient: [
+                        surface,
+                        Color.lerp(surface, accent, 0.22) ?? surface,
+                      ],
+                      iconColor: accent,
+                      icon: FontAwesomeIcons.video,
+                      title: 'Downloaded Videos',
+                      subtitle: 'MP4 Gallery • ${player.downloadedVideos.length} videos',
+                      isPinned: false,
+                      onTap: () {
+                        setState(() {
+                          _selectedFilter = 'Downloads';
+                          _downloadSubTab = 'Videos';
+                        });
+                      },
+                    );
                   },
                 ),
               ),
@@ -706,19 +798,29 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
             // 4D. "Device Audio Files" Row (shown when filter is All)
             if (_selectedFilter == 'All')
               SliverToBoxAdapter(
-                child: _LibraryRowItem(
-                  iconGradient: const [Color(0xFFFF6D00), Color(0xFFFFD600)],
-                  icon: FontAwesomeIcons.folderOpen,
-                  title: 'Device Audio Files',
-                  subtitle: 'Local Storage • ${player.deviceSongs.length} local files',
-                  isPinned: false,
-                  onTap: () {
-                    setState(() {
-                      _selectedFilter = 'Device';
-                    });
-                    if (player.deviceSongs.isEmpty) {
-                      player.scanDeviceMusic();
-                    }
+                child: Builder(
+                  builder: (context) {
+                    final accent = Theme.of(context).colorScheme.primary;
+                    final surface = EmberColors.cardSurface(EmberTheme.isOled(context));
+                    return _LibraryRowItem(
+                      iconGradient: [
+                        surface,
+                        Color.lerp(surface, accent, 0.22) ?? surface,
+                      ],
+                      iconColor: accent,
+                      icon: FontAwesomeIcons.folderOpen,
+                      title: 'Device Audio Files',
+                      subtitle: 'Local Storage • ${player.deviceSongs.length} local files',
+                      isPinned: false,
+                      onTap: () {
+                        setState(() {
+                          _selectedFilter = 'Device';
+                        });
+                        if (player.deviceSongs.isEmpty) {
+                          player.scanDeviceMusic();
+                        }
+                      },
+                    );
                   },
                 ),
               ),
@@ -726,105 +828,100 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
             // 4C. Downloads Section (Audio & Video Sub-Tabs)
             if (_selectedFilter == 'Downloads') ...[
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: EmberColors.charcoalCard,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: EmberColors.glassBorder.withValues(alpha: 0.25),
-                        width: 1,
+                child: Builder(
+                  builder: (context) {
+                    final accent = Theme.of(context).colorScheme.primary;
+                    final onAccent = EmberColors.onAccent(accent);
+                    final isOled = EmberTheme.isOled(context);
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: EmberColors.cardSurface(isOled),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: EmberColors.outlineVariant.withValues(alpha: 0.45),
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _downloadSubTab = 'Songs');
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: _downloadSubTab == 'Songs' ? accent : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.music_note_rounded,
+                                        size: 15,
+                                        color: _downloadSubTab == 'Songs' ? onAccent : EmberColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Audio (${player.downloads.length})',
+                                        style: TextStyle(
+                                          color: _downloadSubTab == 'Songs' ? onAccent : EmberColors.textSecondary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _downloadSubTab = 'Videos');
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: _downloadSubTab == 'Videos' ? accent : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.play_circle_fill_rounded,
+                                        size: 15,
+                                        color: _downloadSubTab == 'Videos' ? onAccent : EmberColors.textSecondary,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        'Videos (${player.downloadedVideos.length})',
+                                        style: TextStyle(
+                                          color: _downloadSubTab == 'Videos' ? onAccent : EmberColors.textSecondary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _downloadSubTab = 'Songs');
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: _downloadSubTab == 'Songs'
-                                    ? EmberColors.primaryBlue
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.music_note_rounded,
-                                    size: 15,
-                                    color: _downloadSubTab == 'Songs'
-                                        ? Colors.white
-                                        : EmberColors.textSecondary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Audio (${player.downloads.length})',
-                                    style: TextStyle(
-                                      color: _downloadSubTab == 'Songs'
-                                          ? Colors.white
-                                          : EmberColors.textSecondary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _downloadSubTab = 'Videos');
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                color: _downloadSubTab == 'Videos'
-                                    ? EmberColors.primaryBlue
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.play_circle_fill_rounded,
-                                    size: 15,
-                                    color: _downloadSubTab == 'Videos'
-                                        ? Colors.white
-                                        : EmberColors.textSecondary,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'Videos (${player.downloadedVideos.length})',
-                                    style: TextStyle(
-                                      color: _downloadSubTab == 'Videos'
-                                          ? Colors.white
-                                          : EmberColors.textSecondary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
 
@@ -1248,40 +1345,84 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                           playlist: pl,
                           onTap: () => PlaylistDetailSheet.show(context, pl),
                           onOptions: () {
+                            final outerCtx = context;
+                            final accent = Theme.of(context).colorScheme.primary;
+                            final isOled = EmberTheme.isOled(context);
                             // Options to share, delete or manage
                             showModalBottomSheet(
                               context: context,
-                              backgroundColor: EmberColors.charcoalCard,
+                              backgroundColor: EmberColors.dialogSurface(isOled),
                               shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                               ),
                               builder: (ctx) => SafeArea(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
+                                    Container(
+                                      margin: const EdgeInsets.only(top: 10, bottom: 8),
+                                      width: 36,
+                                      height: 4,
+                                      decoration: BoxDecoration(
+                                        color: EmberColors.outline,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    ),
                                     ListTile(
-                                      leading: FaIcon(FontAwesomeIcons.fileExport, color: EmberColors.primaryBlue),
-                                      title: Text('Export / Share Playlist (.json)', style: TextStyle(color: EmberColors.textPrimary)),
-                                      subtitle: Text('Save via SAF picker, share file, or copy JSON', style: TextStyle(color: EmberColors.textSecondary, fontSize: 12)),
+                                      leading: FaIcon(FontAwesomeIcons.fileExport, color: accent),
+                                      title: const Text('Export / Share Playlist (.json)', style: TextStyle(color: EmberColors.textPrimary)),
+                                      subtitle: const Text('Save via SAF picker, share file, or copy JSON', style: TextStyle(color: EmberColors.textSecondary, fontSize: 12)),
                                       onTap: () {
                                         Navigator.pop(ctx);
-                                        PlaylistDetailSheet.showExportDialog(context, player, pl);
+                                        PlaylistDetailSheet.showExportDialog(outerCtx, player, pl);
                                       },
                                     ),
                                     ListTile(
-                                      leading: FaIcon(FontAwesomeIcons.qrcode, color: EmberColors.primaryBlue),
-                                      title: Text('Share Playlist QR Code', style: TextStyle(color: EmberColors.textPrimary)),
+                                      leading: FaIcon(FontAwesomeIcons.qrcode, color: accent),
+                                      title: const Text('Share Playlist QR Code', style: TextStyle(color: EmberColors.textPrimary)),
                                       onTap: () {
                                         Navigator.pop(ctx);
-                                        SineQrCodeSheet.showForPlaylist(context, pl);
+                                        SineQrCodeSheet.showForPlaylist(outerCtx, pl);
                                       },
                                     ),
                                     ListTile(
-                                      leading: const FaIcon(FontAwesomeIcons.trashCan, color: Colors.redAccent),
-                                      title: const Text('Delete Playlist', style: TextStyle(color: Colors.redAccent)),
+                                      leading: const FaIcon(FontAwesomeIcons.trashCan, color: EmberColors.error),
+                                      title: const Text('Delete Playlist', style: TextStyle(color: EmberColors.error)),
                                       onTap: () {
                                         Navigator.pop(ctx);
-                                        player.deletePlaylist(pl.id);
+                                        showDialog(
+                                          context: outerCtx,
+                                          builder: (dCtx) => AlertDialog(
+                                            backgroundColor: EmberColors.dialogSurface(isOled),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.circular(20),
+                                              side: const BorderSide(color: EmberColors.outlineVariant),
+                                            ),
+                                            title: const Text('Delete Playlist?', style: TextStyle(color: EmberColors.textPrimary)),
+                                            content: Text(
+                                              'Remove "${pl.title}" from your library? This cannot be undone.',
+                                              style: const TextStyle(color: EmberColors.textSecondary, fontSize: 13.5),
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(dCtx),
+                                                child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+                                              ),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: EmberColors.error,
+                                                  foregroundColor: Colors.white,
+                                                  shape: const StadiumBorder(),
+                                                ),
+                                                onPressed: () {
+                                                  Navigator.pop(dCtx);
+                                                  player.deletePlaylist(pl.id);
+                                                },
+                                                child: const Text('Delete'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
                                       },
                                     ),
                                   ],
@@ -1316,16 +1457,19 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                       ),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: EmberColors.primaryBlue,
-                          foregroundColor: Colors.white,
+                          backgroundColor: Theme.of(context).colorScheme.primary,
+                          foregroundColor: EmberColors.onAccent(Theme.of(context).colorScheme.primary),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          shape: const StadiumBorder(),
                         ),
                         icon: player.isScanningDevice
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 14,
                                 height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: EmberColors.onAccent(Theme.of(context).colorScheme.primary),
+                                ),
                               )
                             : const Icon(Icons.refresh_rounded, size: 16),
                         label: Text(player.isScanningDevice ? 'Scanning...' : 'Rescan'),
@@ -1347,7 +1491,7 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                         const SizedBox(height: 12),
                         const Text(
                           'No local device audio files indexed yet',
-                          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                          style: TextStyle(color: EmberColors.textPrimary, fontSize: 15, fontWeight: FontWeight.bold),
                         ),
                         const SizedBox(height: 6),
                         const Text(
@@ -1358,8 +1502,8 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                         const SizedBox(height: 16),
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: EmberColors.primaryBlue,
-                            foregroundColor: Colors.white,
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            foregroundColor: EmberColors.onAccent(Theme.of(context).colorScheme.primary),
                           ),
                           onPressed: () => player.scanDeviceMusic(),
                           child: const Text('Scan Device Storage'),
@@ -1376,9 +1520,9 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                       children: [
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: EmberColors.primaryBlue,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            foregroundColor: EmberColors.onAccent(Theme.of(context).colorScheme.primary),
+                            shape: const StadiumBorder(),
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           ),
                           onPressed: () {
@@ -1429,38 +1573,38 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                             leading: Container(
                               width: 44,
                               height: 44,
-                              decoration: BoxDecoration(
-                                color: EmberColors.charcoalCard,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Center(
-                                child: Icon(
-                                  isCurrent && player.isPlaying
-                                      ? Icons.equalizer_rounded
-                                      : Icons.audio_file_rounded,
-                                  color: isCurrent ? EmberColors.primaryBlue : EmberColors.textMuted,
+                                decoration: BoxDecoration(
+                                  color: EmberColors.cardSurface(EmberTheme.isOled(context)),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    isCurrent && player.isPlaying
+                                        ? Icons.equalizer_rounded
+                                        : Icons.audio_file_rounded,
+                                    color: isCurrent ? Theme.of(context).colorScheme.primary : EmberColors.textMuted,
+                                  ),
                                 ),
                               ),
-                            ),
-                            title: Text(
-                              song.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: isCurrent ? EmberColors.primaryBlue : Colors.white,
-                                fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+                              title: Text(
+                                song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isCurrent ? Theme.of(context).colorScheme.primary : EmberColors.textPrimary,
+                                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+                                ),
                               ),
-                            ),
-                            subtitle: Text(
-                              '${song.artist} • ${LocalMusicService.formatDuration(song.duration)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.more_vert, size: 18, color: EmberColors.textMuted),
-                              onPressed: () => TrackOptionsSheet.show(context, song),
-                            ),
+                              subtitle: Text(
+                                '${song.artist} • ${LocalMusicService.formatDuration(song.duration)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
+                              ),
+                              trailing: IconButton(
+                                icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 15, color: EmberColors.textMuted),
+                                onPressed: () => TrackOptionsSheet.show(context, song),
+                              ),
                             onTap: () {
                               player.playCategoryTracks(
                                 player.deviceSongs,
@@ -1658,6 +1802,7 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
 
 class _LibraryRowItem extends StatelessWidget {
   final List<Color> iconGradient;
+  final Color iconColor;
   final FaIconData icon;
   final String title;
   final String subtitle;
@@ -1666,6 +1811,7 @@ class _LibraryRowItem extends StatelessWidget {
 
   const _LibraryRowItem({
     required this.iconGradient,
+    this.iconColor = Colors.white,
     required this.icon,
     required this.title,
     required this.subtitle,
@@ -1675,10 +1821,12 @@ class _LibraryRowItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     return InkWell(
       onTap: onTap,
-      splashColor: EmberColors.electricBlue.withValues(alpha: 0.15),
-      highlightColor: EmberColors.charcoalCard,
+      splashColor: accent.withValues(alpha: 0.15),
+      highlightColor: EmberColors.cardSurface(isOled),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
@@ -1692,10 +1840,10 @@ class _LibraryRowItem extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Center(
-                child: FaIcon(icon, color: Colors.white, size: 22),
+                child: FaIcon(icon, color: iconColor, size: 22),
               ),
             ),
             const SizedBox(width: 14),
@@ -1705,6 +1853,8 @@ class _LibraryRowItem extends StatelessWidget {
                 children: [
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: EmberColors.textPrimary,
                       fontSize: 15,
@@ -1715,14 +1865,18 @@ class _LibraryRowItem extends StatelessWidget {
                   Row(
                     children: [
                       if (isPinned) ...[
-                        FaIcon(FontAwesomeIcons.thumbtack, size: 10, color: EmberColors.electricBlue),
+                        FaIcon(FontAwesomeIcons.thumbtack, size: 10, color: accent),
                         const SizedBox(width: 5),
                       ],
-                      Text(
-                        subtitle,
-                        style: const TextStyle(
-                          color: EmberColors.textSecondary,
-                          fontSize: 12.5,
+                      Expanded(
+                        child: Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EmberColors.textSecondary,
+                            fontSize: 12.5,
+                          ),
                         ),
                       ),
                     ],
@@ -1730,7 +1884,7 @@ class _LibraryRowItem extends StatelessWidget {
                 ],
               ),
             ),
-            FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: EmberColors.textMuted),
+            const FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: EmberColors.textMuted),
           ],
         ),
       ),

@@ -120,13 +120,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
     }
     final palette = _coverPalette ?? CoverColorService.instance.getPaletteSync(song);
 
+    final isOled = EmberTheme.isOled(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    final scaffoldBg = isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase;
+
     if (song == null) {
       return Scaffold(
-        backgroundColor: EmberColors.obsidianBase,
+        backgroundColor: scaffoldBg,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           leading: IconButton(
-            icon: FaIcon(FontAwesomeIcons.chevronDown, size: 20, color: EmberColors.textPrimary),
+            icon: const FaIcon(FontAwesomeIcons.chevronDown, size: 20, color: EmberColors.textPrimary),
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
@@ -134,17 +138,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              FaIcon(FontAwesomeIcons.music, size: 48, color: EmberColors.textMuted),
+              const FaIcon(FontAwesomeIcons.music, size: 48, color: EmberColors.textMuted),
               const SizedBox(height: 6),
-              Text('No song playing', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+              const Text('No song playing', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              Text('Playback has been stopped', style: TextStyle(color: EmberColors.textMuted, fontSize: 13)),
+              const Text('Playback has been stopped', style: TextStyle(color: EmberColors.textMuted, fontSize: 13)),
               const SizedBox(height: 20),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: EmberColors.primaryBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  backgroundColor: accent,
+                  foregroundColor: EmberColors.onAccent(accent),
+                  shape: const StadiumBorder(),
                 ),
                 onPressed: () => Navigator.of(context).pop(),
                 child: const Text('Back to Home', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -180,7 +184,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
         onVerticalDragEnd: _showLyrics ? null : _handleDismissDragEnd,
         onVerticalDragCancel: _showLyrics ? null : _handleDismissDragCancel,
         child: Scaffold(
-          backgroundColor: EmberColors.obsidianBase,
+          backgroundColor: scaffoldBg,
           body: FluidMeshGradientBackground(
             song: song,
             palette: palette,
@@ -664,6 +668,8 @@ class _TransportControlsSection extends StatelessWidget {
     final isPlaying = context.select<PlayerProvider, bool>((p) => p.isPlaying);
     final isLoadingStream = context.select<PlayerProvider, bool>((p) => p.isLoadingStream);
     final player = context.read<PlayerProvider>();
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -673,7 +679,7 @@ class _TransportControlsSection extends StatelessWidget {
           IconButton(
             icon: FaIcon(
               FontAwesomeIcons.shuffle,
-              color: isShuffle ? EmberColors.primaryBlue : EmberColors.textMuted,
+              color: isShuffle ? accent : EmberColors.textMuted,
               size: 18,
             ),
             tooltip: isShuffle ? 'Shuffle: On' : 'Shuffle: Off',
@@ -683,7 +689,7 @@ class _TransportControlsSection extends StatelessWidget {
             },
           ),
           IconButton(
-            icon: FaIcon(FontAwesomeIcons.backwardStep, color: EmberColors.textPrimary, size: 24),
+            icon: const FaIcon(FontAwesomeIcons.backwardStep, color: EmberColors.textPrimary, size: 24),
             tooltip: 'Previous',
             onPressed: () {
               HapticFeedback.lightImpact();
@@ -702,13 +708,16 @@ class _TransportControlsSection extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
-                    colors: [EmberColors.primaryBlueHi, EmberColors.primaryBlue],
+                    colors: [
+                      Color.lerp(accent, Colors.black, 0.16) ?? accent,
+                      accent,
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: EmberColors.primaryBlue.withValues(alpha: 0.42),
+                      color: accent.withValues(alpha: 0.42),
                       blurRadius: 18,
                       spreadRadius: 1,
                       offset: const Offset(0, 5),
@@ -723,19 +732,19 @@ class _TransportControlsSection extends StatelessWidget {
                     child: FadeTransition(opacity: anim, child: child),
                   ),
                   child: isLoadingStream
-                      ? const SizedBox(
-                          key: ValueKey('loading'),
+                      ? SizedBox(
+                          key: const ValueKey('loading'),
                           width: 24,
                           height: 24,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            valueColor: AlwaysStoppedAnimation<Color>(onAccent),
                           ),
                         )
                       : FaIcon(
                           isPlaying ? FontAwesomeIcons.pause : FontAwesomeIcons.play,
                           key: ValueKey(isPlaying ? 'pause' : 'play'),
-                          color: Colors.white,
+                          color: onAccent,
                           size: 24,
                         ),
                 ),
@@ -816,24 +825,30 @@ class _SpotifyHeartButtonState extends State<_SpotifyHeartButton> with SingleTic
     final isFav = player.isFavorite(widget.song.id);
     player.toggleFavorite(widget.song);
 
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: EmberColors.surfaceContainerHigh,
+        backgroundColor: EmberColors.elevatedSurface(isOled),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         content: Row(
           children: [
             FaIcon(
               !isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
-              color: !isFav ? EmberColors.primaryBlue : EmberColors.textMuted,
+              color: !isFav ? accent : EmberColors.textMuted,
               size: 15,
             ),
             const SizedBox(width: 10),
-            Text(
-              !isFav ? 'Added to Liked Songs' : 'Removed from Liked Songs',
-              style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+            Expanded(
+              child: Text(
+                !isFav ? 'Added to Liked Songs' : 'Removed from Liked Songs',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -895,10 +910,13 @@ class _UtilityPillsRow extends StatelessWidget {
           maxChildSize: 0.88,
           expand: false,
           builder: (ctx, scrollController) {
+            final isOled = EmberTheme.isOled(ctx);
+            final accent = Theme.of(ctx).colorScheme.primary;
             return Container(
-              decoration: const BoxDecoration(
-                color: EmberColors.surface,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              decoration: BoxDecoration(
+                color: isOled ? EmberColors.pitchBlack : EmberColors.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45)),
               ),
               child: SafeArea(
                 child: ValueListenableBuilder<int>(
@@ -941,7 +959,7 @@ class _UtilityPillsRow extends StatelessWidget {
                           child: Text(
                             isTimerActive ? 'Active: $remainingText' : 'Set music to stop automatically',
                             style: TextStyle(
-                              color: isTimerActive ? EmberColors.primaryBlue : EmberColors.textMuted,
+                              color: isTimerActive ? accent : EmberColors.textMuted,
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                             ),
@@ -1099,27 +1117,29 @@ class _PillAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(9999),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? EmberColors.primaryBlue.withValues(alpha: 0.18) : EmberColors.surfaceContainerLow,
+          color: active ? accent.withValues(alpha: 0.18) : EmberColors.cardSurface(isOled),
           borderRadius: BorderRadius.circular(9999),
           border: Border.all(
-            color: active ? EmberColors.primaryBlue : EmberColors.outlineVariant.withValues(alpha: 0.5),
+            color: active ? accent : EmberColors.outlineVariant.withValues(alpha: 0.5),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FaIcon(icon, size: 12, color: active ? EmberColors.primaryBlue : EmberColors.textSecondary),
+            FaIcon(icon, size: 12, color: active ? accent : EmberColors.textSecondary),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: active ? EmberColors.primaryBlueHi : EmberColors.textSecondary,
+                color: active ? accent : EmberColors.textSecondary,
                 fontWeight: FontWeight.w600,
                 fontSize: 11.5,
               ),

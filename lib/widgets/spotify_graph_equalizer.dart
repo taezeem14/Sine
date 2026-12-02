@@ -225,9 +225,6 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
   String _selectedCategory = 'All';
   final ValueNotifier<int> _graphRevision = ValueNotifier<int>(0);
 
-  static Color get sineBlue => EmberColors.primaryBlue;
-  static Color get sineBlueDark => EmberColors.primaryBlue;
-
   static const List<String> _categories = [
     'All',
     'Bass & Beats',
@@ -430,6 +427,13 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     // Surgical selectors: avoid full-tree rebuilds on unrelated playback updates
     final activePreset = context.select<PlayerProvider, String>((p) => p.eqPreset);
     final isEqEnabled = context.select<PlayerProvider, bool>((p) => p.eqEnabled);
+    final accent = Theme.of(context).colorScheme.primary;
+    final accentDark = Color.lerp(accent, Colors.black, 0.25) ?? accent;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
+    final graphBg = isOled ? EmberColors.pitchBlack : EmberColors.cardSurface(false);
+    final chipBg = EmberColors.elevatedSurface(isOled);
+
     if (_activeDragBand == null && _lastSyncedPreset != null && _lastSyncedPreset != activePreset) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _activeDragBand == null) _syncFromPlayer();
@@ -450,15 +454,15 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           height: 205,
           decoration: BoxDecoration(
-            color: const Color(0xFF141414),
+            color: graphBg,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.08),
+              color: EmberColors.outlineVariant.withValues(alpha: 0.35),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: sineBlue.withValues(alpha: 0.06),
+                color: accent.withValues(alpha: 0.06),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
@@ -497,8 +501,10 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
                             painter: _SpotifyEqPainter(
                               gains: List<double>.of(_currentGains),
                               activeBand: _activeDragBand,
-                              strokeColor: isEqEnabled ? sineBlue : Colors.white.withValues(alpha: 0.35),
-                              gradientDark: isEqEnabled ? sineBlueDark : Colors.white.withValues(alpha: 0.14),
+                              strokeColor: isEqEnabled ? accent : Colors.white.withValues(alpha: 0.35),
+                              gradientDark: isEqEnabled ? accentDark : Colors.white.withValues(alpha: 0.14),
+                              graphBg: graphBg,
+                              bubbleBg: chipBg,
                               isEnabled: isEqEnabled,
                             ),
                           ),
@@ -510,17 +516,23 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
               ),
               // Frequency Labels
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: SpotifyGraphEqualizer.frequencyLabels.map((lbl) {
-                    return Text(
-                      lbl,
-                      style: const TextStyle(
-                        color: Color(0xFF8E8E93),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.2,
+                    return Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          lbl,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: EmberColors.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
                       ),
                     );
                   }).toList(),
@@ -547,16 +559,16 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
                   selected: isSel,
                   showCheckmark: false,
                   labelStyle: TextStyle(
-                    color: isSel ? Colors.black : Colors.white70,
+                    color: isSel ? onAccent : EmberColors.textSecondary,
                     fontSize: 11.5,
                     fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                   ),
-                  backgroundColor: const Color(0xFF1E1E24),
-                  selectedColor: sineBlue,
+                  backgroundColor: chipBg,
+                  selectedColor: accent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                     side: BorderSide(
-                      color: isSel ? sineBlue : Colors.white.withValues(alpha: 0.1),
+                      color: isSel ? accent : EmberColors.outlineVariant.withValues(alpha: 0.35),
                     ),
                   ),
                   onSelected: (val) {
@@ -579,29 +591,34 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'PRESETS (${filteredPresets.length})',
-                style: TextStyle(
-                  color: EmberColors.textMuted.withValues(alpha: 0.8),
-                  fontSize: 11,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  'PRESETS (${filteredPresets.length})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: EmberColors.textMuted.withValues(alpha: 0.8),
+                    fontSize: 11,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Row(
                 children: [
                   if (activePreset == 'Custom') ...[
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: sineBlue.withValues(alpha: 0.15),
+                        color: accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: sineBlue.withValues(alpha: 0.3)),
+                        border: Border.all(color: accent.withValues(alpha: 0.3)),
                       ),
                       child: Text(
                         'Custom Curve',
                         style: TextStyle(
-                          color: sineBlue,
+                          color: accent,
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
                         ),
@@ -641,7 +658,7 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
 
             return InkWell(
               onTap: () => _selectPreset(preset),
-              splashColor: sineBlue.withValues(alpha: 0.12),
+              splashColor: accent.withValues(alpha: 0.12),
               highlightColor: Colors.white.withValues(alpha: 0.05),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -654,27 +671,31 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
                         children: [
                           Row(
                             children: [
-                              Text(
-                                preset.name,
-                                style: TextStyle(
-                                  color: isSelected ? Colors.white : const Color(0xFFE0E0E0),
-                                  fontSize: 15.5,
-                                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
-                                  letterSpacing: 0.1,
+                              Flexible(
+                                child: Text(
+                                  preset.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: isSelected ? EmberColors.textPrimary : EmberColors.textSecondary,
+                                    fontSize: 15.5,
+                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
+                                    letterSpacing: 0.1,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                                 decoration: BoxDecoration(
-                                  color: sineBlue.withValues(alpha: 0.15),
+                                  color: accent.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: sineBlue.withValues(alpha: 0.3)),
+                                  border: Border.all(color: accent.withValues(alpha: 0.3)),
                                 ),
                                 child: Text(
                                   preset.category,
                                   style: TextStyle(
-                                    color: sineBlue,
+                                    color: accent,
                                     fontSize: 9.5,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -698,7 +719,7 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
                     if (isSelected)
                       Icon(
                         Icons.check,
-                        color: sineBlue,
+                        color: accent,
                         size: 20,
                       ),
                   ],
@@ -717,6 +738,8 @@ class _SpotifyEqPainter extends CustomPainter {
   final int? activeBand;
   final Color strokeColor;
   final Color gradientDark;
+  final Color graphBg;
+  final Color bubbleBg;
   final bool isEnabled;
 
   _SpotifyEqPainter({
@@ -724,6 +747,8 @@ class _SpotifyEqPainter extends CustomPainter {
     required this.activeBand,
     required this.strokeColor,
     required this.gradientDark,
+    this.graphBg = const Color(0xFF141414),
+    this.bubbleBg = const Color(0xFF1E1E24),
     this.isEnabled = true,
   });
 
@@ -805,7 +830,7 @@ class _SpotifyEqPainter extends CustomPainter {
         colors: [
           strokeColor.withValues(alpha: 0.75),
           gradientDark.withValues(alpha: 0.35),
-          const Color(0xFF141414).withValues(alpha: 0.05),
+          graphBg.withValues(alpha: 0.05),
         ],
         stops: const [0.0, 0.45, 1.0],
       ).createShader(Rect.fromLTRB(0, 0, size.width, size.height));
@@ -886,7 +911,7 @@ class _SpotifyEqPainter extends CustomPainter {
 
         canvas.drawRRect(
           bubbleRect,
-          Paint()..color = const Color(0xFF1E1E24),
+          Paint()..color = bubbleBg,
         );
         canvas.drawRRect(
           bubbleRect,
@@ -906,6 +931,8 @@ class _SpotifyEqPainter extends CustomPainter {
         oldDelegate.activeBand != activeBand ||
         oldDelegate.strokeColor != strokeColor ||
         oldDelegate.gradientDark != gradientDark ||
+        oldDelegate.graphBg != graphBg ||
+        oldDelegate.bubbleBg != bubbleBg ||
         oldDelegate.isEnabled != isEnabled;
   }
 }

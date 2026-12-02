@@ -1,6 +1,5 @@
 ﻿import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../theme/ember_theme.dart';
 
 class SpectrumBars extends StatefulWidget {
   final bool isPlaying;
@@ -52,6 +51,7 @@ class _SpectrumBarsState extends State<SpectrumBars>
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _controller,
@@ -69,7 +69,7 @@ class _SpectrumBarsState extends State<SpectrumBars>
                 width: 2.5,
                 height: widget.height * val,
                 decoration: BoxDecoration(
-                  color: EmberColors.primaryAmber,
+                  color: accent,
                   borderRadius: BorderRadius.circular(2),
                 ),
               );

@@ -7,7 +7,9 @@ import 'package:http/http.dart' as http;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import '../models/song.dart';
+import 'app_lock_service.dart';
 import 'catalog_service.dart';
+import 'http_client_pool.dart';
 import 'log_service.dart';
 
 enum DetectionStatus {
@@ -688,8 +690,7 @@ class ShazamClient {
       'timezone': geo.$1,
     });
 
-    final c = client ?? http.Client();
-    final shouldClose = client == null;
+    final c = client ?? HttpClientPool.client;
     try {
       final response = await c.post(url, headers: headers, body: body).timeout(const Duration(seconds: 10));
       if (response.statusCode == 429) {
@@ -745,8 +746,6 @@ class ShazamClient {
     } catch (e) {
       lastErrorReason = 'Network connection error. Check your internet connection.';
       LogService.w('ShazamClient', 'Recognition network error: $e');
-    } finally {
-      if (shouldClose) c.close();
     }
     return null;
   }
@@ -811,7 +810,10 @@ class MusicDetectionService {
       statusNotifier.value = DetectionStatus.requestingPermission;
       statusMessageNotifier.value = 'Requesting microphone permission...';
 
-      final micStatus = await Permission.microphone.request();
+      AppLockService.suppressNextLifecycleLock();
+      final micStatus = await Permission.microphone.request().whenComplete(
+        () => AppLockService.finishTransientSystemFlow(),
+      );
       if (thisSession != _sessionCounter) return;
       if (!micStatus.isGranted) {
         statusNotifier.value = DetectionStatus.error;

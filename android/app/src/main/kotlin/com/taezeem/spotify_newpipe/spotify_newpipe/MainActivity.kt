@@ -2,6 +2,7 @@ package com.taezeem.spotify_newpipe.spotify_newpipe
 
 import android.app.Activity
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.hardware.Sensor
@@ -11,6 +12,7 @@ import android.hardware.SensorManager
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
@@ -244,6 +246,39 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
                         result.error("INVALID_PATH", "filePath is required", null)
                     }
                 }
+                "scanMediaFile" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val mimeType = call.argument<String>("mimeType")
+                    if (!filePath.isNullOrBlank()) {
+                        MediaScannerConnection.scanFile(
+                            context,
+                            arrayOf(filePath),
+                            if (mimeType != null) arrayOf(mimeType) else null,
+                            null
+                        )
+                        result.success(true)
+                    } else {
+                        result.success(false)
+                    }
+                }
+                "saveMediaToPublicCollection" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val fileName = call.argument<String>("fileName") ?: "sine_media"
+                    val mimeType = call.argument<String>("mimeType") ?: "audio/mp4"
+                    val isVideo = call.argument<Boolean>("isVideo") ?: false
+                    if (filePath.isNullOrBlank()) {
+                        result.success(null)
+                    } else {
+                        Thread {
+                            try {
+                                val savedUri = exportMediaToPublicStore(filePath, fileName, mimeType, isVideo)
+                                runOnUiThread { result.success(savedUri) }
+                            } catch (_: Exception) {
+                                runOnUiThread { result.success(null) }
+                            }
+                        }.start()
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -426,6 +461,59 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
         }
 
         return results
+    }
+
+    private fun exportMediaToPublicStore(
+        sourcePath: String,
+        fileName: String,
+        mimeType: String,
+        isVideo: Boolean
+    ): String? {
+        val sourceFile = File(sourcePath)
+        if (!sourceFile.exists() || sourceFile.length() <= 0L) return null
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            MediaScannerConnection.scanFile(context, arrayOf(sourcePath), arrayOf(mimeType), null)
+            return null
+        }
+
+        val collectionUri = if (isVideo) {
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else {
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        }
+        val relativeDir = if (isVideo) {
+            "${Environment.DIRECTORY_MOVIES}/Sine-Videos"
+        } else {
+            "${Environment.DIRECTORY_MUSIC}/Sine-Music"
+        }
+
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+
+        val itemUri = contentResolver.insert(collectionUri, values) ?: return null
+        return try {
+            contentResolver.openOutputStream(itemUri)?.use { out ->
+                sourceFile.inputStream().use { input ->
+                    input.copyTo(out)
+                }
+            } ?: throw IllegalStateException("Failed to open MediaStore output stream")
+
+            val doneValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            contentResolver.update(itemUri, doneValues, null, null)
+            itemUri.toString()
+        } catch (_: Exception) {
+            try {
+                contentResolver.delete(itemUri, null, null)
+            } catch (_: Exception) {}
+            null
+        }
     }
 
     private fun syncSensorListener() {

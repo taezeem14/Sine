@@ -129,6 +129,9 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
   Widget build(BuildContext context) {
     final player = context.read<PlayerProvider>();
     final cur = context.select<PlayerProvider, Song?>((p) => p.currentSong);
+    final accent = Theme.of(context).colorScheme.primary;
+    final accentHi = Color.lerp(accent, Colors.white, 0.28) ?? accent;
+    final isOled = EmberTheme.isOled(context);
     context.select<PlayerProvider, (bool, int, int)>(
       (p) => (p.isLoadingLyrics, p.lyrics.syncedLyrics.length, p.lyrics.plainLyrics.length),
     );
@@ -164,7 +167,7 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: EmberColors.surfaceContainerHigh.withValues(alpha: 0.5),
+                  color: EmberColors.elevatedSurface(isOled).withValues(alpha: 0.7),
                   shape: BoxShape.circle,
                 ),
                 child: const FaIcon(FontAwesomeIcons.gaugeHigh, size: 32, color: EmberColors.textMuted),
@@ -205,7 +208,7 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
               height: 28,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
-                color: EmberColors.primaryBlue,
+                color: accent,
               ),
             ),
             const SizedBox(height: 16),
@@ -300,11 +303,11 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                 decoration: BoxDecoration(
                                   color: isActive
-                                      ? EmberColors.primaryBlue.withValues(alpha: 0.16)
+                                      ? accent.withValues(alpha: 0.16)
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(14),
                                   border: isActive
-                                      ? Border.all(color: EmberColors.primaryBlue.withValues(alpha: 0.40), width: 1.2)
+                                      ? Border.all(color: accent.withValues(alpha: 0.40), width: 1.2)
                                       : null,
                                 ),
                                 child: Column(
@@ -319,7 +322,7 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: isActive
-                                              ? EmberColors.primaryBlue.withValues(alpha: 0.85)
+                                              ? accent.withValues(alpha: 0.85)
                                               : EmberColors.textMuted.withValues(alpha: 0.6),
                                           fontSize: 12,
                                           fontWeight: FontWeight.w500,
@@ -340,7 +343,7 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: isActive
-                                            ? EmberColors.primaryBlueHi
+                                            ? accentHi
                                             : EmberColors.textPrimary.withValues(alpha: 0.4),
                                         fontSize: isActive ? 18 : 15,
                                         fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
@@ -385,7 +388,7 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
-                          color: EmberColors.surfaceContainerLow.withValues(alpha: 0.90),
+                          color: EmberColors.cardSurface(isOled).withValues(alpha: 0.90),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.7)),
                           boxShadow: [
@@ -484,8 +487,8 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
           const SizedBox(height: 16),
           TextButton.icon(
             onPressed: () => player.retryFetchLyrics(),
-            icon: FaIcon(FontAwesomeIcons.arrowsRotate, size: 14, color: EmberColors.primaryBlue),
-            label: Text('Search Again', style: TextStyle(color: EmberColors.primaryBlue)),
+            icon: FaIcon(FontAwesomeIcons.arrowsRotate, size: 14, color: accent),
+            label: Text('Search Again', style: TextStyle(color: accent)),
           ),
         ],
       ),
@@ -508,6 +511,7 @@ class _LyricsPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -515,10 +519,10 @@ class _LyricsPill extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isActive ? EmberColors.primaryBlue.withValues(alpha: 0.20) : Colors.transparent,
+          color: isActive ? accent.withValues(alpha: 0.20) : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isActive ? EmberColors.primaryBlue : Colors.transparent,
+            color: isActive ? accent : Colors.transparent,
             width: 1,
           ),
         ),
@@ -528,13 +532,13 @@ class _LyricsPill extends StatelessWidget {
             Icon(
               icon,
               size: 12,
-              color: isActive ? EmberColors.primaryBlue : EmberColors.textMuted,
+              color: isActive ? accent : EmberColors.textMuted,
             ),
             const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
-                color: isActive ? EmberColors.primaryBlue : EmberColors.textMuted,
+                color: isActive ? accent : EmberColors.textMuted,
                 fontSize: 10.5,
                 fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
               ),
@@ -557,8 +561,10 @@ class _KaraokeLineWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final accentHi = Color.lerp(accent, Colors.white, 0.28) ?? accent;
     final activeStyle = TextStyle(
-      color: EmberColors.primaryBlueHi,
+      color: accentHi,
       fontSize: 18,
       fontWeight: FontWeight.w700,
       height: 1.5,
@@ -613,7 +619,7 @@ class _KaraokeLineWidget extends StatelessWidget {
                       (progress + 0.08).clamp(0.0, 1.0),
                     ],
                     colors: [
-                      EmberColors.primaryBlueHi,
+                      accentHi,
                       const Color(0x66FFFFFF),
                     ],
                   ).createShader(bounds);

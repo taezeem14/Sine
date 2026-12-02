@@ -190,9 +190,12 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
     PlayerProvider player,
     Song song,
   ) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.obsidianBase,
+      backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -231,14 +234,14 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                               width: 62,
                               height: 62,
                               color: EmberColors.surfaceContainerHigh,
-                              child: Icon(Icons.music_note_rounded, color: EmberColors.primaryBlue),
+                              child: Icon(Icons.music_note_rounded, color: accent),
                             ),
                           )
                         : Container(
                             width: 62,
                             height: 62,
                             color: EmberColors.surfaceContainerHigh,
-                            child: Icon(Icons.music_note_rounded, color: EmberColors.primaryBlue),
+                            child: Icon(Icons.music_note_rounded, color: accent),
                           ),
                   ),
                   const SizedBox(width: 14),
@@ -261,7 +264,7 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                           song.artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: EmberColors.textMuted, fontSize: 13),
+                          style: const TextStyle(color: EmberColors.textMuted, fontSize: 13),
                         ),
                       ],
                     ),
@@ -269,13 +272,13 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: EmberColors.primaryBlue.withValues(alpha: 0.2),
+                      color: accent.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       'SINE QR',
                       style: TextStyle(
-                        color: EmberColors.primaryBlueHi,
+                        color: accent,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.8,
@@ -290,18 +293,18 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: EmberColors.outlineVariant),
+                        side: const BorderSide(color: EmberColors.outlineVariant),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       icon: FaIcon(
                         player.isFavorite(song.id) ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
                         size: 14,
-                        color: player.isFavorite(song.id) ? Colors.redAccent : EmberColors.primaryBlue,
+                        color: accent,
                       ),
                       label: Text(
                         player.isFavorite(song.id) ? 'In Liked Songs' : 'Add to Library',
-                        style: TextStyle(color: EmberColors.textPrimary),
+                        style: const TextStyle(color: EmberColors.textPrimary),
                       ),
                       onPressed: () async {
                         if (!player.isFavorite(song.id)) {
@@ -312,10 +315,11 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                           Navigator.of(context).pop();
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              backgroundColor: EmberColors.surfaceContainerHigh,
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: EmberColors.elevatedSurface(isOled),
                               content: Text(
                                 'Added "${song.title}" to Liked Songs in Library!',
-                                style: TextStyle(color: EmberColors.primaryBlueHi),
+                                style: const TextStyle(color: EmberColors.textPrimary),
                               ),
                             ),
                           );
@@ -327,12 +331,13 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                   Expanded(
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: EmberColors.primaryBlue,
+                        backgroundColor: accent,
+                        foregroundColor: onAccent,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      icon: const Icon(Icons.play_arrow_rounded, color: Colors.white),
-                      label: const Text('Play Now', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      icon: Icon(Icons.play_arrow_rounded, color: onAccent),
+                      label: Text('Play Now', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
                       onPressed: () async {
                         await player.playSong(song);
                         if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
@@ -363,6 +368,9 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
     String playlistId,
     List<Song> songs,
   ) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
     final playlist = Playlist(
       id: playlistId.isNotEmpty && !playlistId.startsWith('scanned_pl_')
           ? playlistId
@@ -375,7 +383,7 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.obsidianBase,
+      backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -414,14 +422,14 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                               width: 60,
                               height: 60,
                               color: EmberColors.surfaceContainerHigh,
-                              child: Icon(Icons.queue_music_rounded, color: EmberColors.primaryBlue),
+                              child: Icon(Icons.queue_music_rounded, color: accent),
                             ),
                           )
                         : Container(
                             width: 60,
                             height: 60,
                             color: EmberColors.surfaceContainerHigh,
-                            child: Icon(Icons.queue_music_rounded, color: EmberColors.primaryBlue),
+                            child: Icon(Icons.queue_music_rounded, color: accent),
                           ),
                   ),
                   const SizedBox(width: 14),
@@ -442,7 +450,7 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                         const SizedBox(height: 4),
                         Text(
                           '${playlist.songs.length} tracks • Sine Playlist',
-                          style: TextStyle(color: EmberColors.textMuted, fontSize: 13),
+                          style: const TextStyle(color: EmberColors.textMuted, fontSize: 13),
                         ),
                       ],
                     ),
@@ -450,13 +458,13 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: EmberColors.primaryBlue.withValues(alpha: 0.2),
+                      color: accent.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       'SINE QR',
                       style: TextStyle(
-                        color: EmberColors.primaryBlueHi,
+                        color: accent,
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.8,
@@ -503,7 +511,7 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       '+ ${songs.length - 5} more tracks',
-                      style: TextStyle(color: EmberColors.primaryBlue, fontSize: 12, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w500),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -514,12 +522,12 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: EmberColors.outlineVariant),
+                        side: const BorderSide(color: EmberColors.outlineVariant),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      icon: FaIcon(FontAwesomeIcons.bookmark, size: 14, color: EmberColors.primaryBlue),
-                      label: Text('Add to Library', style: TextStyle(color: EmberColors.textPrimary)),
+                      icon: FaIcon(FontAwesomeIcons.bookmark, size: 14, color: accent),
+                      label: const Text('Add to Library', style: TextStyle(color: EmberColors.textPrimary)),
                       onPressed: () async {
                         await player.importScannedPlaylist(playlist);
                         if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
@@ -527,10 +535,11 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                           Navigator.of(context).pop();
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              backgroundColor: EmberColors.surfaceContainerHigh,
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: EmberColors.elevatedSurface(isOled),
                               content: Text(
                                 'Saved "${playlist.title}" to Library!',
-                                style: TextStyle(color: EmberColors.primaryBlueHi),
+                                style: const TextStyle(color: EmberColors.textPrimary),
                               ),
                             ),
                           );
@@ -542,12 +551,13 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                   Expanded(
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: EmberColors.primaryBlue,
+                        backgroundColor: accent,
+                        foregroundColor: onAccent,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      icon: const Icon(Icons.play_arrow_rounded, color: Colors.white),
-                      label: const Text('Play Now', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      icon: Icon(Icons.play_arrow_rounded, color: onAccent),
+                      label: Text('Play Now', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
                       onPressed: () async {
                         await player.importScannedPlaylist(playlist);
                         await player.playPlaylist(playlist);
@@ -574,44 +584,57 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
 
   void _showManualInputDialog() {
     final textController = TextEditingController();
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: EmberColors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Enter Link or Code', style: TextStyle(color: EmberColors.textPrimary)),
+        backgroundColor: EmberColors.dialogSurface(isOled),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: EmberColors.outlineVariant),
+        ),
+        title: const Text('Enter Link or Code', style: TextStyle(color: EmberColors.textPrimary)),
         content: TextField(
           controller: textController,
           autofocus: true,
-          style: TextStyle(color: EmberColors.textPrimary),
+          style: const TextStyle(color: EmberColors.textPrimary),
           decoration: InputDecoration(
             hintText: 'Paste YouTube link or Sine QR link...',
-            hintStyle: TextStyle(color: EmberColors.textMuted),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            hintStyle: const TextStyle(color: EmberColors.textMuted),
+            filled: true,
+            fillColor: EmberColors.elevatedSurface(isOled),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+            child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: EmberColors.primaryBlue),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: accent,
+              foregroundColor: onAccent,
+              shape: const StadiumBorder(),
+            ),
             onPressed: () {
               Navigator.of(ctx).pop();
               if (textController.text.trim().isNotEmpty) {
                 _processCode(textController.text.trim());
               }
             },
-            child: const Text('Open', style: TextStyle(color: Colors.white)),
+            child: const Text('Open'),
           ),
         ],
       ),
-    );
+    ).then((_) => textController.dispose());
   }
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
@@ -622,7 +645,7 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+          icon: const FaIcon(FontAwesomeIcons.chevronLeft, color: Colors.white, size: 18),
           onPressed: () => Navigator.of(context).pop(),
         ),
         actions: [
@@ -661,11 +684,11 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                     height: boxSize,
                     child: Container(
                       decoration: BoxDecoration(
-                        border: Border.all(color: EmberColors.primaryBlue, width: 2.5),
+                        border: Border.all(color: accent, width: 2.5),
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
-                            color: EmberColors.primaryBlue.withValues(alpha: 0.3),
+                            color: accent.withValues(alpha: 0.3),
                             blurRadius: 16,
                           ),
                         ],
@@ -687,14 +710,14 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                             gradient: LinearGradient(
                               colors: [
                                 Colors.transparent,
-                                EmberColors.secondaryCyan,
-                                EmberColors.primaryBlue,
+                                accent.withValues(alpha: 0.8),
+                                accent,
                                 Colors.transparent,
                               ],
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: EmberColors.secondaryCyan.withValues(alpha: 0.8),
+                                color: accent.withValues(alpha: 0.75),
                                 blurRadius: 8,
                               ),
                             ],

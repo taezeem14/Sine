@@ -215,9 +215,9 @@ class _CategoryDetailSheetState extends State<CategoryDetailSheet> {
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: accent,
-                        foregroundColor: Colors.white,
+                        foregroundColor: EmberColors.onAccent(accent),
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        shape: const StadiumBorder(),
                       ),
                       icon: const FaIcon(FontAwesomeIcons.play, size: 13),
                       label: const Text('Play All', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),

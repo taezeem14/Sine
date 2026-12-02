@@ -140,28 +140,33 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'NEXT IN QUEUE',
-                        style: TextStyle(
-                          color: EmberColors.textMuted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      if (player.playingFrom.isNotEmpty)
-                        Text(
-                          'From: ${player.playingFrom}',
-                          style: const TextStyle(
-                            color: EmberColors.textSecondary,
-                            fontSize: 12,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'NEXT IN QUEUE',
+                          style: TextStyle(
+                            color: EmberColors.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.2,
                           ),
                         ),
-                    ],
+                        if (player.playingFrom.isNotEmpty)
+                          Text(
+                            'From: ${player.playingFrom}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: EmberColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '${upNext.length} upcoming',
                     style: const TextStyle(
@@ -389,30 +394,35 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'SMART AUTOPLAY & RADIO',
-                        style: TextStyle(
-                          color: EmberColors.textMuted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'SMART AUTOPLAY & RADIO',
+                          style: TextStyle(
+                            color: EmberColors.textMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1.2,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Keep playing similar tracks when queue finishes',
-                        style: TextStyle(
-                          color: EmberColors.textSecondary,
-                          fontSize: 11.5,
+                        Text(
+                          'Keep playing similar tracks when queue finishes',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: EmberColors.textSecondary,
+                            fontSize: 11.5,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   Switch(
                     value: player.isAutoplayEnabled,
-                    activeTrackColor: EmberColors.primaryBlue,
+                    activeTrackColor: Theme.of(context).colorScheme.primary,
                     onChanged: (val) {
                       HapticFeedback.lightImpact();
                       player.toggleAutoplay();

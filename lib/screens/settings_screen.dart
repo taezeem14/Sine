@@ -124,7 +124,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 ),
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
-                labelColor: sheetBg,
+                labelColor: EmberColors.onAccent(activeAccent),
                 unselectedLabelColor: EmberColors.textSecondary,
                 labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
@@ -245,10 +245,11 @@ class _SettingsContentState extends State<SettingsContent> {
   }
 
   void _showStemEngineSheet(BuildContext context, PlayerProvider player) {
+    final isOled = EmberTheme.isOled(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.obsidianBase,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) {
         return SafeArea(
           child: Padding(
@@ -257,7 +258,18 @@ class _SettingsContentState extends State<SettingsContent> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Neural Stem Separation Engine', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: EmberColors.textMuted.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const Text('Neural Stem Separation Engine', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
                 Text('Prioritize AI models or local matching for Karaoke & Acapella isolation.', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
                 const SizedBox(height: 14),
@@ -290,10 +302,11 @@ class _SettingsContentState extends State<SettingsContent> {
   }
 
   void _showRecoveryModeSheet(BuildContext context, PlayerProvider player) {
+    final isOled = EmberTheme.isOled(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.obsidianBase,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (_) {
         return SafeArea(
           child: Padding(
@@ -302,7 +315,18 @@ class _SettingsContentState extends State<SettingsContent> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Playback Session Recovery', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: EmberColors.textMuted.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const Text('Playback Session Recovery', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
                 Text('How Sine handles previously active playback when the app is restarted.', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
                 const SizedBox(height: 14),
@@ -327,10 +351,12 @@ class _SettingsContentState extends State<SettingsContent> {
   }
 
   void _showOpenSourceCreditsDialog(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: EmberColors.obsidianBase,
+        backgroundColor: EmberColors.dialogSurface(isOled),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
@@ -341,9 +367,9 @@ class _SettingsContentState extends State<SettingsContent> {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                color: accent.withValues(alpha: 0.15),
               ),
-              child: FaIcon(FontAwesomeIcons.scaleBalanced, color: EmberColors.primaryBlue, size: 16),
+              child: FaIcon(FontAwesomeIcons.scaleBalanced, color: accent, size: 16),
             ),
             const SizedBox(width: 12),
             const Expanded(
@@ -371,7 +397,7 @@ class _SettingsContentState extends State<SettingsContent> {
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: EmberColors.surfaceContainerLow,
+                      color: EmberColors.cardSurface(isOled),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
                     ),
@@ -381,19 +407,24 @@ class _SettingsContentState extends State<SettingsContent> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              item['name'] ?? '',
-                              style: TextStyle(color: EmberColors.primaryBlueHi, fontWeight: FontWeight.bold, fontSize: 13),
+                            Expanded(
+                              child: Text(
+                                item['name'] ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
                             ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                               decoration: BoxDecoration(
-                                color: EmberColors.primaryBlue.withValues(alpha: 0.2),
+                                color: accent.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 item['license'] ?? 'GPL-3.0',
-                                style: TextStyle(color: EmberColors.primaryBlue, fontSize: 10, fontWeight: FontWeight.bold),
+                                style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.bold),
                               ),
                             ),
                           ],
@@ -401,12 +432,12 @@ class _SettingsContentState extends State<SettingsContent> {
                         const SizedBox(height: 3),
                         Text(
                           'By ${item['organization']} • ${item['repo']}',
-                          style: TextStyle(color: EmberColors.textMuted, fontSize: 10.5, fontStyle: FontStyle.italic),
+                          style: const TextStyle(color: EmberColors.textMuted, fontSize: 10.5, fontStyle: FontStyle.italic),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           item['role'] ?? '',
-                          style: TextStyle(color: EmberColors.textSecondary, fontSize: 11, height: 1.3),
+                          style: const TextStyle(color: EmberColors.textSecondary, fontSize: 11, height: 1.3),
                         ),
                       ],
                     ),
@@ -419,7 +450,7 @@ class _SettingsContentState extends State<SettingsContent> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Close', style: TextStyle(color: EmberColors.primaryBlue, fontWeight: FontWeight.bold)),
+            child: Text('Close', style: TextStyle(color: accent, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -429,18 +460,30 @@ class _SettingsContentState extends State<SettingsContent> {
   void _showExportSettingsDialog(BuildContext context, PlayerProvider player) {
     bool isExporting = false;
     final messenger = ScaffoldMessenger.of(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: EmberColors.obsidianBase,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          backgroundColor: EmberColors.dialogSurface(isOled),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: EmberColors.outlineVariant),
+          ),
           title: Row(
             children: [
-              FaIcon(FontAwesomeIcons.sliders, color: EmberColors.primaryBlue, size: 18),
+              FaIcon(FontAwesomeIcons.sliders, color: accent, size: 18),
               const SizedBox(width: 10),
-              const Text('Export Settings JSON', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+              const Expanded(
+                child: Text(
+                  'Export Settings JSON',
+                  style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           content: Column(
@@ -456,7 +499,7 @@ class _SettingsContentState extends State<SettingsContent> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: EmberColors.surfaceContainerLow,
+                  color: EmberColors.cardSurface(isOled),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
                 ),
@@ -471,7 +514,7 @@ class _SettingsContentState extends State<SettingsContent> {
                     const SizedBox(height: 3),
                     Text('• Bass Boost: ${(player.bassBoost * 100).round()}%', style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
                     const SizedBox(height: 5),
-                    Text('Format: SINE_SETTINGS', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 11, fontWeight: FontWeight.bold)),
+                    Text('Format: SINE_SETTINGS', style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -496,15 +539,17 @@ class _SettingsContentState extends State<SettingsContent> {
                   Navigator.of(ctx).pop();
                   messenger.showSnackBar(
                     SnackBar(
-                      backgroundColor: EmberColors.surfaceContainerHigh,
-                      content: Text('Settings JSON copied to clipboard!', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      content: const Text('Settings JSON copied to clipboard!', style: TextStyle(color: EmberColors.textPrimary)),
                     ),
                   );
                 } catch (e) {
                   Navigator.of(ctx).pop();
                   messenger.showSnackBar(
                     SnackBar(
-                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.error,
                       content: Text('Failed to export settings JSON: $e', style: const TextStyle(color: Colors.white)),
                     ),
                   );
@@ -513,11 +558,11 @@ class _SettingsContentState extends State<SettingsContent> {
             ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: EmberColors.primaryBlue,
-                foregroundColor: Colors.white,
+                backgroundColor: accent,
+                foregroundColor: onAccent,
               ),
               icon: isExporting
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: onAccent))
                   : const Icon(Icons.save_alt_rounded, size: 16),
               label: Text(isExporting ? 'Saving...' : 'Save File'),
               onPressed: isExporting
@@ -533,11 +578,12 @@ class _SettingsContentState extends State<SettingsContent> {
                         if (safRes != null && safRes.saved) {
                           messenger.showSnackBar(
                             SnackBar(
-                              backgroundColor: EmberColors.surfaceContainerHigh,
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: EmberColors.elevatedSurface(isOled),
                               duration: const Duration(seconds: 4),
                               content: Text(
                                 'Settings saved as "${safRes.name ?? "Sine_Settings.json"}"!',
-                                style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 12.5),
+                                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12.5),
                               ),
                             ),
                           );
@@ -554,15 +600,17 @@ class _SettingsContentState extends State<SettingsContent> {
                       if (file != null) {
                         messenger.showSnackBar(
                           SnackBar(
-                            backgroundColor: EmberColors.surfaceContainerHigh,
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: EmberColors.elevatedSurface(isOled),
                             duration: const Duration(seconds: 4),
-                            content: Text('Settings saved to:\n${file.path}', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 12)),
+                            content: Text('Settings saved to:\n${file.path}', style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
                           ),
                         );
                       } else {
                         messenger.showSnackBar(
                           const SnackBar(
-                            backgroundColor: Colors.redAccent,
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: EmberColors.error,
                             content: Text('Failed to save settings file to storage.', style: TextStyle(color: Colors.white)),
                           ),
                         );
@@ -578,18 +626,30 @@ class _SettingsContentState extends State<SettingsContent> {
   void _showExportBackupDialog(BuildContext context, PlayerProvider player) {
     bool isExporting = false;
     final messenger = ScaffoldMessenger.of(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: EmberColors.obsidianBase,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          backgroundColor: EmberColors.dialogSurface(isOled),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: EmberColors.outlineVariant),
+          ),
           title: Row(
             children: [
-              FaIcon(FontAwesomeIcons.fileExport, color: EmberColors.primaryBlue, size: 18),
+              FaIcon(FontAwesomeIcons.fileExport, color: accent, size: 18),
               const SizedBox(width: 10),
-              const Text('Export Library Backup', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+              const Expanded(
+                child: Text(
+                  'Export Library Backup',
+                  style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           content: Column(
@@ -605,7 +665,7 @@ class _SettingsContentState extends State<SettingsContent> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: EmberColors.surfaceContainerLow,
+                  color: EmberColors.cardSurface(isOled),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
                 ),
@@ -618,7 +678,7 @@ class _SettingsContentState extends State<SettingsContent> {
                     const SizedBox(height: 3),
                     Text('• History Tracks: ${player.history.length}', style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
                     const SizedBox(height: 3),
-                    Text('• Target: /Sine-Music/Backups/', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 12, fontWeight: FontWeight.bold)),
+                    Text('• Target: /Sine-Music/Backups/', style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
                     const Text('Persists safely across app updates and uninstalls.', style: TextStyle(color: EmberColors.textMuted, fontSize: 11)),
                   ],
@@ -645,15 +705,17 @@ class _SettingsContentState extends State<SettingsContent> {
                   Navigator.of(ctx).pop();
                   messenger.showSnackBar(
                     SnackBar(
-                      backgroundColor: EmberColors.surfaceContainerHigh,
-                      content: Text('Backup JSON copied to clipboard!', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      content: const Text('Backup JSON copied to clipboard!', style: TextStyle(color: EmberColors.textPrimary)),
                     ),
                   );
                 } catch (e) {
                   Navigator.of(ctx).pop();
                   messenger.showSnackBar(
                     SnackBar(
-                      backgroundColor: Colors.redAccent,
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.error,
                       content: Text('Failed to generate backup JSON: $e', style: const TextStyle(color: Colors.white)),
                     ),
                   );
@@ -662,11 +724,11 @@ class _SettingsContentState extends State<SettingsContent> {
             ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: EmberColors.primaryBlue,
-                foregroundColor: Colors.white,
+                backgroundColor: accent,
+                foregroundColor: onAccent,
               ),
               icon: isExporting
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: onAccent))
                   : const Icon(Icons.save_alt_rounded, size: 16),
               label: Text(isExporting ? 'Saving...' : 'Save File'),
               onPressed: isExporting
@@ -682,11 +744,12 @@ class _SettingsContentState extends State<SettingsContent> {
                         if (safRes != null && safRes.saved) {
                           messenger.showSnackBar(
                             SnackBar(
-                              backgroundColor: EmberColors.surfaceContainerHigh,
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: EmberColors.elevatedSurface(isOled),
                               duration: const Duration(seconds: 4),
                               content: Text(
                                 'Backup saved as "${safRes.name ?? "sine_backup.json"}"!',
-                                style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 12.5),
+                                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12.5),
                               ),
                             ),
                           );
@@ -703,15 +766,17 @@ class _SettingsContentState extends State<SettingsContent> {
                       if (file != null) {
                         messenger.showSnackBar(
                           SnackBar(
-                            backgroundColor: EmberColors.surfaceContainerHigh,
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: EmberColors.elevatedSurface(isOled),
                             duration: const Duration(seconds: 4),
-                            content: Text('Backup saved to:\n${file.path}', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 12)),
+                            content: Text('Backup saved to:\n${file.path}', style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
                           ),
                         );
                       } else {
                         messenger.showSnackBar(
                           const SnackBar(
-                            backgroundColor: Colors.redAccent,
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: EmberColors.error,
                             content: Text('Failed to save backup file to storage.', style: TextStyle(color: Colors.white)),
                           ),
                         );
@@ -784,12 +849,19 @@ class _SettingsContentState extends State<SettingsContent> {
             return 'Restored ${res.playlistsCount} playlists, ${res.favoritesCount} favorites, ${res.historyCount} history & settings!';
           }
 
+          final accent = Theme.of(context).colorScheme.primary;
+          final onAccent = EmberColors.onAccent(accent);
+          final isOled = EmberTheme.isOled(context);
+
           return AlertDialog(
-            backgroundColor: player.isOledBlack ? EmberColors.pitchBlack : EmberColors.obsidianBase,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            backgroundColor: EmberColors.dialogSurface(isOled),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: EmberColors.outlineVariant),
+            ),
             title: Row(
               children: [
-                FaIcon(FontAwesomeIcons.fileImport, color: EmberColors.primaryBlue, size: 18),
+                FaIcon(FontAwesomeIcons.fileImport, color: accent, size: 18),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
@@ -817,8 +889,8 @@ class _SettingsContentState extends State<SettingsContent> {
                         width: double.infinity,
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: EmberColors.primaryBlue,
-                            foregroundColor: Colors.white,
+                            backgroundColor: accent,
+                            foregroundColor: onAccent,
                             padding: const EdgeInsets.symmetric(vertical: 11),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
@@ -840,10 +912,11 @@ class _SettingsContentState extends State<SettingsContent> {
                                   if (ctx.mounted) nav.pop();
                                   messenger.showSnackBar(
                                     SnackBar(
-                                      backgroundColor: pickedRes.ok ? EmberColors.surfaceContainerHigh : Colors.redAccent,
+                                      behavior: SnackBarBehavior.floating,
+                                      backgroundColor: pickedRes.ok ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
                                       content: Text(
                                         pickedRes.message,
-                                        style: TextStyle(color: pickedRes.ok ? EmberColors.primaryBlueHi : Colors.white),
+                                        style: TextStyle(color: pickedRes.ok ? EmberColors.textPrimary : Colors.white),
                                       ),
                                     ),
                                   );
@@ -855,7 +928,7 @@ class _SettingsContentState extends State<SettingsContent> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('FOUND JSON FILES ON DEVICE', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                        Text('FOUND JSON FILES ON DEVICE', style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
                         if (!isScanning)
                           InkWell(
                             onTap: () {
@@ -1020,85 +1093,87 @@ class _SettingsContentState extends State<SettingsContent> {
                               });
                             }
                           },
-                          child: Row(
-                            children: [
-                              Icon(Icons.paste_rounded, size: 13, color: EmberColors.primaryBlueHi),
-                              const SizedBox(width: 4),
-                              Text('Paste', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 11, fontWeight: FontWeight.w600)),
-                            ],
+                            child: Row(
+                              children: [
+                                Icon(Icons.paste_rounded, size: 13, color: accent),
+                                const SizedBox(width: 4),
+                                Text('Paste', style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: controller,
-                      maxLines: 3,
-                      style: const TextStyle(color: EmberColors.textPrimary, fontSize: 11, fontFamily: 'monospace'),
-                      decoration: InputDecoration(
-                        hintText: 'Paste SINE_BACKUP, SINE_SETTINGS, or SINE_PLAYLIST JSON',
-                        hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
-                        filled: true,
-                        fillColor: EmberColors.surfaceContainerLow,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      title: const Text('Merge with existing library', style: TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
-                      subtitle: const Text('Uncheck to completely overwrite current database', style: TextStyle(color: EmberColors.textMuted, fontSize: 10.5)),
-                      value: mergeData,
-                      activeColor: EmberColors.primaryBlue,
-                      onChanged: (val) => setDialogState(() => mergeData = val ?? true),
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: controller,
+                        maxLines: 3,
+                        style: const TextStyle(color: EmberColors.textPrimary, fontSize: 11, fontFamily: 'monospace'),
+                        decoration: InputDecoration(
+                          hintText: 'Paste SINE_BACKUP, SINE_SETTINGS, or SINE_PLAYLIST JSON',
+                          hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
+                          filled: true,
+                          fillColor: EmberColors.cardSurface(isOled),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text('Merge with existing library', style: TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
+                        subtitle: const Text('Uncheck to completely overwrite current database', style: TextStyle(color: EmberColors.textMuted, fontSize: 10.5)),
+                        value: mergeData,
+                        activeColor: accent,
+                        onChanged: (val) => setDialogState(() => mergeData = val ?? true),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: EmberColors.primaryBlue, foregroundColor: Colors.white),
-                onPressed: isRestoring
-                    ? null
-                    : () async {
-                        final raw = controller.text.trim();
-                        if (raw.isEmpty) return;
-                        setDialogState(() => isRestoring = true);
-                        final nav = Navigator.of(ctx);
-                        final detectedFmt = StorageService.detectJsonFormat(raw);
-                        final res = await player.importLibraryBackup(raw, merge: mergeData);
-                        if (ctx.mounted) {
-                          setDialogState(() => isRestoring = false);
-                          nav.pop();
-                        }
-                        if (res != null) {
-                          messenger.showSnackBar(
-                            SnackBar(
-                              backgroundColor: EmberColors.surfaceContainerHigh,
-                              content: Text(
-                                buildSuccessMessage(res, detectedFmt),
-                                style: TextStyle(color: EmberColors.primaryBlueHi),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: accent, foregroundColor: onAccent),
+                  onPressed: isRestoring
+                      ? null
+                      : () async {
+                          final raw = controller.text.trim();
+                          if (raw.isEmpty) return;
+                          setDialogState(() => isRestoring = true);
+                          final nav = Navigator.of(ctx);
+                          final detectedFmt = StorageService.detectJsonFormat(raw);
+                          final res = await player.importLibraryBackup(raw, merge: mergeData);
+                          if (ctx.mounted) {
+                            setDialogState(() => isRestoring = false);
+                            nav.pop();
+                          }
+                          if (res != null) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                behavior: SnackBarBehavior.floating,
+                                backgroundColor: EmberColors.elevatedSurface(isOled),
+                                content: Text(
+                                  buildSuccessMessage(res, detectedFmt),
+                                  style: const TextStyle(color: EmberColors.textPrimary),
+                                ),
                               ),
-                            ),
-                          );
-                        } else {
-                          messenger.showSnackBar(
-                            const SnackBar(
-                              backgroundColor: Colors.redAccent,
-                              content: Text('Invalid JSON payload. Could not restore.', style: TextStyle(color: Colors.white)),
-                            ),
-                          );
-                        }
-                      },
-                child: Text(isRestoring ? 'Restoring...' : 'Restore from Text'),
-              ),
-            ],
+                            );
+                          } else {
+                            messenger.showSnackBar(
+                              const SnackBar(
+                                behavior: SnackBarBehavior.floating,
+                                backgroundColor: EmberColors.error,
+                                content: Text('Invalid JSON payload. Could not restore.', style: TextStyle(color: Colors.white)),
+                              ),
+                            );
+                          }
+                        },
+                  child: Text(isRestoring ? 'Restoring...' : 'Restore from Text'),
+                ),
+              ],
           );
         },
       ),
@@ -2246,11 +2321,11 @@ class _SettingsContentState extends State<SettingsContent> {
                               shape: BoxShape.circle,
                               color: activeAccent,
                             ),
-                            child: const Center(
+                            child: Center(
                               child: FaIcon(
                                 FontAwesomeIcons.fire,
                                 size: 26,
-                                color: EmberColors.obsidianBase,
+                                color: EmberColors.onAccent(activeAccent),
                               ),
                             ),
                           ),
@@ -2351,7 +2426,7 @@ class _SettingsContentState extends State<SettingsContent> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: (activeAccent.r * 0.299 + activeAccent.g * 0.587 + activeAccent.b * 0.114) > 0.6 ? Colors.black : Colors.white,
+                                color: EmberColors.onAccent(activeAccent),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
@@ -2480,36 +2555,39 @@ class _SettingsContentState extends State<SettingsContent> {
                         ),
                         _SettingsTile(
                           icon: FontAwesomeIcons.shieldHalved,
-                          iconColor: Colors.greenAccent,
+                          iconColor: activeAccent,
                           title: 'Audio Clipping Protection',
                           subtitle: 'Dynamic digital headroom scaling prevents distortion & crackle during bass/vocal boosts',
                           trailing: Switch(
                             value: player.clippingProtectionEnabled,
-                            activeThumbColor: Colors.greenAccent,
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
                             onChanged: (val) => player.setClippingProtection(val),
                           ),
                           onTap: () => player.setClippingProtection(!player.clippingProtectionEnabled),
                         ),
                         _SettingsTile(
                           icon: FontAwesomeIcons.volumeHigh,
-                          iconColor: const Color(0xFF38BDF8),
+                          iconColor: activeAccent,
                           title: 'Loudness Normalization (EBU R128)',
                           subtitle: 'Automatic audio volume leveling to streaming standards across all tracks',
                           trailing: Switch(
                             value: player.isLoudnessNormalizationEnabled,
-                            activeThumbColor: const Color(0xFF38BDF8),
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
                             onChanged: (val) => player.setLoudnessNormalizationEnabled(val),
                           ),
                           onTap: () => player.setLoudnessNormalizationEnabled(!player.isLoudnessNormalizationEnabled),
                         ),
                         _SettingsTile(
                           icon: FontAwesomeIcons.forwardFast,
-                          iconColor: const Color(0xFFF59E0B),
+                          iconColor: activeAccent,
                           title: 'Skip Silence & Dead Air Trimming',
                           subtitle: 'Automatically advance past silent lead-in padding at track start',
                           trailing: Switch(
                             value: player.isSkipSilenceEnabled,
-                            activeThumbColor: const Color(0xFFF59E0B),
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
                             onChanged: (val) => player.setSkipSilenceEnabled(val),
                           ),
                           onTap: () => player.setSkipSilenceEnabled(!player.isSkipSilenceEnabled),
@@ -2532,12 +2610,13 @@ class _SettingsContentState extends State<SettingsContent> {
                         ),
                         _SettingsTile(
                           icon: FontAwesomeIcons.chartLine,
-                          iconColor: Colors.pinkAccent,
+                          iconColor: activeAccent,
                           title: 'Floating Performance HUD',
                           subtitle: 'Display real-time 120 FPS & dropped frame monitor overlay across all screens',
                           trailing: Switch(
                             value: player.performanceHudEnabled,
-                            activeThumbColor: Colors.pinkAccent,
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
                             onChanged: (val) => player.setPerformanceHudEnabled(val),
                           ),
                           onTap: () => player.setPerformanceHudEnabled(!player.performanceHudEnabled),
@@ -2549,7 +2628,8 @@ class _SettingsContentState extends State<SettingsContent> {
                           subtitle: 'Eliminate pause between sequential tracks',
                           trailing: Switch(
                             value: player.gaplessPlayback,
-                            activeThumbColor: activeAccent,
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
                             onChanged: (val) => player.setGaplessPlayback(val),
                           ),
                           onTap: () => player.setGaplessPlayback(!player.gaplessPlayback),
@@ -2560,7 +2640,8 @@ class _SettingsContentState extends State<SettingsContent> {
                           subtitle: 'Automatically queue recommended tracks when songs end',
                           trailing: Switch(
                             value: player.isAutoplayEnabled,
-                            activeThumbColor: activeAccent,
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
                             onChanged: (_) => player.toggleAutoplay(),
                           ),
                           onTap: () => player.toggleAutoplay(),
@@ -2603,7 +2684,7 @@ class _SettingsContentState extends State<SettingsContent> {
                       children: [
                         _SettingsTile(
                           icon: FontAwesomeIcons.car,
-                          iconColor: const Color(0xFF38BDF8),
+                          iconColor: activeAccent,
                           title: 'Car Mode (Driving Mode)',
                           subtitle: 'Minimalist fullscreen interface with large touch targets and swipe gestures',
                           trailing: const FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: EmberColors.textMuted),
@@ -2615,24 +2696,26 @@ class _SettingsContentState extends State<SettingsContent> {
                         ),
                         _SettingsTile(
                           icon: FontAwesomeIcons.hand,
-                          iconColor: const Color(0xFFA855F7),
+                          iconColor: activeAccent,
                           title: 'Shake to Skip Track',
                           subtitle: 'Firmly shake your device to skip to the next track',
                           trailing: Switch(
                             value: player.isShakeToSkipEnabled,
-                            activeThumbColor: const Color(0xFFA855F7),
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
                             onChanged: (val) => player.setShakeToSkipEnabled(val),
                           ),
                           onTap: () => player.setShakeToSkipEnabled(!player.isShakeToSkipEnabled),
                         ),
                         _SettingsTile(
                           icon: FontAwesomeIcons.mobileScreenButton,
-                          iconColor: const Color(0xFF10B981),
+                          iconColor: activeAccent,
                           title: 'Flip Down to Pause',
                           subtitle: 'Turn phone face down to pause audio, face up to resume',
                           trailing: Switch(
                             value: player.isFlipToPauseEnabled,
-                            activeThumbColor: const Color(0xFF10B981),
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
                             onChanged: (val) => player.setFlipToPauseEnabled(val),
                           ),
                           onTap: () => player.setFlipToPauseEnabled(!player.isFlipToPauseEnabled),
@@ -3171,8 +3254,8 @@ class _LiveThemePreviewCard extends StatelessWidget {
                     end: Alignment.bottomRight,
                   ),
                 ),
-                child: const Center(
-                  child: Icon(Icons.music_note_rounded, color: Colors.white, size: 22),
+                child: Center(
+                  child: Icon(Icons.music_note_rounded, color: EmberColors.onAccent(accentColor), size: 22),
                 ),
               ),
               const SizedBox(width: 12),
@@ -3208,7 +3291,7 @@ class _LiveThemePreviewCard extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: accentColor,
                 ),
-                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                child: Icon(Icons.play_arrow_rounded, color: EmberColors.onAccent(accentColor), size: 20),
               ),
             ],
           ),

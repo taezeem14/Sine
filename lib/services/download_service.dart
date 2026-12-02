@@ -10,6 +10,8 @@ import 'storage_service.dart';
 import 'youtube_importer_service.dart';
 import 'stream_resolver_service.dart';
 import 'piped_service.dart';
+import 'app_lock_service.dart';
+import 'native_storage_bridge.dart';
 
 class DownloadProgress {
   final String songId;
@@ -70,6 +72,7 @@ class DownloadService {
   /// Android 13+ (API 33+): Permission.audio / Permission.videos
   static Future<bool> requestStoragePermission() async {
     if (!Platform.isAndroid) return true;
+    AppLockService.suppressNextLifecycleLock();
     try {
       // Fast-path: check if ANY sufficient storage permission is already granted
       try {
@@ -78,20 +81,19 @@ class DownloadService {
       try {
         if (await Permission.storage.isGranted) return true;
       } catch (_) {}
+      try {
+        if (await Permission.audio.isGranted || await Permission.videos.isGranted) {
+          return true;
+        }
+      } catch (_) {}
 
-      // 1. Android <= 10 (API <= 29, e.g. Redmi Note 5 Pro): legacy storage permission works directly
+      // 1. Android <= 12 (API <= 32): standard storage runtime permission
       try {
         final storageStatus = await Permission.storage.request();
         if (storageStatus.isGranted) return true;
       } catch (_) {}
 
-      // 2. Android 11+ (API 30+): MANAGE_EXTERNAL_STORAGE for direct /storage/emulated/0/Sine-Music access
-      try {
-        final req = await Permission.manageExternalStorage.request();
-        if (req.isGranted) return true;
-      } catch (_) {}
-
-      // 3. Android 13+ (API 33+) granular media permissions
+      // 2. Android 13+ (API 33+) granular media permissions (no jarring All Files Access settings redirect)
       try {
         final audioStatus = await Permission.audio.request();
         final videoStatus = await Permission.videos.request();
@@ -99,19 +101,30 @@ class DownloadService {
       } catch (_) {}
     } catch (e) {
       debugPrint('[DownloadService] Storage permission request error: $e');
+    } finally {
+      AppLockService.finishTransientSystemFlow();
     }
     return false;
   }
 
-  static Future<Directory> _getMediaDirectory({bool isVideo = false}) => getMediaDirectory(isVideo: isVideo);
+  static Future<Directory> _getMediaDirectory({
+    bool isVideo = false,
+    bool requestPermission = true,
+  }) =>
+      getMediaDirectory(isVideo: isVideo, requestPermission: requestPermission);
 
   /// Locate or create appropriate public/accessible media directory cross-platform.
   /// Strictly prioritizes "/storage/emulated/0/Sine-Music" (the root directory where Android & DCIM lie).
-  static Future<Directory> getMediaDirectory({bool isVideo = false}) async {
+  static Future<Directory> getMediaDirectory({
+    bool isVideo = false,
+    bool requestPermission = true,
+  }) async {
     final subFolder = isVideo ? 'Sine-Videos' : 'Sine-Music';
     if (Platform.isAndroid) {
-      // Request permission before attempting filesystem operations
-      await requestStoragePermission();
+      // Request permission only during interactive downloads, never on silent startup sync
+      if (requestPermission) {
+        await requestStoragePermission();
+      }
 
       // Find external storage root (e.g. /storage/emulated/0)
       String? rootPath;
@@ -483,6 +496,22 @@ class DownloadService {
         throw Exception('Unable to acquire audio stream from YouTube or fallback proxy for "${song.title}"');
       }
 
+      // Notify Android MediaStore / publish into public Music collection when sandboxed
+      if (!kIsWeb && Platform.isAndroid) {
+        final fileName = '${safeBase}_$safeId.${completedFile.path.endsWith('.webm') ? 'webm' : 'm4a'}';
+        final mimeType = completedFile.path.endsWith('.webm') ? 'audio/webm' : 'audio/mp4';
+        if (completedFile.path.contains('/Android/data/')) {
+          unawaited(NativeStorageBridge.saveMediaToPublicCollection(
+            filePath: completedFile.path,
+            fileName: fileName,
+            mimeType: mimeType,
+            isVideo: false,
+          ));
+        } else {
+          unawaited(NativeStorageBridge.scanMediaFile(completedFile.path, mimeType));
+        }
+      }
+
       // Record in storage as downloaded
       final downloadedSong = song.copyWith(
         streamUrl: completedFile.path, // Use local path for offline playback
@@ -670,6 +699,22 @@ class DownloadService {
         completedFile = file;
       }
 
+      if (!kIsWeb && Platform.isAndroid) {
+        final isWebm = completedFile.path.endsWith('.webm');
+        final fileName = '${safeBase}_$safeId.${isWebm ? 'webm' : 'mp4'}';
+        final mimeType = isWebm ? 'video/webm' : 'video/mp4';
+        if (completedFile.path.contains('/Android/data/')) {
+          unawaited(NativeStorageBridge.saveMediaToPublicCollection(
+            filePath: completedFile.path,
+            fileName: fileName,
+            mimeType: mimeType,
+            isVideo: true,
+          ));
+        } else {
+          unawaited(NativeStorageBridge.scanMediaFile(completedFile.path, mimeType));
+        }
+      }
+
       _activeDownloads[videoIdKey] = DownloadProgress(
         songId: videoIdKey,
         progress: 1.0,
@@ -699,7 +744,7 @@ class DownloadService {
   /// offline files into StorageService so they reliably show in the Downloads library.
   static Future<void> syncDownloadsFromDisk(StorageService storageService) async {
     try {
-      final dir = await _getMediaDirectory(isVideo: false);
+      final dir = await _getMediaDirectory(isVideo: false, requestPermission: false);
       if (!await dir.exists()) return;
 
       final existingDownloads = storageService.loadDownloads();

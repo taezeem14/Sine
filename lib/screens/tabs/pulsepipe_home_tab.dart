@@ -127,22 +127,22 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
             ),
             actions: [
               IconButton(
-                icon: FaIcon(FontAwesomeIcons.microphoneLines, size: 16, color: EmberColors.primaryBlue),
+                icon: FaIcon(FontAwesomeIcons.microphoneLines, size: 16, color: Theme.of(context).colorScheme.primary),
                 tooltip: 'Audile Music Detector',
                 onPressed: () => MusicDetectorSheet.show(context),
               ),
               IconButton(
-                icon: FaIcon(FontAwesomeIcons.sliders, size: 16, color: EmberColors.textPrimary),
+                icon: const FaIcon(FontAwesomeIcons.sliders, size: 16, color: EmberColors.textPrimary),
                 tooltip: 'Audiophile Equalizer',
                 onPressed: () => SoundShapingSheet.show(context),
               ),
               IconButton(
-                icon: FaIcon(FontAwesomeIcons.clockRotateLeft, size: 16, color: EmberColors.textPrimary),
+                icon: const FaIcon(FontAwesomeIcons.clockRotateLeft, size: 16, color: EmberColors.textPrimary),
                 tooltip: 'Listening History',
                 onPressed: widget.onOpenLibrary,
               ),
               IconButton(
-                icon: FaIcon(FontAwesomeIcons.gear, size: 16, color: EmberColors.textPrimary),
+                icon: const FaIcon(FontAwesomeIcons.gear, size: 16, color: EmberColors.textPrimary),
                 tooltip: 'Settings & Author',
                 onPressed: () => SettingsScreen.show(context),
               ),
@@ -153,94 +153,101 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
           // 1b. Persistent Playback Session Recovery Banner
           if (hasSession && player.recoverableSession != null)
             SliverToBoxAdapter(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      EmberColors.primaryAmber.withValues(alpha: 0.18),
-                      EmberColors.surfaceContainerHigh.withValues(alpha: 0.8),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: EmberColors.primaryAmber.withValues(alpha: 0.45),
-                    width: 1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: EmberColors.primaryAmber.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: EmberColors.primaryAmber,
+              child: Builder(
+                builder: (context) {
+                  final accent = Theme.of(context).colorScheme.primary;
+                  final onAccent = EmberColors.onAccent(accent);
+                  final surface = EmberColors.elevatedSurface(isOled);
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          accent.withValues(alpha: 0.18),
+                          surface.withValues(alpha: 0.9),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: Icon(Icons.play_arrow_rounded, color: EmberColors.obsidianBase, size: 24),
-                        onPressed: () => player.resumeRecoveredSession(),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: accent.withValues(alpha: 0.45),
+                        width: 1,
                       ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.1),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: accent,
+                          ),
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: Icon(Icons.play_arrow_rounded, color: onAccent, size: 24),
+                            onPressed: () => player.resumeRecoveredSession(),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'RESUME SESSION',
-                                style: TextStyle(
-                                  color: EmberColors.primaryAmberHi,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.8,
-                                ),
+                              Row(
+                                children: [
+                                  Text(
+                                    'RESUME SESSION',
+                                    style: TextStyle(
+                                      color: accent,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.8,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    '• ${_formatDurationMs(player.recoverableSession!.positionMs)}',
+                                    style: const TextStyle(
+                                      color: EmberColors.textMuted,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(height: 2),
                               Text(
-                                '• ${_formatDurationMs(player.recoverableSession!.positionMs)}',
+                                player.recoverableSession!.song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: EmberColors.textMuted,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
+                                  color: EmberColors.textPrimary,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            player.recoverableSession!.song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: EmberColors.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded, color: EmberColors.textMuted, size: 18),
+                          tooltip: 'Dismiss',
+                          onPressed: () => player.dismissRecoverableSession(),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      icon: Icon(Icons.close_rounded, color: EmberColors.textMuted, size: 18),
-                      tooltip: 'Dismiss',
-                      onPressed: () => player.dismissRecoverableSession(),
-                    ),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
 
@@ -257,6 +264,7 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
                     physics: const BouncingScrollPhysics(),
                     child: Row(
                   children: _pillToCategoryKey.keys.map((pill) {
+                    final accent = Theme.of(context).colorScheme.primary;
                     final isSelected = selectedPill == pill;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
@@ -269,17 +277,17 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
                           duration: const Duration(milliseconds: 200),
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                           decoration: BoxDecoration(
-                            color: isSelected ? EmberColors.primaryBlue : EmberColors.surfaceContainerLow,
+                            color: isSelected ? accent : EmberColors.cardSurface(isOled),
                             borderRadius: BorderRadius.circular(9999),
                             border: Border.all(
-                              color: isSelected ? EmberColors.primaryBlue : EmberColors.outlineVariant,
+                              color: isSelected ? accent : EmberColors.outlineVariant,
                               width: 1,
                             ),
                           ),
                           child: Text(
                             pill,
                             style: TextStyle(
-                              color: isSelected ? Colors.black : EmberColors.textPrimary,
+                              color: isSelected ? EmberColors.onAccent(accent) : EmberColors.textPrimary,
                               fontSize: 13,
                               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                             ),
@@ -325,35 +333,35 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
                   title: 'Today\'s Top Hits',
                   onTap: () => player.loadYouTubeCategory('trending'),
                   icon: FontAwesomeIcons.chartLine,
-                  iconColor: EmberColors.primaryBlue,
+                  iconColor: Theme.of(context).colorScheme.primary,
                   isPlaying: activeCatKey == 'trending',
                 ),
                 _buildQuickAccessCard(
                   title: 'Global Top 50',
                   onTap: () => player.loadYouTubeCategory('top_hits'),
                   icon: FontAwesomeIcons.trophy,
-                  iconColor: EmberColors.secondaryCyan,
+                  iconColor: Theme.of(context).colorScheme.primary,
                   isPlaying: activeCatKey == 'top_hits',
                 ),
                 _buildQuickAccessCard(
                   title: 'Hip-Hop Beats',
                   onTap: () => player.loadYouTubeCategory('hiphop'),
                   icon: FontAwesomeIcons.microphoneLines,
-                  iconColor: EmberColors.electricBlue,
+                  iconColor: Theme.of(context).colorScheme.primary,
                   isPlaying: activeCatKey == 'hiphop',
                 ),
                 _buildQuickAccessCard(
                   title: 'Electronic Pulse',
                   onTap: () => player.loadYouTubeCategory('electronic'),
                   icon: FontAwesomeIcons.bolt,
-                  iconColor: EmberColors.secondaryCyan,
+                  iconColor: Theme.of(context).colorScheme.primary,
                   isPlaying: activeCatKey == 'electronic',
                 ),
                 _buildQuickAccessCard(
                   title: 'Lo-Fi Chill',
                   onTap: () => player.loadYouTubeCategory('lofi'),
                   icon: FontAwesomeIcons.headphones,
-                  iconColor: EmberColors.electricBlue,
+                  iconColor: Theme.of(context).colorScheme.primary,
                   isPlaying: activeCatKey == 'lofi',
                 ),
               ]),
@@ -485,6 +493,8 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
     required VoidCallback onTap,
     bool isPlaying = false,
   }) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -492,11 +502,11 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
         duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: EmberColors.surfaceContainerLow,
+          color: EmberColors.cardSurface(isOled),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isPlaying
-                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.55)
+                ? accent.withValues(alpha: 0.55)
                 : EmberColors.outlineVariant.withValues(alpha: 0.25),
             width: isPlaying ? 1.2 : 0.7,
           ),
@@ -508,24 +518,31 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
               Container(
                 width: 52,
                 height: double.infinity,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF1565C0), Color(0xFF2979FF)],
+                    colors: [
+                      Color.lerp(accent, Colors.black, 0.35) ?? accent,
+                      accent,
+                    ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                 ),
-                child: const Center(
-                  child: FaIcon(FontAwesomeIcons.solidHeart, size: 18, color: Colors.white),
+                child: Center(
+                  child: FaIcon(
+                    FontAwesomeIcons.solidHeart,
+                    size: 18,
+                    color: EmberColors.onAccent(accent),
+                  ),
                 ),
               )
             else if (icon != null)
               Container(
                 width: 52,
                 height: double.infinity,
-                color: (iconColor ?? EmberColors.electricBlue).withValues(alpha: 0.15),
+                color: (iconColor ?? accent).withValues(alpha: 0.15),
                 child: Center(
-                  child: FaIcon(icon, size: 20, color: iconColor ?? EmberColors.electricBlue),
+                  child: FaIcon(icon, size: 20, color: iconColor ?? accent),
                 ),
               )
             else
@@ -558,8 +575,8 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
             ),
             if (isPlaying)
               Padding(
-                padding: EdgeInsets.only(right: 8),
-                child: FaIcon(FontAwesomeIcons.volumeHigh, size: 12, color: EmberColors.primaryBlue),
+                padding: const EdgeInsets.only(right: 8),
+                child: FaIcon(FontAwesomeIcons.volumeHigh, size: 12, color: accent),
               ),
           ],
         ),
@@ -610,8 +627,8 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
               onTap: onAction,
               child: Text(
                 actionText,
-                style: const TextStyle(
-                  color: EmberColors.textSecondary,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -667,13 +684,13 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   decoration: BoxDecoration(
-                    color: EmberColors.electricBlue.withValues(alpha: 0.2),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(3),
                   ),
                   child: Text(
                     'OPUS',
                     style: TextStyle(
-                      color: EmberColors.secondaryCyan,
+                      color: Theme.of(context).colorScheme.primary,
                       fontSize: 8,
                       fontWeight: FontWeight.bold,
                     ),

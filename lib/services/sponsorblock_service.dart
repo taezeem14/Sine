@@ -1,6 +1,6 @@
 ﻿import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
+import 'http_client_pool.dart';
 
 class SponsorSegment {
   final double start;
@@ -79,7 +79,7 @@ class SponsorBlockService {
         'categories': jsonEncode(['sponsor', 'intro', 'outro', 'selfpromo']),
       });
 
-      final response = await http
+      final response = await HttpClientPool.client
           .get(uri, headers: {'User-Agent': 'Sine/1.0'})
           .timeout(const Duration(seconds: 4));
 

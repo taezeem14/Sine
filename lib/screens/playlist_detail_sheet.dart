@@ -160,33 +160,52 @@ class PlaylistDetailSheet extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    icon: FaIcon(FontAwesomeIcons.qrcode, size: 16, color: EmberColors.primaryBlue),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    icon: FaIcon(FontAwesomeIcons.qrcode, size: 16, color: Theme.of(context).colorScheme.primary),
                     tooltip: 'Share Playlist QR Code',
                     onPressed: () => SineQrCodeSheet.showForPlaylist(context, currentPl),
                   ),
                   IconButton(
-                    icon: FaIcon(FontAwesomeIcons.fileArrowDown, size: 16, color: EmberColors.primaryBlue),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    icon: FaIcon(FontAwesomeIcons.fileArrowDown, size: 16, color: Theme.of(context).colorScheme.primary),
                     tooltip: 'Export / Share Playlist JSON',
                     onPressed: () => showExportDialog(context, player, currentPl),
                   ),
                   if (!isSystemPlaylist)
                     IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                       icon: const FaIcon(FontAwesomeIcons.penToSquare, size: 16, color: EmberColors.textMuted),
                       tooltip: 'Rename Playlist',
                       onPressed: () {
                         final textController = TextEditingController(text: currentPl.title);
+                        final accent = Theme.of(context).colorScheme.primary;
+                        final onAccent = EmberColors.onAccent(accent);
+                        final isOled = EmberTheme.isOled(context);
                         showDialog(
                           context: context,
                           builder: (dCtx) => AlertDialog(
-                            backgroundColor: EmberColors.surfaceContainerHigh,
+                            backgroundColor: EmberColors.dialogSurface(isOled),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              side: const BorderSide(color: EmberColors.outlineVariant),
+                            ),
                             title: const Text('Rename Playlist', style: TextStyle(color: EmberColors.textPrimary)),
                             content: TextField(
                               controller: textController,
                               autofocus: true,
                               style: const TextStyle(color: EmberColors.textPrimary),
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 hintText: 'Playlist Title',
-                                hintStyle: TextStyle(color: EmberColors.textMuted),
+                                hintStyle: const TextStyle(color: EmberColors.textMuted),
+                                filled: true,
+                                fillColor: EmberColors.elevatedSurface(isOled),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide.none,
+                                ),
                               ),
                             ),
                             actions: [
@@ -195,7 +214,11 @@ class PlaylistDetailSheet extends StatelessWidget {
                                 child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
                               ),
                               ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: EmberColors.primaryAmber),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: accent,
+                                  foregroundColor: onAccent,
+                                  shape: const StadiumBorder(),
+                                ),
                                 onPressed: () {
                                   final newTitle = textController.text.trim();
                                   if (newTitle.isNotEmpty) {
@@ -203,7 +226,7 @@ class PlaylistDetailSheet extends StatelessWidget {
                                   }
                                   Navigator.pop(dCtx);
                                 },
-                                child: const Text('Save', style: TextStyle(color: EmberColors.obsidianBase, fontWeight: FontWeight.bold)),
+                                child: Text('Save', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
                               ),
                             ],
                           ),
@@ -212,13 +235,20 @@ class PlaylistDetailSheet extends StatelessWidget {
                     ),
                   if (!isSystemPlaylist)
                     IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                       icon: const FaIcon(FontAwesomeIcons.trashCan, size: 16, color: EmberColors.textMuted),
                       tooltip: 'Delete Playlist',
                       onPressed: () {
+                        final isOled = EmberTheme.isOled(context);
                         showDialog(
                           context: context,
                           builder: (dCtx) => AlertDialog(
-                            backgroundColor: EmberColors.surfaceContainerHigh,
+                            backgroundColor: EmberColors.dialogSurface(isOled),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              side: const BorderSide(color: EmberColors.outlineVariant),
+                            ),
                             title: const Text('Delete Playlist?', style: TextStyle(color: EmberColors.textPrimary)),
                             content: Text('Are you sure you want to delete "${currentPl.title}"?', style: const TextStyle(color: EmberColors.textSecondary)),
                             actions: [
@@ -227,7 +257,11 @@ class PlaylistDetailSheet extends StatelessWidget {
                                 child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
                               ),
                               ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: EmberColors.error),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: EmberColors.error,
+                                  foregroundColor: Colors.white,
+                                  shape: const StadiumBorder(),
+                                ),
                                 onPressed: () {
                                   player.deletePlaylist(currentPl.id);
                                   Navigator.pop(dCtx);
@@ -248,42 +282,48 @@ class PlaylistDetailSheet extends StatelessWidget {
             if (currentPl.songs.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: EmberColors.primaryAmber,
-                          foregroundColor: EmberColors.obsidianBase,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Builder(
+                  builder: (context) {
+                    final accent = Theme.of(context).colorScheme.primary;
+                    final onAccent = EmberColors.onAccent(accent);
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: onAccent,
+                              shape: const StadiumBorder(),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                            onPressed: () {
+                              player.playPlaylist(currentPl);
+                              Navigator.pop(context);
+                            },
+                            icon: const FaIcon(FontAwesomeIcons.play, size: 14),
+                            label: const Text('Play All', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          ),
                         ),
-                        onPressed: () {
-                          player.playPlaylist(currentPl);
-                          Navigator.pop(context);
-                        },
-                        icon: const FaIcon(FontAwesomeIcons.play, size: 14),
-                        label: const Text('Play All', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: EmberColors.primaryAmber,
-                          side: BorderSide(color: EmberColors.primaryAmber),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: accent,
+                              side: BorderSide(color: accent),
+                              shape: const StadiumBorder(),
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                            onPressed: () {
+                              player.playPlaylist(currentPl, shuffle: true);
+                              Navigator.pop(context);
+                            },
+                            icon: const FaIcon(FontAwesomeIcons.shuffle, size: 14),
+                            label: const Text('Shuffle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          ),
                         ),
-                        onPressed: () {
-                          player.playPlaylist(currentPl, shuffle: true);
-                          Navigator.pop(context);
-                        },
-                        icon: const FaIcon(FontAwesomeIcons.shuffle, size: 14),
-                        label: const Text('Shuffle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      ),
-                    ),
-                  ],
+                      ],
+                    );
+                  },
                 ),
               ),
 
@@ -352,7 +392,7 @@ class PlaylistDetailSheet extends StatelessWidget {
                                               height: 18,
                                               child: CircularProgressIndicator(
                                                 strokeWidth: 2,
-                                                color: EmberColors.primaryAmber,
+                                                color: Theme.of(context).colorScheme.primary,
                                               ),
                                             ),
                                             const SizedBox(width: 10),
@@ -492,7 +532,7 @@ class PlaylistDetailSheet extends StatelessWidget {
                                     IconButton(
                                       constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                                       padding: const EdgeInsets.all(4),
-                                      icon: const FaIcon(FontAwesomeIcons.ellipsis, size: 14, color: EmberColors.textMuted),
+                                      icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),
                                       onPressed: () => TrackOptionsSheet.show(context, song),
                                     ),
                                     ReorderableDragStartListener(
@@ -526,10 +566,11 @@ class PlaylistDetailSheet extends StatelessWidget {
 
   void _showAestheticCoverPicker(BuildContext context, PlayerProvider player, Playlist pl) {
     if (pl.id == 'downloaded_songs') return;
+    final isOled = EmberTheme.isOled(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.charcoalCard,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      backgroundColor: EmberColors.dialogSurface(isOled),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
         return SafeArea(
           child: Padding(
@@ -611,16 +652,22 @@ class PlaylistDetailSheet extends StatelessWidget {
   static void showExportDialog(BuildContext context, PlayerProvider player, Playlist pl) {
     bool isSaving = false;
     final messenger = ScaffoldMessenger.of(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
 
     showDialog(
       context: context,
       builder: (dCtx) => StatefulBuilder(
         builder: (dialogCtx, setDialogState) => AlertDialog(
-          backgroundColor: EmberColors.obsidianBase,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          backgroundColor: EmberColors.dialogSurface(isOled),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: EmberColors.outlineVariant),
+          ),
           title: Row(
             children: [
-              FaIcon(FontAwesomeIcons.fileArrowDown, color: EmberColors.primaryBlue, size: 18),
+              FaIcon(FontAwesomeIcons.fileArrowDown, color: accent, size: 18),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
@@ -644,7 +691,7 @@ class PlaylistDetailSheet extends StatelessWidget {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: EmberColors.surfaceContainerLow,
+                  color: EmberColors.cardSurface(isOled),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
                 ),
@@ -657,7 +704,7 @@ class PlaylistDetailSheet extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text('• Duration: ${formatTotalDuration(pl)}', style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
                     const SizedBox(height: 3),
-                    Text('• Format: SINE_PLAYLIST (v${AppConstants.version})', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 11, fontWeight: FontWeight.bold)),
+                    Text('• Format: SINE_PLAYLIST (v${AppConstants.version})', style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.bold)),
                   ],
                 ),
               ),
@@ -667,8 +714,8 @@ class PlaylistDetailSheet extends StatelessWidget {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: EmberColors.primaryBlueHi,
-                      side: BorderSide(color: EmberColors.primaryBlue.withValues(alpha: 0.55)),
+                      foregroundColor: accent,
+                      side: BorderSide(color: accent.withValues(alpha: 0.55)),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -686,7 +733,8 @@ class PlaylistDetailSheet extends StatelessWidget {
                             if (!shared) {
                               messenger.showSnackBar(
                                 const SnackBar(
-                                  backgroundColor: Colors.redAccent,
+                                  behavior: SnackBarBehavior.floating,
+                                  backgroundColor: EmberColors.error,
                                   content: Text('Unable to launch share sheet.', style: TextStyle(color: Colors.white)),
                                 ),
                               );
@@ -715,19 +763,20 @@ class PlaylistDetailSheet extends StatelessWidget {
                 Navigator.of(dCtx).pop();
                 messenger.showSnackBar(
                   SnackBar(
-                    backgroundColor: EmberColors.surfaceContainerHigh,
-                    content: Text('Playlist "${pl.title}" JSON copied to clipboard!', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    content: Text('Playlist "${pl.title}" JSON copied to clipboard!', style: const TextStyle(color: EmberColors.textPrimary)),
                   ),
                 );
               },
             ),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: EmberColors.primaryBlue,
-                foregroundColor: Colors.white,
+                backgroundColor: accent,
+                foregroundColor: onAccent,
               ),
               icon: isSaving
-                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: onAccent))
                   : const Icon(Icons.save_alt_rounded, size: 16),
               label: Text(isSaving ? 'Saving...' : 'Save File'),
               onPressed: isSaving
@@ -743,11 +792,12 @@ class PlaylistDetailSheet extends StatelessWidget {
                         if (safRes != null && safRes.saved) {
                           messenger.showSnackBar(
                             SnackBar(
-                              backgroundColor: EmberColors.surfaceContainerHigh,
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: EmberColors.elevatedSurface(isOled),
                               duration: const Duration(seconds: 4),
                               content: Text(
                                 'Saved "${safRes.name ?? pl.title}" successfully!',
-                                style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 12.5),
+                                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12.5),
                               ),
                             ),
                           );
@@ -765,15 +815,17 @@ class PlaylistDetailSheet extends StatelessWidget {
                       if (file != null) {
                         messenger.showSnackBar(
                           SnackBar(
-                            backgroundColor: EmberColors.surfaceContainerHigh,
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: EmberColors.elevatedSurface(isOled),
                             duration: const Duration(seconds: 4),
-                            content: Text('Playlist saved to:\n${file.path}', style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 12)),
+                            content: Text('Playlist saved to:\n${file.path}', style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
                           ),
                         );
                       } else {
                         messenger.showSnackBar(
                           const SnackBar(
-                            backgroundColor: Colors.redAccent,
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: EmberColors.error,
                             content: Text('Failed to save playlist file.', style: TextStyle(color: Colors.white)),
                           ),
                         );

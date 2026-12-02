@@ -88,6 +88,7 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
       decoration: BoxDecoration(
         color: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45)),
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -108,22 +109,28 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: 0.15),
-                        shape: BoxShape.circle,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: FaIcon(FontAwesomeIcons.penToSquare, size: 16, color: accent),
                       ),
-                      child: FaIcon(FontAwesomeIcons.penToSquare, size: 16, color: accent),
-                    ),
-                    const SizedBox(width: 12),
-                    const Text(
-                      'Edit Track Metadata',
-                      style: TextStyle(color: EmberColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      const Flexible(
+                        child: Text(
+                          'Edit Track Metadata',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: EmberColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: _cleanYouTubeFormatting,
@@ -138,7 +145,7 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: EmberColors.surfaceContainerLow,
+                color: EmberColors.cardSurface(isOled),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
               ),
@@ -204,7 +211,7 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
                   child: FaIcon(FontAwesomeIcons.music, size: 14, color: accent),
                 ),
                 filled: true,
-                fillColor: EmberColors.surfaceContainerLow,
+                fillColor: EmberColors.cardSurface(isOled),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.6)),
@@ -229,7 +236,7 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
                   child: FaIcon(FontAwesomeIcons.userPen, size: 14, color: accent),
                 ),
                 filled: true,
-                fillColor: EmberColors.surfaceContainerLow,
+                fillColor: EmberColors.cardSurface(isOled),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.6)),
@@ -249,9 +256,9 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: accent,
-                  foregroundColor: Colors.white,
+                  foregroundColor: EmberColors.onAccent(accent),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 4,
+                  elevation: 0,
                 ),
                 onPressed: () {
                   final newTitle = _titleController.text.trim();
@@ -265,8 +272,9 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
                     Navigator.pop(context);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        backgroundColor: EmberColors.surfaceContainerHigh,
-                        content: Text('Track metadata saved successfully!', style: TextStyle(color: accent)),
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: EmberColors.elevatedSurface(isOled),
+                        content: const Text('Track metadata saved successfully!', style: TextStyle(color: EmberColors.textPrimary)),
                       ),
                     );
                   }

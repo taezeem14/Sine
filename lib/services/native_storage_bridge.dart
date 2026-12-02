@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'app_lock_service.dart';
 
 class PickedJsonDocument {
   final String name;
@@ -58,6 +59,7 @@ class NativeStorageBridge {
     required String jsonContent,
   }) async {
     if (kIsWeb || !Platform.isAndroid) return null;
+    AppLockService.suppressNextLifecycleLock();
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'saveDocumentJson',
@@ -77,6 +79,8 @@ class NativeStorageBridge {
     } catch (e) {
       debugPrint('[NativeStorageBridge] saveJsonViaSystemPicker error: $e');
       return null;
+    } finally {
+      AppLockService.finishTransientSystemFlow();
     }
   }
 
@@ -84,6 +88,7 @@ class NativeStorageBridge {
   /// any .json file from Downloads, WhatsApp, Telegram, Google Drive, or SD card.
   static Future<PickedJsonDocument?> pickJsonViaSystemPicker() async {
     if (kIsWeb || !Platform.isAndroid) return null;
+    AppLockService.suppressNextLifecycleLock();
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>('pickDocumentJson');
       if (res == null) return null;
@@ -98,6 +103,8 @@ class NativeStorageBridge {
     } catch (e) {
       debugPrint('[NativeStorageBridge] pickJsonViaSystemPicker error: $e');
       return null;
+    } finally {
+      AppLockService.finishTransientSystemFlow();
     }
   }
 
@@ -108,6 +115,7 @@ class NativeStorageBridge {
     String mimeType = 'application/json',
   }) async {
     if (kIsWeb || !Platform.isAndroid) return false;
+    AppLockService.suppressNextLifecycleLock();
     try {
       final ok = await _channel.invokeMethod<bool>(
         'shareFile',
@@ -121,6 +129,47 @@ class NativeStorageBridge {
     } catch (e) {
       debugPrint('[NativeStorageBridge] shareFile error: $e');
       return false;
+    } finally {
+      AppLockService.finishTransientSystemFlow();
     }
+  }
+
+  /// Publishes a downloaded audio/video file to Android MediaStore (Music/Sine-Music or Movies/Sine-Videos)
+  /// so downloads appear in public collections on Android 10-15 without MANAGE_EXTERNAL_STORAGE.
+  static Future<String?> saveMediaToPublicCollection({
+    required String filePath,
+    required String fileName,
+    required String mimeType,
+    required bool isVideo,
+  }) async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>(
+        'saveMediaToPublicCollection',
+        {
+          'filePath': filePath,
+          'fileName': fileName,
+          'mimeType': mimeType,
+          'isVideo': isVideo,
+        },
+      );
+    } catch (e) {
+      debugPrint('[NativeStorageBridge] saveMediaToPublicCollection error: $e');
+      return null;
+    }
+  }
+
+  /// Indexes a newly written public media file into Android MediaStore.
+  static Future<void> scanMediaFile(String filePath, String mimeType) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>(
+        'scanMediaFile',
+        {
+          'filePath': filePath,
+          'mimeType': mimeType,
+        },
+      );
+    } catch (_) {}
   }
 }

@@ -107,7 +107,25 @@ class EmberColors {
   static const Color outlineVariant = Color(0xFF282828);
   static const Color borderSubtle = Color(0xFF282828);
   static const Color error = Color(0xFFE05252);
+  static const Color warning = Color(0xFFF59E0B);
+  static const Color success = Color(0xFF22C55E);
   static Color get pulseBlue => _currentPrimary;
+
+  /// Adaptive foreground color for pills, primary CTA buttons, and filled badges.
+  static Color onAccent(Color accent) =>
+      accent.computeLuminance() > 0.24 ? obsidianBase : textPrimary;
+
+  /// Unified card surface adapting seamlessly between Obsidian Dark and Pitch OLED Black.
+  static Color cardSurface(bool isOled) =>
+      isOled ? const Color(0xFF0D0D0D) : surfaceContainerLow;
+
+  /// Unified elevated surface for active containers, snackbars, and controls.
+  static Color elevatedSurface(bool isOled) =>
+      isOled ? const Color(0xFF161616) : surfaceContainer;
+
+  /// Unified dialog/modal container surface.
+  static Color dialogSurface(bool isOled) =>
+      isOled ? const Color(0xFF141414) : surfaceContainerLow;
 }
 
 class EmberTheme {
@@ -115,6 +133,14 @@ class EmberTheme {
 
   static const Curve entryCurve = Curves.easeOutQuint;
   static const Curve modalCurve = Curves.easeInOutCubic;
+
+  /// Reactive helper reading OLED Black state from [ThemeData] without provider coupling.
+  static bool isOled(BuildContext context) =>
+      Theme.of(context).scaffoldBackgroundColor == EmberColors.pitchBlack;
+
+  /// Reactive helper reading active accent color from [ThemeData].
+  static Color accent(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
 
   static ThemeData get darkTheme => buildTheme(
     accentColor: EmberColors.currentPrimary,
@@ -167,11 +193,15 @@ class EmberTheme {
     final oled = isOledBlack ?? EmberColors.isOledBlack;
     final bg = oled ? EmberColors.pitchBlack : EmberColors.obsidianBase;
     final surfaceBg = oled ? EmberColors.pitchBlack : EmberColors.surface;
-    final cardBg = oled ? const Color(0xFF0D0D0D) : EmberColors.surfaceContainerLow;
+    final cardBg = EmberColors.cardSurface(oled);
+    final elevatedBg = EmberColors.elevatedSurface(oled);
+    final dialogBg = EmberColors.dialogSurface(oled);
+    final buttonFg = EmberColors.onAccent(activeAccent);
     final mergedTextTheme = _resolveTextTheme(useGoogleFonts);
 
     return ThemeData(
       brightness: Brightness.dark,
+      fontFamily: mergedTextTheme.bodyMedium?.fontFamily,
       scaffoldBackgroundColor: bg,
       canvasColor: surfaceBg,
       cardColor: cardBg,
@@ -183,7 +213,7 @@ class EmberTheme {
         tertiary: activeAccent,
         error: EmberColors.error,
         onSurface: EmberColors.textPrimary,
-        onPrimary: bg,
+        onPrimary: EmberColors.obsidianBase,
       ),
       textTheme: mergedTextTheme,
       iconTheme: const IconThemeData(color: EmberColors.textSecondary, size: 22),
@@ -200,11 +230,70 @@ class EmberTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: activeAccent,
-          foregroundColor: EmberColors.obsidianBase,
+          foregroundColor: buttonFg,
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           textStyle: mergedTextTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
         ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: activeAccent),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: activeAccent,
+          side: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.9)),
+          shape: const StadiumBorder(),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: elevatedBg,
+        contentTextStyle: const TextStyle(color: EmberColors.textPrimary, fontSize: 13.5),
+        actionTextColor: activeAccent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.7)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: dialogBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: EmberColors.outlineVariant),
+        ),
+        titleTextStyle: const TextStyle(
+          color: EmberColors.textPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+        ),
+        contentTextStyle: const TextStyle(
+          color: EmberColors.textSecondary,
+          fontSize: 14,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surfaceBg,
+        modalBackgroundColor: surfaceBg,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return buttonFg;
+          return EmberColors.textSecondary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return activeAccent;
+          return elevatedBg;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return Colors.transparent;
+          return EmberColors.outlineVariant;
+        }),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {

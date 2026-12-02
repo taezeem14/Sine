@@ -9,9 +9,10 @@ class PlaybackSpeedSheet extends StatelessWidget {
   const PlaybackSpeedSheet({super.key});
 
   static void show(BuildContext context) {
+    final isOled = EmberTheme.isOled(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.surface,
+      backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -35,51 +36,59 @@ class PlaybackSpeedSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final player = context.read<PlayerProvider>();
     final currentSpeed = context.select<PlayerProvider, double>((p) => p.speed);
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
 
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.80,
-        ),
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-            // Drag handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: EmberColors.textMuted.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(2),
+    return Container(
+      decoration: BoxDecoration(
+        color: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45), width: 1),
+      ),
+      child: SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.80,
+          ),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+              // Drag handle
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: EmberColors.textMuted.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
 
-            // Header
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: EmberColors.primaryAmber.withValues(alpha: 0.15),
-                          shape: BoxShape.circle,
+              // Header
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: FaIcon(
+                            FontAwesomeIcons.gaugeHigh,
+                            size: 16,
+                            color: accent,
+                          ),
                         ),
-                        child: FaIcon(
-                          FontAwesomeIcons.gaugeHigh,
-                          size: 16,
-                          color: EmberColors.primaryAmber,
-                        ),
-                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -119,7 +128,7 @@ class PlaybackSpeedSheet extends StatelessWidget {
                   child: Text(
                     'Normal (1.0x)',
                     style: TextStyle(
-                      color: (currentSpeed - 1.0).abs() < 0.01 ? EmberColors.textMuted : EmberColors.primaryAmber,
+                      color: (currentSpeed - 1.0).abs() < 0.01 ? EmberColors.textMuted : accent,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -134,18 +143,18 @@ class PlaybackSpeedSheet extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                 decoration: BoxDecoration(
-                  color: EmberColors.surfaceContainerHigh,
+                  color: EmberColors.elevatedSurface(isOled),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: (currentSpeed - 1.0).abs() > 0.01
-                        ? EmberColors.primaryAmber.withValues(alpha: 0.4)
+                        ? accent.withValues(alpha: 0.4)
                         : EmberColors.outlineVariant.withValues(alpha: 0.4),
                   ),
                 ),
                 child: Text(
                   (currentSpeed - 1.0).abs() < 0.01 ? '1.0x • Normal' : '${currentSpeed.toStringAsFixed(2)}x',
                   style: TextStyle(
-                    color: (currentSpeed - 1.0).abs() > 0.01 ? EmberColors.primaryAmberHi : EmberColors.textPrimary,
+                    color: (currentSpeed - 1.0).abs() > 0.01 ? accent : EmberColors.textPrimary,
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 0.5,
@@ -165,10 +174,10 @@ class PlaybackSpeedSheet extends StatelessWidget {
                 Expanded(
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: EmberColors.primaryAmber,
+                      activeTrackColor: accent,
                       inactiveTrackColor: EmberColors.outlineVariant.withValues(alpha: 0.4),
-                      thumbColor: EmberColors.primaryAmberHi,
-                      overlayColor: EmberColors.primaryAmber.withValues(alpha: 0.2),
+                      thumbColor: accent,
+                      overlayColor: accent.withValues(alpha: 0.2),
                       trackHeight: 4,
                       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
                     ),
@@ -218,18 +227,18 @@ class PlaybackSpeedSheet extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? EmberColors.primaryAmber.withValues(alpha: 0.2)
-                          : EmberColors.surfaceContainerHigh,
+                          ? accent.withValues(alpha: 0.2)
+                          : EmberColors.elevatedSurface(isOled),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: isSelected ? EmberColors.primaryAmber : Colors.transparent,
+                        color: isSelected ? accent : Colors.transparent,
                         width: 1.2,
                       ),
                     ),
                     child: Text(
                       label,
                       style: TextStyle(
-                        color: isSelected ? EmberColors.primaryAmberHi : EmberColors.textSecondary,
+                        color: isSelected ? accent : EmberColors.textSecondary,
                         fontSize: 13,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                       ),
@@ -242,6 +251,7 @@ class PlaybackSpeedSheet extends StatelessWidget {
           ],
         ),
       ),
+    ),
     ),
   );
   }

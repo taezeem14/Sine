@@ -263,7 +263,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
                                     ? 'AI KARAOKE'
                                     : 'AI VOCALS',
                                 style: TextStyle(
-                                  color: EmberColors.primaryBlueHi,
+                                  color: accentColor,
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.w900,
                                   letterSpacing: 0.5,
@@ -318,19 +318,21 @@ class _MiniPlayerState extends State<MiniPlayer> {
                         child: FadeTransition(opacity: anim, child: child),
                       ),
                       child: isLoading
-                          ? const SizedBox(
-                              key: ValueKey('mini_loading'),
+                          ? SizedBox(
+                              key: const ValueKey('mini_loading'),
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  EmberColors.onAccent(accentColor),
+                                ),
                               ),
                             )
                           : FaIcon(
                               isPlaying ? FontAwesomeIcons.pause : FontAwesomeIcons.play,
                               key: ValueKey(isPlaying ? 'mini_pause' : 'mini_play'),
-                              color: Colors.white,
+                              color: EmberColors.onAccent(accentColor),
                               size: 16,
                             ),
                     ),

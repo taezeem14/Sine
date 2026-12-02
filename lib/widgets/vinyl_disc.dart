@@ -65,8 +65,11 @@ class _VinylDiscState extends State<VinylDisc>
 
   @override
   Widget build(BuildContext context) {
-    final effectiveLabel = widget.labelColor ?? EmberColors.primaryBlue;
-    final effectiveAccent = widget.accentColor ?? EmberColors.secondaryCyan;
+    final themePrimary = Theme.of(context).colorScheme.primary;
+    final themeSecondary = Theme.of(context).colorScheme.secondary;
+    final effectiveLabel = widget.labelColor ?? themePrimary;
+    final effectiveAccent = widget.accentColor ?? themeSecondary;
+    final spindleBg = Theme.of(context).scaffoldBackgroundColor;
 
     return RepaintBoundary(
       child: TweenAnimationBuilder<Color?>(
@@ -90,6 +93,7 @@ class _VinylDiscState extends State<VinylDisc>
                   painter: _VinylPainter(
                     labelColor: animLabel ?? effectiveLabel,
                     accentColor: animAccent ?? effectiveAccent,
+                    spindleHoleColor: spindleBg,
                   ),
                 ),
               );
@@ -104,10 +108,12 @@ class _VinylDiscState extends State<VinylDisc>
 class _VinylPainter extends CustomPainter {
   final Color labelColor;
   final Color accentColor;
+  final Color spindleHoleColor;
 
   _VinylPainter({
     required this.labelColor,
     required this.accentColor,
+    this.spindleHoleColor = EmberColors.obsidianBase,
   });
 
   @override
@@ -174,13 +180,14 @@ class _VinylPainter extends CustomPainter {
     canvas.drawCircle(center, radius * 0.082, rimSpindlePaint);
 
     // Center spindle hole
-    final holePaint = Paint()..color = EmberColors.obsidianBase;
+    final holePaint = Paint()..color = spindleHoleColor;
     canvas.drawCircle(center, radius * 0.078, holePaint);
   }
 
   @override
   bool shouldRepaint(covariant _VinylPainter oldDelegate) {
     return oldDelegate.labelColor != labelColor ||
-        oldDelegate.accentColor != accentColor;
+        oldDelegate.accentColor != accentColor ||
+        oldDelegate.spindleHoleColor != spindleHoleColor;
   }
 }

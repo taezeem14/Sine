@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/song.dart';
+import 'app_lock_service.dart';
 import 'native_storage_bridge.dart';
 
 class LocalMusicService {
@@ -64,39 +65,62 @@ class LocalMusicService {
     } catch (_) {}
 
     // Request Android 13+ READ_MEDIA_AUDIO first
+    AppLockService.suppressNextLifecycleLock();
     try {
-      final resAudio = await Permission.audio.request();
-      if (resAudio.isGranted || resAudio.isLimited) {
-        granted = true;
-      }
-    } catch (_) {}
+      try {
+        final resAudio = await Permission.audio.request();
+        if (resAudio.isGranted || resAudio.isLimited) {
+          granted = true;
+        }
+      } catch (_) {}
 
-    if (granted) return true;
+      if (granted) return true;
 
-    // Fallback for Android 12 and below (API <= 32): READ_EXTERNAL_STORAGE
-    try {
-      final resStorage = await Permission.storage.request();
-      if (resStorage.isGranted) {
-        granted = true;
-      }
-    } catch (_) {}
+      // Fallback for Android 12 and below (API <= 32): READ_EXTERNAL_STORAGE
+      try {
+        final resStorage = await Permission.storage.request();
+        if (resStorage.isGranted) {
+          granted = true;
+        }
+      } catch (_) {}
 
-    if (granted) return true;
+      if (granted) return true;
 
-    // Check MANAGE_EXTERNAL_STORAGE if user already granted it for downloads
-    try {
-      if (await Permission.manageExternalStorage.isGranted) {
-        return true;
-      }
-    } catch (_) {}
+      // Check MANAGE_EXTERNAL_STORAGE if user already granted it for downloads
+      try {
+        if (await Permission.manageExternalStorage.isGranted) {
+          return true;
+        }
+      } catch (_) {}
 
-    return false;
+      return false;
+    } finally {
+      AppLockService.finishTransientSystemFlow();
+    }
+  }
+
+  static String _canonicalPath(String p) {
+    var norm = p.replaceAll('\\', '/').toLowerCase().trim();
+    if (norm.startsWith('/sdcard/')) {
+      norm = '/storage/emulated/0/${norm.substring('/sdcard/'.length)}';
+    } else if (norm.startsWith('/storage/self/primary/')) {
+      norm = '/storage/emulated/0/${norm.substring('/storage/self/primary/'.length)}';
+    }
+    return norm;
+  }
+
+  static String _normalizedBasename(String filenameOrPath) {
+    final seg = filenameOrPath.replaceAll('\\', '/').split('/').last.toLowerCase().trim();
+    final dot = seg.lastIndexOf('.');
+    return dot > 0 ? seg.substring(0, dot) : seg;
   }
 
   static Future<List<Song>> scanDeviceAudioFiles() async {
     final List<Song> foundSongs = [];
     final Set<String> visitedPaths = {};
     final Set<String> visitedIds = {};
+    final Set<String> visitedBasenames = {};
+    final Set<String> visitedTitleArtist = {};
 
     // 1. Primary on Android: Native MediaStore.Audio.Media ContentResolver query!
     // Finds 100% of MP3/FLAC/M4A/WAV/OGG/OPUS tracks across Downloads, Music, WhatsApp,
@@ -117,7 +141,11 @@ class LocalMusicService {
           if (contentUri.isEmpty && filePath.isEmpty) continue;
           if (id.isNotEmpty && !visitedIds.add(id)) continue;
           if (filePath.isNotEmpty) {
-            visitedPaths.add(filePath.toLowerCase());
+            visitedPaths.add(_canonicalPath(filePath));
+            visitedBasenames.add(_normalizedBasename(filePath));
+          }
+          if (displayName.isNotEmpty) {
+            visitedBasenames.add(_normalizedBasename(displayName));
           }
 
           final fallbackParsed = parseArtistAndTitle(
@@ -163,11 +191,15 @@ class LocalMusicService {
               ? durationMs
               : (((sizeBytes / (160 * 1024 / 8)).clamp(30.0, 600.0)) * 1000).toInt();
 
+          final effectiveTitle = cleanTitle.isEmpty ? 'Untitled Track' : cleanTitle;
+          final effectiveArtist = cleanArtist.isEmpty ? 'Device Music' : cleanArtist;
+          visitedTitleArtist.add('${effectiveTitle.toLowerCase()}|${effectiveArtist.toLowerCase()}');
+
           foundSongs.add(
             Song(
               id: id.isNotEmpty ? id : 'local_${playableStream.hashCode.abs()}',
-              title: cleanTitle.isEmpty ? 'Untitled Track' : cleanTitle,
-              artist: cleanArtist.isEmpty ? 'Device Music' : cleanArtist,
+              title: effectiveTitle,
+              artist: effectiveArtist,
               duration: Duration(milliseconds: effectiveDurationMs),
               artworkUrl: '',
               streamUrl: playableStream,
@@ -224,11 +256,21 @@ class LocalMusicService {
             }
             final isAudio = _audioExtensions.any((ext) => lower.endsWith(ext));
 
-            if (isAudio && !visitedPaths.contains(lower)) {
-              visitedPaths.add(lower);
+            final canon = _canonicalPath(path);
+            final base = _normalizedBasename(path);
+
+            if (isAudio && !visitedPaths.contains(canon)) {
+              visitedPaths.add(canon);
               final song = _songFromFile(entity);
-              if (song != null && visitedIds.add(song.id)) {
-                foundSongs.add(song);
+              if (song != null) {
+                final taKey = '${song.title.toLowerCase()}|${song.artist.toLowerCase()}';
+                final isDupBasename = visitedBasenames.contains(base) &&
+                    visitedTitleArtist.contains(taKey);
+                if (!isDupBasename && visitedIds.add(song.id)) {
+                  visitedBasenames.add(base);
+                  visitedTitleArtist.add(taKey);
+                  foundSongs.add(song);
+                }
               }
             }
           }

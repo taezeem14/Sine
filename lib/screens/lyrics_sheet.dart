@@ -22,12 +22,14 @@ class LyricsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activeSong = context.select<PlayerProvider, Song?>((p) => p.currentSong) ?? song;
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     return Container(
       height: MediaQuery.of(context).size.height * 0.75,
-      decoration: const BoxDecoration(
-        color: EmberColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border(top: BorderSide(color: EmberColors.outlineVariant, width: 1)),
+      decoration: BoxDecoration(
+        color: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45), width: 1),
       ),
       child: Column(
         children: [
@@ -52,7 +54,7 @@ class LyricsSheet extends StatelessWidget {
                       Text(
                         'Lyrics',
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              color: EmberColors.primaryBlue,
+                              color: accent,
                               fontWeight: FontWeight.bold,
                             ),
                       ),

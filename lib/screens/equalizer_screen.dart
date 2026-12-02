@@ -30,13 +30,15 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   DateTime _lastBassSent = DateTime.fromMillisecondsSinceEpoch(0);
 
   void _showDspCreditsDialog(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF141418),
+        backgroundColor: EmberColors.dialogSurface(isOled),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+          side: const BorderSide(color: EmberColors.outlineVariant),
         ),
         title: Row(
           children: [
@@ -44,15 +46,15 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                color: accent.withValues(alpha: 0.15),
               ),
-              child: FaIcon(FontAwesomeIcons.sliders, color: EmberColors.primaryBlue, size: 16),
+              child: FaIcon(FontAwesomeIcons.sliders, color: accent, size: 16),
             ),
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
                 'Sine Hardware Equalizer',
-                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -71,7 +73,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                   '• Double-Tap Reset: Tap any band twice to instantly zero it out.\n'
                   '• 25 Studio Presets: Categorized into Bass & Beats, Vocal & Clarity, and Acoustic & Mood.\n'
                   '• Zero Audio Artifacts: Pure hardware AudioTrack filtering directly in the Android audio pipeline.',
-                  style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.5),
+                  style: TextStyle(color: EmberColors.textSecondary, fontSize: 12, height: 1.5),
                 ),
               ],
             ),
@@ -80,7 +82,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Close', style: TextStyle(color: EmberColors.primaryBlue, fontWeight: FontWeight.bold)),
+            child: Text('Close', style: TextStyle(color: accent, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -95,22 +97,25 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     final isolationMode = context.select<PlayerProvider, IsolationMode>((p) => p.isolationMode);
     final isLoadingStem = context.select<PlayerProvider, bool>((p) => p.isLoadingStem);
     final activeBass = (_draggingBass ?? bassBoost).clamp(0.0, 1.0);
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
+    final bgColor = isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0C0C0F), // True Spotify obsidian pitch-black
+      backgroundColor: bgColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0C0C0F),
+        backgroundColor: bgColor,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+          icon: const FaIcon(FontAwesomeIcons.chevronLeft, color: EmberColors.textPrimary, size: 18),
           onPressed: () => Navigator.of(context).pop(),
           tooltip: 'Back',
         ),
         title: const Text(
           'Equalizer',
           style: TextStyle(
-            color: Colors.white,
+            color: EmberColors.textPrimary,
             fontSize: 18,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
@@ -118,7 +123,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.info_outline_rounded, color: Colors.white70, size: 20),
+            icon: const Icon(Icons.info_outline_rounded, color: EmberColors.textSecondary, size: 20),
             tooltip: 'Open-Source DSP Attribution',
             onPressed: () => _showDspCreditsDialog(context),
           ),
@@ -126,10 +131,10 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
             scale: 0.85,
             child: Switch(
               value: eqEnabled,
-              activeThumbColor: EmberColors.primaryBlue,
-              activeTrackColor: EmberColors.primaryBlue.withValues(alpha: 0.35),
-              inactiveThumbColor: Colors.white.withValues(alpha: 0.6),
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
+              activeThumbColor: EmberColors.onAccent(accent),
+              activeTrackColor: accent,
+              inactiveThumbColor: EmberColors.textSecondary,
+              inactiveTrackColor: EmberColors.elevatedSurface(isOled),
               onChanged: (val) {
                 HapticFeedback.selectionClick();
                 player.setEqualizerEnabled(val);
@@ -154,18 +159,18 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                   margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.05),
+                    color: EmberColors.cardSurface(isOled),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                    border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
                   ),
-                  child: Row(
+                  child: const Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, color: Colors.white.withValues(alpha: 0.6), size: 16),
-                      const SizedBox(width: 8),
+                      Icon(Icons.info_outline_rounded, color: EmberColors.textSecondary, size: 16),
+                      SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Equalizer is currently off. Toggle top switch or select a preset to activate.',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+                          style: TextStyle(color: EmberColors.textSecondary, fontSize: 12),
                         ),
                       ),
                     ],
@@ -184,7 +189,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
               const SizedBox(height: 16),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
+                child: Divider(color: EmberColors.outlineVariant.withValues(alpha: 0.4), height: 1),
               ),
               const SizedBox(height: 14),
 
@@ -193,9 +198,9 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: const Color(0xFF141418),
+                    color: EmberColors.cardSurface(isOled),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+                    border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45)),
                   ),
                   child: Theme(
                     data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -206,23 +211,23 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                       leading: Container(
                         padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
-                          color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                          color: accent.withValues(alpha: 0.15),
                           shape: BoxShape.circle,
                         ),
-                        child: FaIcon(FontAwesomeIcons.sliders, size: 13, color: EmberColors.primaryBlue),
+                        child: FaIcon(FontAwesomeIcons.sliders, size: 13, color: accent),
                       ),
                       title: const Text(
                         'Hearth Bass & Studio Stems',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: EmberColors.textPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       subtitle: Text(
                         'Bass Boost: ${(activeBass * 100).toInt()}% • Mode: ${isolationMode == IsolationMode.vocalsOnly ? "Acapella" : (isolationMode == IsolationMode.instrumentsOnly ? "Karaoke" : "Full Track")}',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.5),
+                        style: const TextStyle(
+                          color: EmberColors.textMuted,
                           fontSize: 11.5,
                         ),
                       ),
@@ -232,7 +237,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Divider(color: Colors.white.withValues(alpha: 0.06)),
+                              Divider(color: EmberColors.outlineVariant.withValues(alpha: 0.35)),
                               const SizedBox(height: 8),
 
                               // Bass Boost Slider
@@ -241,21 +246,21 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                 children: [
                                   const Text(
                                     'Hearth Bass Boost',
-                                    style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                    style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
                                   ),
                                   Text(
                                     '${(activeBass * 100).toInt()}%',
-                                    style: TextStyle(color: EmberColors.primaryBlue, fontSize: 13, fontWeight: FontWeight.bold),
+                                    style: TextStyle(color: accent, fontSize: 13, fontWeight: FontWeight.bold),
                                   ),
                                 ],
                               ),
                               SliderTheme(
                                 data: SliderTheme.of(context).copyWith(
                                   trackHeight: 3.5,
-                                  activeTrackColor: EmberColors.primaryBlue,
-                                  thumbColor: Colors.white,
+                                  activeTrackColor: accent,
+                                  thumbColor: EmberColors.textPrimary,
                                   thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                                  inactiveTrackColor: Colors.white.withValues(alpha: 0.12),
+                                  inactiveTrackColor: EmberColors.outlineVariant.withValues(alpha: 0.5),
                                 ),
                                 child: Slider(
                                   value: activeBass,
@@ -281,7 +286,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                               const Text(
                                 'AI STEM ISOLATION',
                                 style: TextStyle(
-                                  color: Color(0xFF8E8E93),
+                                  color: EmberColors.textMuted,
                                   fontSize: 11,
                                   letterSpacing: 1.0,
                                   fontWeight: FontWeight.bold,
@@ -317,10 +322,10 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                 const SizedBox(height: 8),
                                 Center(
                                   child: TextButton.icon(
-                                    icon: Icon(Icons.restore_rounded, size: 14, color: EmberColors.primaryBlue),
+                                    icon: Icon(Icons.restore_rounded, size: 14, color: accent),
                                     label: Text(
                                       'Revert to Original Audio',
-                                      style: TextStyle(color: EmberColors.primaryBlue, fontSize: 12, fontWeight: FontWeight.w600),
+                                      style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w600),
                                     ),
                                     onPressed: () => player.revertToOriginalTrack(),
                                   ),
@@ -334,7 +339,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                                   },
                                   child: const Text(
                                     'Open Full Sound Shaping Studio →',
-                                    style: TextStyle(color: Color(0xFF8E8E93), fontSize: 11.5),
+                                    style: TextStyle(color: EmberColors.textMuted, fontSize: 11.5),
                                   ),
                                 ),
                               ),
@@ -375,6 +380,8 @@ class _StemQuickCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -382,13 +389,13 @@ class _StemQuickCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: isActive
-              ? EmberColors.primaryBlue.withValues(alpha: 0.15)
-              : Colors.white.withValues(alpha: 0.04),
+              ? accent.withValues(alpha: 0.15)
+              : EmberColors.elevatedSurface(isOled),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isActive
-                ? EmberColors.primaryBlue.withValues(alpha: 0.5)
-                : Colors.white.withValues(alpha: 0.06),
+                ? accent.withValues(alpha: 0.5)
+                : EmberColors.outlineVariant.withValues(alpha: 0.5),
             width: 1.2,
           ),
         ),
@@ -398,13 +405,13 @@ class _StemQuickCard extends StatelessWidget {
               SizedBox(
                 width: 14,
                 height: 14,
-                child: CircularProgressIndicator(strokeWidth: 2, color: EmberColors.primaryBlue),
+                child: CircularProgressIndicator(strokeWidth: 2, color: accent),
               )
             else
               Icon(
                 icon,
                 size: 16,
-                color: isActive ? EmberColors.primaryBlue : Colors.white.withValues(alpha: 0.6),
+                color: isActive ? accent : EmberColors.textSecondary,
               ),
             const SizedBox(width: 8),
             Expanded(
@@ -415,7 +422,7 @@ class _StemQuickCard extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      color: isActive ? Colors.white : Colors.white.withValues(alpha: 0.8),
+                      color: isActive ? EmberColors.textPrimary : EmberColors.textSecondary,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -425,7 +432,7 @@ class _StemQuickCard extends StatelessWidget {
                   Text(
                     subtitle,
                     style: TextStyle(
-                      color: isActive ? EmberColors.primaryBlue : Colors.white.withValues(alpha: 0.4),
+                      color: isActive ? accent : EmberColors.textMuted,
                       fontSize: 10,
                     ),
                     maxLines: 1,

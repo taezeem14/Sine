@@ -27,9 +27,12 @@ class TrackOptionsSheet extends StatelessWidget {
 
   void _showAddToPlaylistDialog(BuildContext context, PlayerProvider player) {
     final titleController = TextEditingController();
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
     showModalBottomSheet(
       context: context,
-      backgroundColor: EmberColors.surface,
+      backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -52,6 +55,17 @@ class TrackOptionsSheet extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: EmberColors.textMuted.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -63,36 +77,50 @@ class TrackOptionsSheet extends StatelessWidget {
                           ),
                     ),
                     IconButton(
-                      icon: FaIcon(FontAwesomeIcons.plus, size: 16, color: EmberColors.primaryBlue),
+                      icon: FaIcon(FontAwesomeIcons.plus, size: 16, color: accent),
                       onPressed: () {
                         showDialog(
                           context: ctx,
                           builder: (dCtx) => AlertDialog(
-                            backgroundColor: EmberColors.surfaceContainerHigh,
-                            title: Text('New Playlist', style: TextStyle(color: EmberColors.textPrimary)),
+                            backgroundColor: EmberColors.dialogSurface(isOled),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              side: const BorderSide(color: EmberColors.outlineVariant),
+                            ),
+                            title: const Text('New Playlist', style: TextStyle(color: EmberColors.textPrimary)),
                             content: TextField(
                               controller: titleController,
                               autofocus: true,
-                              style: TextStyle(color: EmberColors.textPrimary),
-                              decoration: const InputDecoration(
+                              style: const TextStyle(color: EmberColors.textPrimary),
+                              decoration: InputDecoration(
                                 hintText: 'Playlist name...',
-                                hintStyle: TextStyle(color: EmberColors.textMuted),
+                                hintStyle: const TextStyle(color: EmberColors.textMuted),
+                                filled: true,
+                                fillColor: EmberColors.elevatedSurface(isOled),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide.none,
+                                ),
                               ),
                             ),
                             actions: [
                               TextButton(
                                 onPressed: () => Navigator.pop(dCtx),
-                                child: Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+                                child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
                               ),
                               ElevatedButton(
-                                style: ElevatedButton.styleFrom(backgroundColor: EmberColors.primaryBlue),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: accent,
+                                  foregroundColor: onAccent,
+                                  shape: const StadiumBorder(),
+                                ),
                                 onPressed: () {
                                   if (titleController.text.trim().isNotEmpty) {
                                     player.createPlaylist(titleController.text.trim());
                                     Navigator.pop(dCtx);
                                   }
                                 },
-                                child: Text('Create', style: TextStyle(color: EmberColors.obsidianBase, fontWeight: FontWeight.bold)),
+                                child: Text('Create', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
                               ),
                             ],
                           ),
@@ -140,18 +168,19 @@ class TrackOptionsSheet extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Center(
-                                child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.primaryBlue),
+                                child: FaIcon(FontAwesomeIcons.music, size: 16, color: accent),
                               ),
                             ),
-                            title: Text(p.title, style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.w600)),
-                            subtitle: Text('${p.songs.length} tracks', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
+                            title: Text(p.title, style: const TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.w600)),
+                            subtitle: Text('${p.songs.length} tracks', style: const TextStyle(color: EmberColors.textMuted, fontSize: 12)),
                             onTap: () {
                               player.addSongToPlaylist(p.id, song);
                               Navigator.pop(ctx);
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  backgroundColor: EmberColors.surfaceContainerHigh,
-                                  content: Text('Added to "${p.title}"', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                                  behavior: SnackBarBehavior.floating,
+                                  backgroundColor: EmberColors.elevatedSurface(isOled),
+                                  content: Text('Added to "${p.title}"', style: const TextStyle(color: EmberColors.textPrimary)),
                                 ),
                               );
                             },
@@ -170,16 +199,28 @@ class TrackOptionsSheet extends StatelessWidget {
   }
 
   void _showSpecsDialog(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: EmberColors.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: EmberColors.dialogSurface(isOled),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: EmberColors.outlineVariant),
+        ),
         title: Row(
           children: [
-            FaIcon(FontAwesomeIcons.circleInfo, size: 18, color: EmberColors.primaryBlue),
+            FaIcon(FontAwesomeIcons.circleInfo, size: 18, color: accent),
             const SizedBox(width: 10),
-            Text('Track Tech Specs', style: Theme.of(ctx).textTheme.titleMedium?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text(
+                'Track Tech Specs',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
+              ),
+            ),
           ],
         ),
         content: SingleChildScrollView(
@@ -201,7 +242,7 @@ class TrackOptionsSheet extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Close', style: TextStyle(color: EmberColors.primaryBlue, fontWeight: FontWeight.bold)),
+            child: Text('Close', style: TextStyle(color: accent, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -221,10 +262,13 @@ class TrackOptionsSheet extends StatelessWidget {
       maxChildSize: 0.90,
       expand: false,
       builder: (context, scrollController) {
+        final accent = Theme.of(context).colorScheme.primary;
+        final isOled = EmberTheme.isOled(context);
         return Container(
-          decoration: const BoxDecoration(
-            color: EmberColors.surface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45)),
           ),
           child: SafeArea(
             child: ListView(
@@ -256,18 +300,18 @@ class TrackOptionsSheet extends StatelessWidget {
                           memCacheWidth: 150,
                           memCacheHeight: 150,
                           fit: BoxFit.cover,
-                          errorWidget: (_, _, _) => FaIcon(FontAwesomeIcons.music, size: 20, color: EmberColors.primaryBlue),
+                          errorWidget: (_, _, _) => FaIcon(FontAwesomeIcons.music, size: 20, color: accent),
                         )
-                      : FaIcon(FontAwesomeIcons.music, size: 20, color: EmberColors.primaryBlue),
+                      : FaIcon(FontAwesomeIcons.music, size: 20, color: accent),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
                       const SizedBox(height: 2),
-                      Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: EmberColors.textSecondary, fontSize: 13)),
+                      Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: EmberColors.textSecondary, fontSize: 13)),
                     ],
                   ),
                 ),
@@ -289,16 +333,17 @@ class TrackOptionsSheet extends StatelessWidget {
                   Navigator.pop(context);
                   player.stopPlayback();
                   messenger.showSnackBar(
-                    const SnackBar(
-                      backgroundColor: EmberColors.surfaceContainerHigh,
-                      content: Text('Playback stopped', style: TextStyle(color: EmberColors.textPrimary)),
+                    SnackBar(
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      content: const Text('Playback stopped', style: TextStyle(color: EmberColors.textPrimary)),
                     ),
                   );
                 },
               ),
             _OptionTile(
               icon: FontAwesomeIcons.qrcode,
-              iconColor: EmberColors.secondaryCyan,
+              iconColor: accent,
               title: 'Show Sine QR Code',
               subtitle: 'Scannable QR code for instant offline & online sharing',
               onTap: () {
@@ -330,9 +375,10 @@ class TrackOptionsSheet extends StatelessWidget {
                   Navigator.pop(context);
                   await player.deleteDownload(song.id);
                   messenger.showSnackBar(
-                    const SnackBar(
-                      backgroundColor: EmberColors.surfaceContainerHigh,
-                      content: Text('Removed track from downloads', style: TextStyle(color: EmberColors.error)),
+                    SnackBar(
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      content: const Text('Removed track from downloads', style: TextStyle(color: EmberColors.error)),
                     ),
                   );
                 },
@@ -344,27 +390,30 @@ class TrackOptionsSheet extends StatelessWidget {
                 title: 'Download Audio (MP3/M4A)',
                 subtitle: 'Save high-bitrate audio to Sine-Music folder',
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
+                  final messenger = ScaffoldMessenger.of(hostContext);
                   Navigator.pop(context);
                   messenger.showSnackBar(
                     SnackBar(
-                      backgroundColor: EmberColors.surfaceContainerHigh,
-                      content: Text('Downloading "${song.title}" audio...', style: TextStyle(color: EmberColors.primaryBlue)),
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      content: Text('Downloading "${song.title}" audio...', style: const TextStyle(color: EmberColors.textPrimary)),
                     ),
                   );
                   final path = await player.downloadAudio(song);
                   if (path != null) {
                     messenger.showSnackBar(
                       SnackBar(
-                        backgroundColor: EmberColors.surfaceContainerHigh,
-                        content: Text('Saved to Sine-Music folder!', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: EmberColors.elevatedSurface(isOled),
+                        content: const Text('Saved to Sine-Music folder!', style: TextStyle(color: EmberColors.textPrimary)),
                       ),
                     );
                   } else {
                     messenger.showSnackBar(
-                      const SnackBar(
-                        backgroundColor: EmberColors.surfaceContainerHigh,
-                        content: Text('Audio download failed. Check network or storage.', style: TextStyle(color: EmberColors.error)),
+                      SnackBar(
+                        behavior: SnackBarBehavior.floating,
+                        backgroundColor: EmberColors.elevatedSurface(isOled),
+                        content: const Text('Audio download failed. Check network or storage.', style: TextStyle(color: EmberColors.error)),
                       ),
                     );
                   }
@@ -375,27 +424,30 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Download Video (MP4)',
               subtitle: 'Save HD video directly to Sine-Music folder',
               onTap: () async {
-                final messenger = ScaffoldMessenger.of(context);
+                final messenger = ScaffoldMessenger.of(hostContext);
                 Navigator.pop(context);
                 messenger.showSnackBar(
                   SnackBar(
-                    backgroundColor: EmberColors.surfaceContainerHigh,
-                    content: Text('Downloading MP4 video for "${song.title}"...', style: TextStyle(color: EmberColors.primaryBlue)),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    content: Text('Downloading MP4 video for "${song.title}"...', style: const TextStyle(color: EmberColors.textPrimary)),
                   ),
                 );
                 final path = await player.downloadVideo(song);
                 if (path != null) {
                   messenger.showSnackBar(
                     SnackBar(
-                      backgroundColor: EmberColors.surfaceContainerHigh,
-                      content: Text('Video saved to Sine-Music folder!', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      content: const Text('Video saved to Sine-Music folder!', style: TextStyle(color: EmberColors.textPrimary)),
                     ),
                   );
                 } else {
                   messenger.showSnackBar(
-                    const SnackBar(
-                      backgroundColor: EmberColors.surfaceContainerHigh,
-                      content: Text('Video download failed. Check network or storage.', style: TextStyle(color: EmberColors.error)),
+                    SnackBar(
+                      behavior: SnackBarBehavior.floating,
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      content: const Text('Video download failed. Check network or storage.', style: TextStyle(color: EmberColors.error)),
                     ),
                   );
                 }
@@ -406,13 +458,14 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Start Song Radio',
               subtitle: 'Infinite algorithmic station seeded from this track',
               onTap: () {
-                final messenger = ScaffoldMessenger.of(context);
+                final messenger = ScaffoldMessenger.of(hostContext);
                 Navigator.pop(context);
                 player.startRadio(song, isArtistRadio: false);
                 messenger.showSnackBar(
                   SnackBar(
-                    backgroundColor: EmberColors.surfaceContainerHigh,
-                    content: Text('Started Song Radio based on "${song.title}"', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    content: Text('Started Song Radio based on "${song.title}"', style: const TextStyle(color: EmberColors.textPrimary)),
                   ),
                 );
               },
@@ -422,13 +475,14 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Start Artist Radio',
               subtitle: 'Explore music from ${song.artist} & similar artists',
               onTap: () {
-                final messenger = ScaffoldMessenger.of(context);
+                final messenger = ScaffoldMessenger.of(hostContext);
                 Navigator.pop(context);
                 player.startRadio(song, isArtistRadio: true);
                 messenger.showSnackBar(
                   SnackBar(
-                    backgroundColor: EmberColors.surfaceContainerHigh,
-                    content: Text('Started Artist Radio for "${song.artist}"', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    content: Text('Started Artist Radio for "${song.artist}"', style: const TextStyle(color: EmberColors.textPrimary)),
                   ),
                 );
               },
@@ -438,13 +492,14 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Play Next',
               subtitle: 'Insert track right after current song',
               onTap: () {
-                final messenger = ScaffoldMessenger.of(context);
+                final messenger = ScaffoldMessenger.of(hostContext);
                 Navigator.pop(context);
                 player.playNext(song);
                 messenger.showSnackBar(
                   SnackBar(
-                    backgroundColor: EmberColors.surfaceContainerHigh,
-                    content: Text('"${song.title}" will play next', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    content: Text('"${song.title}" will play next', style: const TextStyle(color: EmberColors.textPrimary)),
                   ),
                 );
               },
@@ -454,13 +509,14 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Add to Queue',
               subtitle: 'Append track to the bottom of the queue',
               onTap: () {
-                final messenger = ScaffoldMessenger.of(context);
+                final messenger = ScaffoldMessenger.of(hostContext);
                 Navigator.pop(context);
                 player.addToQueue(song);
                 messenger.showSnackBar(
                   SnackBar(
-                    backgroundColor: EmberColors.surfaceContainerHigh,
-                    content: Text('Added "${song.title}" to queue', style: TextStyle(color: EmberColors.primaryBlueHi)),
+                    behavior: SnackBarBehavior.floating,
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    content: Text('Added "${song.title}" to queue', style: const TextStyle(color: EmberColors.textPrimary)),
                   ),
                 );
               },

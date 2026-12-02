@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.4.5%20(Build%2045)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.4.6%20(Build%2046)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.4.5)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.5.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.4.6)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.6.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.4.6](#-whats-new-in-v146)
 - [What's New in v1.4.5](#-whats-new-in-v145)
 - [What's New in v1.4.3](#-whats-new-in-v143)
 - [What's New in v1.4.2](#-whats-new-in-v142)
@@ -69,8 +70,20 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Studio Acoustics**: Hardware 6-band graph equalizer with interactive Bezier splines and 25 genre presets.
 - **No Logins or Accounts Required**: Zero account bans, zero tracking cookies, and zero Google/Spotify credentials.
 - **Pure Local Data**: Playlists, listening history, and cached media remain 100% on your device.
-- **Sub-1.2s Cold-Start Playback**: Progressive hardware decoding starting audio almost instantaneously.
-- **Direct Public Storage Vault**: Music downloads save directly to `/storage/emulated/0/Sine-Music` with standard ID3 tags and HD artwork.
+- **Sub-1s Cold-Start Playback**: Metrolist-inspired persistent HTTP keep-alive direct InnerTube extraction with 400 ms hardware buffering.
+- **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
+
+---
+
+## 🌟 What's New in v1.4.6
+- **Unified Single-Theme Visual Polish & Spotify-Level Consistency**:
+  - Harmonized every screen, modal bottom sheet, AlertDialog, SnackBar, Switch, button contrast (`EmberColors.onAccent`), and custom painter (`SpotifyGraphEqualizer`, `SynchronizedLyricsView`, `VinylDisc`, `SpectrumBars`, `FluidMeshGradientBackground`, `UpiDonationView`) to follow the active accent preset and Pitch Black OLED / Obsidian Dark theme seamlessly while preserving Sine's classic v1.4.3 aesthetic and OG MiniPlayer (`VinylDisc(size: 42)` + 120 FPS swipes).
+  - Synced Android system navigation bar color reactively and eliminated `RenderFlex` overflows across compact viewports and enlarged font scales.
+- **Metrolist-Inspired Instant Playback Pipeline**:
+  - Added a persistent keep-alive `HttpClientPool` with YouTube TLS pre-warming on startup and a fast direct InnerTube `/player` Tier 0 extractor (`ANDROID_VR` -> `IOS`), prioritizing audio-only Opus/AAC streams (`itag 251` / `itag 140`) over muxed 360p video.
+  - Lowered ExoPlayer initial `bufferForPlaybackDuration` to `400ms`, made hardware DSP restore non-blocking, and deferred secondary SponsorBlock/iTunes lookups so songs begin playing immediately.
+- **Core Reliability, Scoped Storage & Race-Condition Fixes**:
+  - Replaced cold-start `MANAGE_EXTERNAL_STORAGE` prompts with compliant Android 10+ MediaStore Scoped Storage publishing in `MainActivity.kt`, prevented transient SAF/Share/permission flows and brief app switches (`< 2s`) from triggering App Lock, deduplicated local audio scans across `/sdcard/` and `/storage/emulated/0/`, decoded HTML entities in Spotify/Apple Music imports, and guarded Home genre & Search pagination against out-of-order responses.
 
 ---
 

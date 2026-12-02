@@ -72,6 +72,14 @@ class _AmbientGlowState extends State<AmbientGlow>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (widget.glowColor == null) {
+      _currentGlowColor = Theme.of(context).colorScheme.primary;
+      _previousGlowColor = _currentGlowColor;
+    }
+    if (widget.secondaryGlowColor == null) {
+      _currentSecondaryColor = Theme.of(context).colorScheme.secondary;
+      _previousSecondaryColor = _currentSecondaryColor;
+    }
     final routeAnim = ModalRoute.of(context)?.animation;
     if (routeAnim != _routeAnimation) {
       _routeAnimation?.removeStatusListener(_onRouteStatusChanged);
@@ -121,8 +129,8 @@ class _AmbientGlowState extends State<AmbientGlow>
       _rotationController.repeat();
     }
 
-    final newGlow = widget.glowColor ?? EmberColors.primaryBlue;
-    final newSecondary = widget.secondaryGlowColor ?? const Color(0xFF00D2FF);
+    final newGlow = widget.glowColor ?? Theme.of(context).colorScheme.primary;
+    final newSecondary = widget.secondaryGlowColor ?? Theme.of(context).colorScheme.secondary;
 
     if (oldWidget.glowColor != widget.glowColor ||
         oldWidget.secondaryGlowColor != widget.secondaryGlowColor) {

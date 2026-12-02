@@ -23,10 +23,11 @@ class PerformanceHudOverlay extends StatelessWidget {
               child: ValueListenableBuilder<PerformanceSnapshot>(
                 valueListenable: PerformanceService.instance.snapshotNotifier,
                 builder: (context, snap, _) {
+                  final accent = Theme.of(context).colorScheme.primary;
                   final isJankHigh = snap.jankPercentage > 5.0;
                   final fpsColor = snap.currentFps >= 55.0
-                      ? EmberColors.primaryAmber
-                      : (snap.currentFps >= 40.0 ? Colors.orangeAccent : EmberColors.error);
+                      ? accent
+                      : (snap.currentFps >= 40.0 ? EmberColors.warning : EmberColors.error);
 
                   return IgnorePointer(
                     child: RepaintBoundary(
@@ -38,7 +39,7 @@ class PerformanceHudOverlay extends StatelessWidget {
                         border: Border.all(
                           color: isJankHigh
                               ? EmberColors.error.withValues(alpha: 0.8)
-                              : EmberColors.primaryAmber.withValues(alpha: 0.4),
+                              : accent.withValues(alpha: 0.4),
                           width: 1,
                         ),
                         boxShadow: [
