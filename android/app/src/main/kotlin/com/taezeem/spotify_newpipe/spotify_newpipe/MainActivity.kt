@@ -170,7 +170,7 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
                     val bassStrength = call.argument<Int>("bassStrength") ?: 0
                     val virtualizerEnabled = call.argument<Boolean>("virtualizerEnabled") ?: false
                     val virtualizerStrength = call.argument<Int>("virtualizerStrength") ?: 0
-                    com.ryanheise.just_audio.AudioPlayer.setSineDspTuning(
+                    com.ryanheise.just_audio.SineDspBridge.setNativeDspTuning(
                         bassEnabled,
                         bassStrength,
                         virtualizerEnabled,

@@ -159,14 +159,18 @@ void main() {
       );
     });
 
-    test('MainActivity.kt exposes com.taezeem.spotify_newpipe/dsp configureNativeDsp', () {
+    test('MainActivity.kt exposes com.taezeem.spotify_newpipe/dsp via SineDspBridge', () {
       final ktSrc = File(
         'android/app/src/main/kotlin/com/taezeem/spotify_newpipe/spotify_newpipe/MainActivity.kt',
+      ).readAsStringSync();
+      final bridgeSrc = File(
+        'packages/just_audio/android/src/main/java/com/ryanheise/just_audio/SineDspBridge.java',
       ).readAsStringSync();
 
       expect(ktSrc, contains('com.taezeem.spotify_newpipe/dsp'));
       expect(ktSrc, contains('configureNativeDsp'));
-      expect(ktSrc, contains('AudioPlayer.setSineDspTuning'));
+      expect(ktSrc, contains('SineDspBridge.setNativeDspTuning'));
+      expect(bridgeSrc, contains('AudioPlayer.setSineDspTuning'));
     });
   });
 
