@@ -283,74 +283,75 @@ class _CategoryDetailSheetState extends State<CategoryDetailSheet> {
                             final song = _tracks[index];
                             final isCurrent = player.currentSong?.id == song.id;
 
-                            return Container(
+                            return Padding(
                               key: ValueKey(song.id),
-                              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                              decoration: BoxDecoration(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                              child: Material(
                                 color: isCurrent ? accent.withValues(alpha: 0.12) : Colors.transparent,
                                 borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: ListTile(
-                                dense: true,
-                                visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
-                                leading: ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: CachedNetworkImage(
-                                    imageUrl: song.artworkUrl,
-                                    width: 44,
-                                    height: 44,
-                                    memCacheWidth: 150,
-                                    memCacheHeight: 150,
-                                    fit: BoxFit.cover,
-                                    errorWidget: (_, _, _) => Container(
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  dense: true,
+                                  visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
+                                  leading: ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: CachedNetworkImage(
+                                      imageUrl: song.artworkUrl,
                                       width: 44,
                                       height: 44,
-                                      color: EmberColors.surfaceContainerHigh,
-                                      child: const Icon(Icons.music_note, color: EmberColors.textMuted, size: 20),
-                                    ),
-                                  ),
-                                ),
-                                title: Text(
-                                  song.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: isCurrent ? accent : EmberColors.textPrimary,
-                                    fontSize: 13,
-                                    fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  song.artist,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: EmberColors.textSecondary, fontSize: 11),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: FaIcon(
-                                        player.isFavorite(song.id) ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
-                                        size: 14,
-                                        color: player.isFavorite(song.id) ? accent : EmberColors.textMuted,
+                                      memCacheWidth: 150,
+                                      memCacheHeight: 150,
+                                      fit: BoxFit.cover,
+                                      errorWidget: (_, _, _) => Container(
+                                        width: 44,
+                                        height: 44,
+                                        color: EmberColors.surfaceContainerHigh,
+                                        child: const Icon(Icons.music_note, color: EmberColors.textMuted, size: 20),
                                       ),
-                                      onPressed: () => player.toggleFavorite(song),
                                     ),
-                                    IconButton(
-                                      icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),
-                                      onPressed: () => TrackOptionsSheet.show(context, song),
+                                  ),
+                                  title: Text(
+                                    song.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isCurrent ? accent : EmberColors.textPrimary,
+                                      fontSize: 13,
+                                      fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                                     ),
-                                  ],
+                                  ),
+                                  subtitle: Text(
+                                    song.artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: EmberColors.textSecondary, fontSize: 11),
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: FaIcon(
+                                          player.isFavorite(song.id) ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
+                                          size: 14,
+                                          color: player.isFavorite(song.id) ? accent : EmberColors.textMuted,
+                                        ),
+                                        onPressed: () => player.toggleFavorite(song),
+                                      ),
+                                      IconButton(
+                                        icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),
+                                        onPressed: () => TrackOptionsSheet.show(context, song),
+                                      ),
+                                    ],
+                                  ),
+                                  onTap: () {
+                                    player.playCategoryTracks(
+                                      _tracks,
+                                      startIndex: index,
+                                      targetSong: song,
+                                      playingFrom: widget.category.title,
+                                    );
+                                  },
                                 ),
-                                onTap: () {
-                                  player.playCategoryTracks(
-                                    _tracks,
-                                    startIndex: index,
-                                    targetSong: song,
-                                    playingFrom: widget.category.title,
-                                  );
-                                },
                               ),
                             );
                           },

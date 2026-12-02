@@ -311,69 +311,70 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                           ),
                         );
                       },
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 3),
-                        decoration: BoxDecoration(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Material(
                           color: EmberColors.surfaceContainerLowest.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            player.playSong(song);
-                          },
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: CachedNetworkImage(
-                              imageUrl: song.artworkUrl,
-                              width: 44,
-                              height: 44,
-                              memCacheWidth: 150,
-                              memCacheHeight: 150,
-                              fit: BoxFit.cover,
-                              errorWidget: (_, _, _) => Container(
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              player.playSong(song);
+                            },
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: CachedNetworkImage(
+                                imageUrl: song.artworkUrl,
                                 width: 44,
                                 height: 44,
-                                color: EmberColors.surfaceContainerHigh,
-                                child: Icon(Icons.music_note_rounded, color: EmberColors.textMuted, size: 18),
-                              ),
-                            ),
-                          ),
-                          title: Text(
-                            song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: EmberColors.textPrimary,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          subtitle: Text(
-                            song.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: EmberColors.textSecondary,
-                              fontSize: 12,
-                            ),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                icon: FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),
-                                onPressed: () => TrackOptionsSheet.show(context, song),
-                              ),
-                              ReorderableDragStartListener(
-                                index: index,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                                  child: Icon(Icons.drag_handle_rounded, color: EmberColors.textMuted, size: 22),
+                                memCacheWidth: 150,
+                                memCacheHeight: 150,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, _, _) => Container(
+                                  width: 44,
+                                  height: 44,
+                                  color: EmberColors.surfaceContainerHigh,
+                                  child: Icon(Icons.music_note_rounded, color: EmberColors.textMuted, size: 18),
                                 ),
                               ),
-                            ],
+                            ),
+                            title: Text(
+                              song.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: EmberColors.textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              song.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: EmberColors.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),
+                                  onPressed: () => TrackOptionsSheet.show(context, song),
+                                ),
+                                ReorderableDragStartListener(
+                                  index: index,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                                    child: Icon(Icons.drag_handle_rounded, color: EmberColors.textMuted, size: 22),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -440,71 +441,72 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
                     final song = recommendations[index];
-                    return Container(
-                      margin: const EdgeInsets.symmetric(vertical: 3),
-                      decoration: BoxDecoration(
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Material(
                         color: EmberColors.surfaceContainerLowest.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          player.playSong(song);
-                        },
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: CachedNetworkImage(
-                            imageUrl: song.artworkUrl,
-                            width: 44,
-                            height: 44,
-                            memCacheWidth: 150,
-                            memCacheHeight: 150,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, _, _) => Container(
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            player.playSong(song);
+                          },
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: CachedNetworkImage(
+                              imageUrl: song.artworkUrl,
                               width: 44,
                               height: 44,
-                              color: EmberColors.surfaceContainerHigh,
-                              child: Icon(Icons.music_note_rounded, color: EmberColors.textMuted, size: 18),
+                              memCacheWidth: 150,
+                              memCacheHeight: 150,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, _, _) => Container(
+                                width: 44,
+                                height: 44,
+                                color: EmberColors.surfaceContainerHigh,
+                                child: Icon(Icons.music_note_rounded, color: EmberColors.textMuted, size: 18),
+                              ),
                             ),
                           ),
-                        ),
-                        title: Text(
-                          song.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EmberColors.textPrimary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                          title: Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: EmberColors.textPrimary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        subtitle: Text(
-                          song.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EmberColors.textSecondary,
-                            fontSize: 12,
+                          subtitle: Text(
+                            song.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: EmberColors.textSecondary,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                        trailing: IconButton(
-                          icon: Icon(Icons.add_circle_outline_rounded, color: EmberColors.primaryBlue, size: 22),
-                          tooltip: 'Add to queue',
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            player.addToQueue(song);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: EmberColors.surfaceContainerHigh,
-                                duration: const Duration(seconds: 1),
-                                content: Text(
-                                  'Added "${song.title}" to queue',
-                                  style: TextStyle(color: EmberColors.primaryBlueHi, fontSize: 12.5),
+                          trailing: IconButton(
+                            icon: Icon(Icons.add_circle_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
+                            tooltip: 'Add to queue',
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              player.addToQueue(song);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  backgroundColor: EmberColors.surfaceContainerHigh,
+                                  duration: const Duration(seconds: 1),
+                                  content: Text(
+                                    'Added "${song.title}" to queue',
+                                    style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 12.5),
+                                  ),
                                 ),
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
                       ),
                     );

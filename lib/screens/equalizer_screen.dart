@@ -196,12 +196,13 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
               // Quick Access Sound Shaping Accordion (Hearth Bass & Stem Isolation)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: EmberColors.cardSurface(isOled),
+                child: Material(
+                  color: EmberColors.cardSurface(isOled),
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45)),
+                    side: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.45)),
                   ),
+                  clipBehavior: Clip.antiAlias,
                   child: Theme(
                     data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(

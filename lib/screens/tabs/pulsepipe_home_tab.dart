@@ -737,91 +737,92 @@ class _HomeTrackTile extends StatelessWidget {
     final player = context.read<PlayerProvider>();
     final accent = Theme.of(context).colorScheme.primary;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
         color: isCurrent ? accent.withValues(alpha: 0.12) : Colors.transparent,
         borderRadius: BorderRadius.circular(6),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-        dense: true,
-        visualDensity: const VisualDensity(horizontal: -1, vertical: -2),
-        leading: Stack(
-          alignment: Alignment.center,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: CachedNetworkImage(
-                imageUrl: track.artworkUrl,
-                width: 44,
-                height: 44,
-                memCacheWidth: 150,
-                memCacheHeight: 150,
-                fit: BoxFit.cover,
-                errorWidget: (context, error, stackTrace) => Container(
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+          dense: true,
+          visualDensity: const VisualDensity(horizontal: -1, vertical: -2),
+          leading: Stack(
+            alignment: Alignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: CachedNetworkImage(
+                  imageUrl: track.artworkUrl,
                   width: 44,
                   height: 44,
-                  color: EmberColors.surfaceContainerHigh,
-                  child: const FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted),
+                  memCacheWidth: 150,
+                  memCacheHeight: 150,
+                  fit: BoxFit.cover,
+                  errorWidget: (context, error, stackTrace) => Container(
+                    width: 44,
+                    height: 44,
+                    color: EmberColors.surfaceContainerHigh,
+                    child: const FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted),
+                  ),
                 ),
               ),
-            ),
-            if (isCurrent && isPlaying)
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(4),
+              if (isCurrent && isPlaying)
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Center(
+                    child: FaIcon(FontAwesomeIcons.volumeHigh, size: 14, color: accent),
+                  ),
                 ),
-                child: Center(
-                  child: FaIcon(FontAwesomeIcons.volumeHigh, size: 14, color: accent),
-                ),
-              ),
-          ],
-        ),
-        title: Text(
-          track.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: isCurrent ? accent : EmberColors.textPrimary,
-            fontSize: 13,
-            fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+            ],
           ),
-        ),
-        subtitle: Text(
-          track.artist,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: EmberColors.textSecondary,
-            fontSize: 11,
+          title: Text(
+            track.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: isCurrent ? accent : EmberColors.textPrimary,
+              fontSize: 13,
+              fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+            ),
           ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: FaIcon(
-                isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
-                size: 14,
-                color: isFav ? accent : EmberColors.textMuted,
+          subtitle: Text(
+            track.artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: EmberColors.textSecondary,
+              fontSize: 11,
+            ),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: FaIcon(
+                  isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
+                  size: 14,
+                  color: isFav ? accent : EmberColors.textMuted,
+                ),
+                onPressed: () => player.toggleFavorite(track),
               ),
-              onPressed: () => player.toggleFavorite(track),
-            ),
-            IconButton(
-              icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 13, color: EmberColors.textMuted),
-              onPressed: () => TrackOptionsSheet.show(context, track),
-            ),
-          ],
-        ),
-        onTap: () => player.playCategoryTracks(
-          allTracks,
-          startIndex: index,
-          targetSong: track,
-          playingFrom: 'YouTube Music Top Tracks',
+              IconButton(
+                icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 13, color: EmberColors.textMuted),
+                onPressed: () => TrackOptionsSheet.show(context, track),
+              ),
+            ],
+          ),
+          onTap: () => player.playCategoryTracks(
+            allTracks,
+            startIndex: index,
+            targetSong: track,
+            playingFrom: 'YouTube Music Top Tracks',
+          ),
         ),
       ),
     );

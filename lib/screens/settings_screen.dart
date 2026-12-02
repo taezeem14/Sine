@@ -974,109 +974,112 @@ class _SettingsContentState extends State<SettingsContent> {
                         ),
                       )
                     else
-                      Container(
+                      ConstrainedBox(
                         constraints: const BoxConstraints(maxHeight: 180),
-                        decoration: BoxDecoration(
+                        child: Material(
                           color: EmberColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
-                        ),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: backupMeta.length,
-                          separatorBuilder: (_, _) => Divider(color: EmberColors.outlineVariant.withValues(alpha: 0.2), height: 1),
-                          itemBuilder: (c, idx) {
-                            final meta = backupMeta[idx];
-                            final file = meta.file;
-                            final fileName = meta.fileName;
-                            final fileType = meta.fileType;
-                            final sizeKb = meta.sizeKb;
-                            final modStr = meta.modStr;
-                            final Color badgeColor = fileType == 'SETTINGS'
-                                ? const Color(0xFF00E5FF)
-                                : (fileType == 'PLAYLIST' ? const Color(0xFFFFAB40) : EmberColors.primaryBlueHi);
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: backupMeta.length,
+                            separatorBuilder: (_, _) => Divider(color: EmberColors.outlineVariant.withValues(alpha: 0.2), height: 1),
+                            itemBuilder: (c, idx) {
+                              final meta = backupMeta[idx];
+                              final file = meta.file;
+                              final fileName = meta.fileName;
+                              final fileType = meta.fileType;
+                              final sizeKb = meta.sizeKb;
+                              final modStr = meta.modStr;
+                              final Color badgeColor = fileType == 'SETTINGS'
+                                  ? const Color(0xFF00E5FF)
+                                  : (fileType == 'PLAYLIST' ? const Color(0xFFFFAB40) : EmberColors.primaryBlueHi);
 
-                            return ListTile(
-                              dense: true,
-                              visualDensity: VisualDensity.compact,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                              leading: FaIcon(FontAwesomeIcons.fileCode, size: 15, color: badgeColor),
-                              title: Text(
-                                fileName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                    margin: const EdgeInsets.only(right: 6),
-                                    decoration: BoxDecoration(
-                                      color: badgeColor.withValues(alpha: 0.16),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      fileType,
-                                      style: TextStyle(color: badgeColor, fontSize: 8.5, fontWeight: FontWeight.w800),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      '$sizeKb KB • $modStr',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(color: EmberColors.textMuted, fontSize: 10),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              trailing: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: EmberColors.primaryBlue,
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  minimumSize: Size.zero,
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              return ListTile(
+                                dense: true,
+                                visualDensity: VisualDensity.compact,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                leading: FaIcon(FontAwesomeIcons.fileCode, size: 15, color: badgeColor),
+                                title: Text(
+                                  fileName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
                                 ),
-                                onPressed: isRestoring
-                                    ? null
-                                    : () async {
-                                        setDialogState(() => isRestoring = true);
-                                        final nav = Navigator.of(ctx);
-                                        String detectedFmt = 'SINE_BACKUP';
-                                        try {
-                                          final rawText = await file.readAsString();
-                                          detectedFmt = StorageService.detectJsonFormat(rawText);
-                                        } catch (_) {}
-                                        final res = await player.importLibraryBackupFromFile(file, merge: mergeData);
-                                        if (ctx.mounted) {
-                                          setDialogState(() => isRestoring = false);
-                                          nav.pop();
-                                        }
-                                        if (res != null) {
-                                          messenger.showSnackBar(
-                                            SnackBar(
-                                              backgroundColor: EmberColors.surfaceContainerHigh,
-                                              content: Text(
-                                                buildSuccessMessage(res, detectedFmt),
-                                                style: TextStyle(color: EmberColors.primaryBlueHi),
+                                subtitle: Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      margin: const EdgeInsets.only(right: 6),
+                                      decoration: BoxDecoration(
+                                        color: badgeColor.withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        fileType,
+                                        style: TextStyle(color: badgeColor, fontSize: 8.5, fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        '$sizeKb KB • $modStr',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: EmberColors.textMuted, fontSize: 10),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                trailing: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: EmberColors.primaryBlue,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  onPressed: isRestoring
+                                      ? null
+                                      : () async {
+                                          setDialogState(() => isRestoring = true);
+                                          final nav = Navigator.of(ctx);
+                                          String detectedFmt = 'SINE_BACKUP';
+                                          try {
+                                            final rawText = await file.readAsString();
+                                            detectedFmt = StorageService.detectJsonFormat(rawText);
+                                          } catch (_) {}
+                                          final res = await player.importLibraryBackupFromFile(file, merge: mergeData);
+                                          if (ctx.mounted) {
+                                            setDialogState(() => isRestoring = false);
+                                            nav.pop();
+                                          }
+                                          if (res != null) {
+                                            messenger.showSnackBar(
+                                              SnackBar(
+                                                backgroundColor: EmberColors.surfaceContainerHigh,
+                                                content: Text(
+                                                  buildSuccessMessage(res, detectedFmt),
+                                                  style: TextStyle(color: EmberColors.primaryBlueHi),
+                                                ),
                                               ),
-                                            ),
-                                          );
-                                        } else {
-                                          messenger.showSnackBar(
-                                            const SnackBar(
-                                              backgroundColor: Colors.redAccent,
-                                              content: Text('Failed to read or parse backup file.', style: TextStyle(color: Colors.white)),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                child: const Text('Restore', style: TextStyle(fontSize: 11)),
-                              ),
-                            );
-                          },
+                                            );
+                                          } else {
+                                            messenger.showSnackBar(
+                                              const SnackBar(
+                                                backgroundColor: Colors.redAccent,
+                                                content: Text('Failed to read or parse backup file.', style: TextStyle(color: Colors.white)),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                  child: const Text('Restore', style: TextStyle(fontSize: 11)),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
                     const SizedBox(height: 14),
@@ -1803,19 +1806,25 @@ class _SettingsContentState extends State<SettingsContent> {
   }
 
   Widget _buildOptionTile(String title, String subtitle, bool isSelected, VoidCallback onTap) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: isSelected ? EmberColors.primaryBlue.withValues(alpha: 0.14) : EmberColors.surfaceContainerHigh.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isSelected ? EmberColors.primaryBlue : Colors.transparent),
-      ),
-      child: ListTile(
-        dense: true,
-        title: Text(title, style: TextStyle(color: isSelected ? EmberColors.primaryBlueHi : EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle, style: TextStyle(color: EmberColors.textMuted, fontSize: 11)),
-        trailing: isSelected ? Icon(Icons.check_circle_rounded, color: EmberColors.primaryBlue, size: 18) : null,
-        onTap: onTap,
+    final accent = Theme.of(context).colorScheme.primary;
+    final accentHi = Theme.of(context).colorScheme.secondary;
+    final isOled = EmberTheme.isOled(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: isSelected ? accent.withValues(alpha: 0.14) : EmberColors.cardSurface(isOled),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: isSelected ? accent : Colors.transparent),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          title: Text(title, style: TextStyle(color: isSelected ? accentHi : EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.bold)),
+          subtitle: Text(subtitle, style: const TextStyle(color: EmberColors.textMuted, fontSize: 11)),
+          trailing: isSelected ? Icon(Icons.check_circle_rounded, color: accent, size: 18) : null,
+          onTap: onTap,
+        ),
       ),
     );
   }

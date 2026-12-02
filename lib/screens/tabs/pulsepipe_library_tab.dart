@@ -342,77 +342,78 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Container(
+                      ConstrainedBox(
                         constraints: const BoxConstraints(maxHeight: 140),
-                        decoration: BoxDecoration(
+                        child: Material(
                           color: EmberColors.surfaceDark,
                           borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: localJsonFiles.length,
-                          separatorBuilder: (_, _) => Divider(color: EmberColors.outlineVariant.withValues(alpha: 0.2), height: 1),
-                          itemBuilder: (_, idx) {
-                            final f = localJsonFiles[idx];
-                            final name = f.path.split(Platform.pathSeparator).last;
-                            final fType = StorageService.classifyBackupFile(f);
-                            return ListTile(
-                              dense: true,
-                              visualDensity: VisualDensity.compact,
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                              leading: FaIcon(FontAwesomeIcons.fileCode, size: 14, color: EmberColors.electricBlue),
-                              title: Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12),
-                              ),
-                              subtitle: Text(fType, style: const TextStyle(color: EmberColors.textMuted, fontSize: 10)),
-                              trailing: TextButton(
-                                onPressed: isImporting
-                                    ? null
-                                    : () async {
-                                        setDialogState(() => isImporting = true);
-                                        final nav = Navigator.of(dCtx);
-                                        try {
-                                          final rawContent = await f.readAsString();
-                                          final pl = await player.importPlaylistFromJson(rawContent);
-                                          if (pl != null) {
+                          clipBehavior: Clip.antiAlias,
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: localJsonFiles.length,
+                            separatorBuilder: (_, _) => Divider(color: EmberColors.outlineVariant.withValues(alpha: 0.2), height: 1),
+                            itemBuilder: (_, idx) {
+                              final f = localJsonFiles[idx];
+                              final name = f.path.split(Platform.pathSeparator).last;
+                              final fType = StorageService.classifyBackupFile(f);
+                              return ListTile(
+                                dense: true,
+                                visualDensity: VisualDensity.compact,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                                leading: FaIcon(FontAwesomeIcons.fileCode, size: 14, color: EmberColors.electricBlue),
+                                title: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12),
+                                ),
+                                subtitle: Text(fType, style: const TextStyle(color: EmberColors.textMuted, fontSize: 10)),
+                                trailing: TextButton(
+                                  onPressed: isImporting
+                                      ? null
+                                      : () async {
+                                          setDialogState(() => isImporting = true);
+                                          final nav = Navigator.of(dCtx);
+                                          try {
+                                            final rawContent = await f.readAsString();
+                                            final pl = await player.importPlaylistFromJson(rawContent);
+                                            if (pl != null) {
+                                              if (dCtx.mounted) nav.pop();
+                                              messenger.showSnackBar(
+                                                SnackBar(
+                                                  behavior: SnackBarBehavior.floating,
+                                                  backgroundColor: EmberColors.elevatedSurface(isOled),
+                                                  content: Text(
+                                                    'Imported "${pl.title}" (${pl.songs.length} tracks)!',
+                                                    style: const TextStyle(color: EmberColors.textPrimary),
+                                                  ),
+                                                ),
+                                              );
+                                              return;
+                                            }
+                                            final res = await player.importLibraryBackupFromFile(f, merge: true);
                                             if (dCtx.mounted) nav.pop();
                                             messenger.showSnackBar(
                                               SnackBar(
                                                 behavior: SnackBarBehavior.floating,
-                                                backgroundColor: EmberColors.elevatedSurface(isOled),
+                                                backgroundColor: res != null ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
                                                 content: Text(
-                                                  'Imported "${pl.title}" (${pl.songs.length} tracks)!',
-                                                  style: const TextStyle(color: EmberColors.textPrimary),
+                                                  res != null
+                                                      ? 'Restored ${res.playlistsCount} playlist(s) & ${res.favoritesCount} favorite(s)!'
+                                                      : 'Could not parse JSON file.',
+                                                  style: TextStyle(color: res != null ? EmberColors.textPrimary : Colors.white),
                                                 ),
                                               ),
                                             );
-                                            return;
+                                          } catch (_) {
+                                            if (dCtx.mounted) setDialogState(() => isImporting = false);
                                           }
-                                          final res = await player.importLibraryBackupFromFile(f, merge: true);
-                                          if (dCtx.mounted) nav.pop();
-                                          messenger.showSnackBar(
-                                            SnackBar(
-                                              behavior: SnackBarBehavior.floating,
-                                              backgroundColor: res != null ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
-                                              content: Text(
-                                                res != null
-                                                    ? 'Restored ${res.playlistsCount} playlist(s) & ${res.favoritesCount} favorite(s)!'
-                                                    : 'Could not parse JSON file.',
-                                                style: TextStyle(color: res != null ? EmberColors.textPrimary : Colors.white),
-                                              ),
-                                            ),
-                                          );
-                                        } catch (_) {
-                                          if (dCtx.mounted) setDialogState(() => isImporting = false);
-                                        }
-                                      },
-                                child: const Text('Import', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                              ),
-                            );
-                          },
+                                        },
+                                  child: const Text('Import', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ],
