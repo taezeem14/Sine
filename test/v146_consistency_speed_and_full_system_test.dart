@@ -30,7 +30,6 @@ import 'package:spotify_newpipe/services/lyrics_service.dart';
 import 'package:spotify_newpipe/services/playlist_import_service.dart';
 import 'package:spotify_newpipe/services/storage_service.dart';
 import 'package:spotify_newpipe/services/widget_service.dart';
-import 'package:spotify_newpipe/services/youtube_importer_service.dart';
 import 'package:spotify_newpipe/theme/ember_theme.dart';
 import 'package:spotify_newpipe/widgets/aesthetic_playlist_cover.dart';
 import 'package:spotify_newpipe/widgets/ambient_glow.dart';
@@ -139,26 +138,26 @@ void main() {
         .setMockMethodCallHandler(widgetChannel, null);
   });
 
-  group('v1.4.6 Release Artifacts & Version Consistency Suite', () {
-    test('All version artifacts strictly match v1.4.6+46', () {
-      expect(AppConstants.version, '1.4.6');
-      expect(AppConstants.buildNumber, 46);
-      expect(AppConstants.fullVersion, '1.4.6+46');
-      expect(AppConstants.releaseTag, 'v1.4.6');
+  group('v1.4.7 Release Artifacts & Version Consistency Suite', () {
+    test('All version artifacts strictly match v1.4.7+47', () {
+      expect(AppConstants.version, '1.4.7');
+      expect(AppConstants.buildNumber, 47);
+      expect(AppConstants.fullVersion, '1.4.7+47');
+      expect(AppConstants.releaseTag, 'v1.4.7');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.4.6+46'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.4.7+47'));
       expect(
         File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml').readAsStringSync(),
-        allOf(contains('CurrentVersion: 1.4.6'), contains('CurrentVersionCode: 46')),
+        allOf(contains('CurrentVersion: 1.4.7'), contains('CurrentVersionCode: 47')),
       );
-      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.4.6'"));
+      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.4.7'"));
       expect(
         File('README.md').readAsStringSync(),
-        allOf(contains('v1.4.6'), contains('Sine-v1.4.6.apk'), contains('Build%2046')),
+        allOf(contains('v1.4.7'), contains('Sine-v1.4.7.apk'), contains('Build%2047')),
       );
       expect(
         File('index.html').readAsStringSync(),
-        allOf(contains('v1.4.6'), contains('Sine-v1.4.6.apk'), contains('Build 46')),
+        allOf(contains('v1.4.7'), contains('Sine-v1.4.7.apk'), contains('Build 47')),
       );
     });
   });
@@ -498,7 +497,7 @@ void main() {
     });
   });
 
-  group('v1.4.6 Metrolist Instant Playback & HTTP Pooling Suite', () {
+  group('v1.4.7 Restored Sine Song Config & HTTP Pooling Suite', () {
     test('HttpClientPool reuses shared client and prewarmYouTube sends single HEAD generate_204', () async {
       int headCalls = 0;
       HttpClientPool.close();
@@ -522,148 +521,36 @@ void main() {
       HttpClientPool.close();
     });
 
-    test('YouTubeImporterService.parseDirectInnerTubeAudioFormats prioritizes Opus WebM -> AAC MP4 ahead of 360p video', () {
-      final playerPayload = {
-        'playabilityStatus': {'status': 'OK'},
-        'streamingData': {
-          'formats': [
-            {
-              'itag': 18,
-              'mimeType': 'video/mp4; codecs="avc1.42001E, mp4a.40.2"',
-              'bitrate': 500000,
-              'url': 'https://rr1.googlevideo.com/videoplayback?itag=18',
-            },
-          ],
-          'adaptiveFormats': [
-            {
-              'itag': 137,
-              'mimeType': 'video/mp4; codecs="avc1.640028"',
-              'bitrate': 2500000,
-              'url': 'https://rr1.googlevideo.com/videoplayback?itag=137',
-            },
-            {
-              'itag': 140,
-              'mimeType': 'audio/mp4; codecs="mp4a.40.2"',
-              'bitrate': 129000,
-              'url': 'https://rr1.googlevideo.com/videoplayback?itag=140',
-            },
-            {
-              'itag': 250,
-              'mimeType': 'audio/webm; codecs="opus"',
-              'bitrate': 70000,
-              'url': 'https://rr1.googlevideo.com/videoplayback?itag=250',
-            },
-            {
-              'itag': 251,
-              'mimeType': 'audio/webm; codecs="opus"',
-              'bitrate': 160000,
-              'url': 'https://rr1.googlevideo.com/videoplayback?itag=251',
-            },
-          ],
-        },
-      };
+    test('YouTubeImporterService.getAudioStreamUrls restores v1.4.5 cascade prioritizing progressive itag 18 MP4 first', () {
+      final ytImporterCode = File('lib/services/youtube_importer_service.dart').readAsStringSync();
+      expect(ytImporterCode, isNot(contains('_fetchAudioStreamsDirectInnerTube')));
+      expect(ytImporterCode, isNot(contains('parseDirectInnerTubeAudioFormats')));
+      expect(ytImporterCode, contains('Priority 1: Progressive Muxed MP4'));
+      expect(ytImporterCode, contains('YoutubeApiClient.androidVr'));
+      expect(ytImporterCode, contains('YoutubeApiClient.ios'));
+      expect(ytImporterCode, contains('YoutubeApiClient.androidSdkless'));
+      expect(ytImporterCode, contains('YouTubeCipherService.unthrottleUrl'));
+      expect(ytImporterCode, contains('PipedService.getAudioStream(cleanId)'));
 
-      final defaultUrls = YouTubeImporterService.parseDirectInnerTubeAudioFormats(playerPayload);
-      expect(defaultUrls.length, 3);
-      expect(defaultUrls[0], contains('itag=251'));
-      expect(defaultUrls[1], contains('itag=140'));
-      expect(defaultUrls[2], contains('itag=18'));
+      final muxedIdx = ytImporterCode.indexOf('manifest.muxed');
+      final audioIdx = ytImporterCode.indexOf('mp4Audio.withHighestBitrate()');
+      expect(muxedIdx, lessThan(audioIdx));
+    });
 
-      final mp4FirstUrls = YouTubeImporterService.parseDirectInnerTubeAudioFormats(
-        playerPayload,
-        preferProgressiveMp4: true,
+    test('SineAudioHandler restores classic v1.4.5 playback buffer, synchronous DSP restore & microtask SponsorBlock', () {
+      final audioHandlerCode = File('lib/services/audio_handler.dart').readAsStringSync().replaceAll('\r\n', '\n');
+      expect(audioHandlerCode, contains('bufferForPlaybackDuration: Duration(milliseconds: 1200)'));
+      expect(audioHandlerCode, contains('bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2000)'));
+      expect(
+        audioHandlerCode,
+        contains('await _restorePlaybackParameters(forceRebindEq: false);\n          _triggerPlayNonBlocking();'),
       );
-      expect(mp4FirstUrls[0], contains('itag=140'));
-      expect(mp4FirstUrls[1], contains('itag=18'));
-      expect(mp4FirstUrls[2], contains('itag=251'));
-    });
-
-    test('YouTubeImporterService.getAudioStreamUrls resolves via Tier 0 direct InnerTube POST without cipher overhead', () async {
-      int playerPostCount = 0;
-      HttpClientPool.setClientForTest(
-        MockClient((req) async {
-          if (req.method == 'POST' && req.url.path.contains('/youtubei/v1/player')) {
-            playerPostCount++;
-            return http.Response(
-              jsonEncode({
-                'playabilityStatus': {'status': 'OK'},
-                'streamingData': {
-                  'adaptiveFormats': [
-                    {
-                      'itag': 251,
-                      'mimeType': 'audio/webm; codecs="opus"',
-                      'bitrate': 160000,
-                      'url': 'https://fast-tier0.example.com/opus251',
-                    },
-                    {
-                      'itag': 140,
-                      'mimeType': 'audio/mp4; codecs="mp4a.40.2"',
-                      'bitrate': 129000,
-                      'url': 'https://fast-tier0.example.com/aac140',
-                    },
-                  ],
-                },
-              }),
-              200,
-              headers: {'content-type': 'application/json'},
-            );
-          }
-          return http.Response('', 404);
-        }),
+      expect(
+        audioHandlerCode,
+        isNot(contains('_triggerPlayNonBlocking();\n          unawaited(_restorePlaybackParameters(forceRebindEq: false));')),
       );
-
-      final urls = await YouTubeImporterService.getAudioStreamUrls('mockFast001');
-      expect(playerPostCount, 1);
-      expect(urls.first, 'https://fast-tier0.example.com/opus251');
-      expect(urls, contains('https://fast-tier0.example.com/aac140'));
-    });
-
-    test('parseDirectInnerTubeAudioFormats rejects non-playable payloads and skips ciphered streams cleanly', () {
-      final unplayable = {
-        'playabilityStatus': {'status': 'LOGIN_REQUIRED'},
-        'streamingData': {
-          'adaptiveFormats': [
-            {
-              'itag': 251,
-              'mimeType': 'audio/webm',
-              'bitrate': 160000,
-              'url': 'https://example.com/should-not-emit',
-            }
-          ],
-        },
-      };
-      expect(YouTubeImporterService.parseDirectInnerTubeAudioFormats(unplayable), isEmpty);
-
-      final mixedCiphered = {
-        'playabilityStatus': {'status': 'OK'},
-        'streamingData': {
-          'adaptiveFormats': [
-            {
-              'itag': 251,
-              'mimeType': 'audio/webm',
-              'bitrate': 160000,
-              'signatureCipher': 's=abc&url=https://ciphered.example.com',
-            },
-            {
-              'itag': 140,
-              'mimeType': 'audio/mp4',
-              'bitrate': 129000,
-              'url': 'https://direct.example.com/itag140',
-            },
-          ],
-        },
-      };
-      final urls = YouTubeImporterService.parseDirectInnerTubeAudioFormats(mixedCiphered);
-      expect(urls, ['https://direct.example.com/itag140']);
-    });
-
-    test('SineAudioHandler enforces 400ms playback buffer & non-blocking DSP restore + deferred SponsorBlock', () {
-      final audioHandlerCode = File('lib/services/audio_handler.dart').readAsStringSync();
-      expect(audioHandlerCode, contains('bufferForPlaybackDuration: Duration(milliseconds: 400)'));
-      expect(audioHandlerCode, contains('bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 1200)'));
-      expect(audioHandlerCode, contains('unawaited(_restorePlaybackParameters(forceRebindEq: false))'));
       expect(audioHandlerCode, contains('handleInterruptions: false'));
-      expect(audioHandlerCode, contains('Future.delayed(const Duration(milliseconds: 650)'));
+      expect(audioHandlerCode, contains('Future.microtask(() {'));
     });
   });
 
@@ -779,7 +666,7 @@ void main() {
       final providerCode = File('lib/providers/player_provider.dart').readAsStringSync();
       expect(providerCode, contains('_homeCategoryRequestId'));
       expect(providerCode, contains('_searchRequestId'));
-      expect(providerCode, contains('unawaited(HttpClientPool.prewarmYouTube())'));
+      expect(providerCode, isNot(contains('HttpClientPool.prewarmYouTube()')));
 
       expect(CatalogService.normalizeCategoryKey('Top Hits'), 'top_hits');
       expect(CatalogService.normalizeCategoryKey('Electronic'), 'electronic');

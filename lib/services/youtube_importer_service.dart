@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' hide Playlist;
 import '../models/song.dart';
 import '../models/playlist.dart';
-import 'http_client_pool.dart';
 import 'piped_service.dart';
 import 'log_service.dart';
 import 'youtube_cipher_service.dart';
@@ -343,151 +343,7 @@ class YouTubeImporterService {
   /// 3. Muxed MP4 stream fallback
   static const Duration _streamCacheTtl = Duration(minutes: 30);
 
-  /// Parses direct unencrypted InnerTube `/player` JSON into prioritized audio stream URLs.
-  ///
-  /// Matches Metrolist's audio-first extraction without triggering blocking `HEAD` probes
-  /// or downloading 4x larger muxed 360p video (`itag 18`) ahead of pure audio streams.
-  @visibleForTesting
-  static List<String> parseDirectInnerTubeAudioFormats(
-    Map<String, dynamic> playerJson, {
-    bool preferProgressiveMp4 = false,
-  }) {
-    final streamingData = playerJson['streamingData'];
-    if (streamingData is! Map<String, dynamic>) return const [];
-
-    final playability = playerJson['playabilityStatus'];
-    if (playability is Map) {
-      final status = playability['status']?.toString().toUpperCase() ?? '';
-      if (status.isNotEmpty && status != 'OK' && status != 'CONTENT_CHECK_REQUIRED') {
-        return const [];
-      }
-    }
-
-    final adaptive = (streamingData['adaptiveFormats'] as List?) ?? const [];
-    final progressive = (streamingData['formats'] as List?) ?? const [];
-
-    final mp4Audio = <({int itag, int bitrate, String url})>[];
-    final webmAudio = <({int itag, int bitrate, String url})>[];
-    final muxedMp4 = <({int itag, int bitrate, String url})>[];
-
-    void collectFormat(dynamic raw, {required bool isProgressive}) {
-      if (raw is! Map) return;
-      final url = raw['url']?.toString().trim() ?? '';
-      if (!url.startsWith('http')) return; // Skip cipher-locked formats; Tier 1 handles them.
-
-      final mime = (raw['mimeType']?.toString() ?? '').toLowerCase();
-      final itag = (raw['itag'] as num?)?.toInt() ?? 0;
-      final bitrate = (raw['bitrate'] as num?)?.toInt() ?? 0;
-
-      if (!isProgressive && mime.startsWith('audio/')) {
-        if (mime.contains('mp4') || mime.contains('mp4a')) {
-          mp4Audio.add((itag: itag, bitrate: bitrate, url: url));
-        } else if (mime.contains('webm') || mime.contains('opus')) {
-          webmAudio.add((itag: itag, bitrate: bitrate, url: url));
-        }
-      } else if (isProgressive && mime.contains('mp4')) {
-        muxedMp4.add((itag: itag, bitrate: bitrate, url: url));
-      }
-    }
-
-    for (final f in adaptive) {
-      collectFormat(f, isProgressive: false);
-    }
-    for (final f in progressive) {
-      collectFormat(f, isProgressive: true);
-    }
-
-    mp4Audio.sort((a, b) {
-      if (a.itag == 140 && b.itag != 140) return -1;
-      if (b.itag == 140 && a.itag != 140) return 1;
-      return b.bitrate.compareTo(a.bitrate);
-    });
-    webmAudio.sort((a, b) {
-      if (a.itag == 251 && b.itag != 251) return -1;
-      if (b.itag == 251 && a.itag != 251) return 1;
-      return b.bitrate.compareTo(a.bitrate);
-    });
-    muxedMp4.sort((a, b) {
-      if (a.itag == 18 && b.itag != 18) return -1;
-      if (b.itag == 18 && a.itag != 18) return 1;
-      return a.bitrate.compareTo(b.bitrate);
-    });
-
-    final ordered = <String>[];
-    if (preferProgressiveMp4) {
-      if (mp4Audio.isNotEmpty) ordered.add(mp4Audio.first.url);
-      if (muxedMp4.isNotEmpty) ordered.add(muxedMp4.first.url);
-      if (webmAudio.isNotEmpty) ordered.add(webmAudio.first.url);
-    } else {
-      if (webmAudio.isNotEmpty) ordered.add(webmAudio.first.url);
-      if (mp4Audio.isNotEmpty) ordered.add(mp4Audio.first.url);
-      if (muxedMp4.isNotEmpty) ordered.add(muxedMp4.first.url);
-    }
-    return ordered;
-  }
-
-  /// Metrolist-style Tier 0: Direct InnerTube `/player` POST over keep-alive sockets.
-  /// Avoids `youtube_explode_dart`'s extra blocking `HEAD` probe per manifest call (~300-500ms saved).
-  static Future<List<String>> _fetchAudioStreamsDirectInnerTube(
-    String cleanId, {
-    bool preferProgressiveMp4 = false,
-  }) async {
-    const clients = [
-      YoutubeApiClient.androidVr,
-      // YoutubeApiClient.ios is non-const static final, passed dynamically below.
-    ];
-    final orderedClients = <YoutubeApiClient>[
-      ...clients,
-      YoutubeApiClient.ios,
-    ];
-
-    for (final client in orderedClients) {
-      try {
-        final clientName =
-            client.payload['context']?['client']?['clientName']?.toString() ?? 'InnerTube';
-        final headers = <String, String>{
-          'Content-Type': 'application/json',
-          for (final entry in client.headers.entries)
-            entry.key: entry.value.toString(),
-        };
-        final body = <String, dynamic>{
-          ...client.payload,
-          'videoId': cleanId,
-          'contentCheckOk': true,
-          'racyCheckOk': true,
-        };
-
-        final resp = await HttpClientPool.client
-            .post(
-              Uri.parse(client.apiUrl),
-              headers: headers,
-              body: jsonEncode(body),
-            )
-            .timeout(const Duration(milliseconds: 3500));
-
-        if (resp.statusCode != 200 || resp.body.isEmpty) continue;
-        final decoded = jsonDecode(resp.body);
-        if (decoded is! Map<String, dynamic>) continue;
-
-        final urls = parseDirectInnerTubeAudioFormats(
-          decoded,
-          preferProgressiveMp4: preferProgressiveMp4,
-        );
-        if (urls.isNotEmpty) {
-          LogService.stream(
-            'YouTubeEngine',
-            'Tier-0 fast-path resolved ${urls.length} candidate(s) via $clientName for $cleanId',
-          );
-          return urls;
-        }
-      } catch (e) {
-        LogService.w('YouTubeEngine', 'Tier-0 direct InnerTube error for $cleanId: $e');
-      }
-    }
-    return const [];
-  }
-
-  /// Multi-client InnerTube stream extractor: Metrolist fast-path first, then deep client cascade.
+  /// Multi-client InnerTube stream extractor: cascades through client profiles to bypass 403 Forbidden
   static Future<List<String>> getAudioStreamUrls(
     String videoId, {
     bool preferProgressiveMp4 = false,
@@ -501,17 +357,11 @@ class YouTubeImporterService {
       return List.from(cached.urls);
     }
 
-    // Tier 0: Direct persistent keep-alive InnerTube /player extraction (Metrolist speed)
-    final directUrls = await _fetchAudioStreamsDirectInnerTube(
-      cleanId,
-      preferProgressiveMp4: preferProgressiveMp4,
-    );
-    if (directUrls.isNotEmpty) {
-      _cacheStreams(cacheKey, directUrls);
-      return directUrls;
-    }
-
-    // Tier 1: Client cascade via youtube_explode_dart (handles watch-page/signatureFallback edge cases)
+    // Client cascade priority based on yt-dlp / NewPipe resilience:
+    // 1. androidSdkless: Standard high-bitrate AAC/Opus, no androidSdkVersion check (avoids PO token)
+    // 2. ios: Uses clean iOS InnerTube endpoint, immune to JS signature cipher
+    // 3. androidVr: Meta Quest 3 endpoint, often bypasses regular mobile rate-limits
+    // 4. androidMusic: YouTube Music endpoint, dedicated audio streams
     final clientProfiles = [
       [YoutubeApiClient.androidVr],
       [YoutubeApiClient.ios],
@@ -536,41 +386,32 @@ class YouTubeImporterService {
         final mp4Audio = manifest.audioOnly.where((s) => s.container.name.toLowerCase() == 'mp4').toList();
         final webmAudio = manifest.audioOnly.where((s) => s.container.name.toLowerCase() == 'webm').toList();
 
-        if (preferProgressiveMp4) {
-          if (mp4Audio.isNotEmpty) {
-            candidates.add(mp4Audio.withHighestBitrate().url.toString());
-          }
-          if (muxedMp4.isNotEmpty) {
-            final itag18 = muxedMp4.firstWhere(
-              (s) => s.tag == 18,
-              orElse: () => muxedMp4.first,
-            );
-            candidates.add(itag18.url.toString());
-          }
-          if (webmAudio.isNotEmpty) {
-            candidates.add(webmAudio.withHighestBitrate().url.toString());
-          }
-        } else {
-          if (webmAudio.isNotEmpty) {
-            candidates.add(webmAudio.withHighestBitrate().url.toString());
-          }
-          if (mp4Audio.isNotEmpty) {
-            candidates.add(mp4Audio.withHighestBitrate().url.toString());
-          }
-          if (muxedMp4.isNotEmpty) {
-            final itag18 = muxedMp4.firstWhere(
-              (s) => s.tag == 18,
-              orElse: () => muxedMp4.first,
-            );
-            candidates.add(itag18.url.toString());
-          }
+        // Rock-Solid Instant Candidate Ordering:
+        // Priority 1: Progressive Muxed MP4 (itag 18, 360p container with AAC audio).
+        // Immune to DASH cipher throttling, no PO token requirement, buffers in ~200ms on ExoPlayer.
+        if (muxedMp4.isNotEmpty) {
+          final itag18 = muxedMp4.firstWhere(
+            (s) => s.tag == 18,
+            orElse: () => muxedMp4.first,
+          );
+          candidates.add(itag18.url.toString());
+        }
+
+        // Priority 2: Standalone MP4 AAC (itag 140, ~128 kbps pure audio)
+        if (mp4Audio.isNotEmpty) {
+          candidates.add(mp4Audio.withHighestBitrate().url.toString());
+        }
+
+        // Priority 3: Standalone WebM Opus (itag 251, ~160 kbps pure audio)
+        if (webmAudio.isNotEmpty) {
+          candidates.add(webmAudio.withHighestBitrate().url.toString());
         }
 
         if (candidates.isNotEmpty) {
           final unthrottled = await Future.wait(
             candidates.map((c) => YouTubeCipherService.unthrottleUrl(c)),
           );
-          LogService.stream('YouTubeEngine', 'InnerTube resolved ${unthrottled.length} candidate(s) via $clientName for $cleanId');
+          LogService.stream('YouTubeEngine', 'InnerTube resolved ${unthrottled.length} candidate(s) via $clientName for $cleanId (n-unthrottled)');
           _cacheStreams(cacheKey, unthrottled);
           return unthrottled;
         }
@@ -883,7 +724,7 @@ class YouTubeImporterService {
         }
       }
 
-      final resp = await HttpClientPool.client.post(
+      final resp = await http.post(
         Uri.parse('https://www.youtube.com/youtubei/v1/next?prettyPrint=false'),
         headers: _innerTubeJsonHeaders,
         body: jsonEncode(requestBody),
@@ -1130,7 +971,7 @@ class YouTubeImporterService {
         body["browseId"] = cleanPid.startsWith('VL') ? cleanPid : 'VL$cleanPid';
       }
 
-      final resp = await HttpClientPool.client.post(
+      final resp = await http.post(
         Uri.parse('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false'),
         headers: _innerTubeJsonHeaders,
         body: jsonEncode(body),
@@ -1346,7 +1187,7 @@ class YouTubeImporterService {
         }
       }
 
-      final resp = await HttpClientPool.client.post(
+      final resp = await http.post(
         Uri.parse('https://www.youtube.com/youtubei/v1/search?prettyPrint=false'),
         headers: _innerTubeJsonHeaders,
         body: jsonEncode(reqMap),

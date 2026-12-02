@@ -55,11 +55,13 @@ void main() {
       expect(vrIdx, lessThan(sdklessIdx));
     });
 
-    test('youtube_importer_service.dart extracts both adaptive audio-only and progressive muxed MP4 fallbacks', () {
+    test('youtube_importer_service.dart prioritizes itag 18 progressive MP4 as Candidate #1 to bypass DASH 403 throttle', () {
       final code = File('lib/services/youtube_importer_service.dart').readAsStringSync();
-      expect(code, contains('parseDirectInnerTubeAudioFormats'));
+      expect(code, contains('Priority 1: Progressive Muxed MP4'));
       expect(code, contains('manifest.muxed'));
-      expect(code, contains('mp4Audio.withHighestBitrate()'));
+      final muxedIdx = code.indexOf('manifest.muxed');
+      final audioIdx = code.indexOf('mp4Audio.withHighestBitrate()');
+      expect(muxedIdx, lessThan(audioIdx));
     });
 
     test('audio_handler.dart initializes setUrl with Duration.zero to prevent ExoPlayer header seek stall', () {

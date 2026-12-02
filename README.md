@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.4.6%20(Build%2046)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.4.7%20(Build%2047)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.4.6)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.6.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.4.7)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.7.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.4.7](#-whats-new-in-v147)
 - [What's New in v1.4.6](#-whats-new-in-v146)
 - [What's New in v1.4.5](#-whats-new-in-v145)
 - [What's New in v1.4.3](#-whats-new-in-v143)
@@ -70,8 +71,16 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Studio Acoustics**: Hardware 6-band graph equalizer with interactive Bezier splines and 25 genre presets.
 - **No Logins or Accounts Required**: Zero account bans, zero tracking cookies, and zero Google/Spotify credentials.
 - **Pure Local Data**: Playlists, listening history, and cached media remain 100% on your device.
-- **Sub-1s Cold-Start Playback**: Metrolist-inspired persistent HTTP keep-alive direct InnerTube extraction with 400 ms hardware buffering.
+- **Resilient Multi-Client Playback**: Classic NewPipe-inspired `YoutubeExplode` client cascade prioritizing progressive MP4 (`itag 18`) ahead of DASH audio streams, with Piped/Invidious failover.
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
+
+---
+
+## 🌟 What's New in v1.4.7
+- **Restored Classic v1.4.5 Sine Song Fetch & Audio Playback Configuration**:
+  - Reverted the Metrolist Tier-0 `/player` extraction override and restored Sine's reliable multi-client `YoutubeExplode` cascade (`androidVr` → `ios` → `androidSdkless` → `[android, ios]`) with `YouTubeCipherService.unthrottleUrl` and progressive `itag 18` → `itag 140` → `itag 251` priority plus Piped/Invidious failover.
+  - Restored Sine's classic ExoPlayer playback buffer targets (`1200ms` initial playback buffer, `2000ms` rebuffer duration), synchronous hardware EQ/DSP restoration prior to `play()`, and concurrent microtask SponsorBlock lookups.
+  - Preserved all unified UI/theme consistency, OLED Black, uniform sheet borders, `Material` tile hierarchy fixes for Flutter `3.47.9`, AppLock flow suppression, Scoped Storage saving, HTML entity decoding, and search/category race-condition guards from `v1.4.6`.
 
 ---
 

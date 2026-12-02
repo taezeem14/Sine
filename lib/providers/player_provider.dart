@@ -13,10 +13,8 @@ import '../services/app_lock_service.dart';
 import '../services/audio_handler.dart';
 import '../services/catalog_service.dart';
 import '../services/download_service.dart';
-import '../services/http_client_pool.dart';
 import '../services/lyrics_service.dart';
 import '../services/storage_service.dart';
-import '../services/youtube_cipher_service.dart';
 import '../services/youtube_importer_service.dart';
 import '../services/stream_resolver_service.dart';
 import '../services/stem_service.dart';
@@ -413,9 +411,6 @@ class PlayerProvider extends ChangeNotifier {
     _downloadedVideos = _storageService.loadDownloadedVideos();
     syncDownloadedVideos();
     _loadSavedSettings();
-    // Pre-warm YouTube TLS keep-alive pool and cipher config silently in background
-    unawaited(HttpClientPool.prewarmYouTube());
-    unawaited(YouTubeCipherService.initialize());
   }
 
   void _loadSavedSettings() {
@@ -917,9 +912,8 @@ class PlayerProvider extends ChangeNotifier {
       }
     }
 
-    // Defer metadata correction slightly so 100% bandwidth serves initial audio buffers first
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (_playSessionId != thisSession || currentSong?.id != song.id) return;
+    // Correct swapped or mistaken artist/title metadata asynchronously via API
+    unawaited(
       MetadataCorrectionService.correctMetadata(song.title, song.artist).then((corrected) {
         if (_playSessionId == thisSession && currentSong?.id == song.id) {
           if (corrected.wasSwapped || (corrected.isVerified && (corrected.cleanTitle != song.title || corrected.cleanArtist != song.artist))) {
@@ -936,8 +930,8 @@ class PlayerProvider extends ChangeNotifier {
             }
           }
         }
-      }).catchError((_) {});
-    });
+      }).catchError((_) {}),
+    );
 
     // Defer lyrics metadata until after song playback has initiated
     // (giving 100% network bandwidth to the initial audio chunks)
