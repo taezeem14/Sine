@@ -4521,7 +4521,7 @@ class AndroidEqualizerParameters {
 /// An [AudioEffect] for Android that can adjust the gain for different
 /// frequency bands of an [AudioPlayer]'s audio signal.
 class AndroidEqualizer extends AudioEffect with AndroidAudioEffect {
-  final Completer<AndroidEqualizerParameters> _parametersCompleter =
+  Completer<AndroidEqualizerParameters> _parametersCompleter =
       Completer<AndroidEqualizerParameters>();
 
   @override
@@ -4531,14 +4531,40 @@ class AndroidEqualizer extends AudioEffect with AndroidAudioEffect {
   Future<void> _activate(AudioPlayerPlatform platform) async {
     await super._activate(platform);
     if (_parametersCompleter.isCompleted) {
-      await (await parameters)._restore(platform);
-      return;
+      final cached = await _parametersCompleter.future;
+      if (cached.bands.isNotEmpty) {
+        await cached._restore(platform);
+        return;
+      }
+      _parametersCompleter = Completer<AndroidEqualizerParameters>();
     }
     final response = await platform
         .androidEqualizerGetParameters(AndroidEqualizerGetParametersRequest());
     final receivedParameters =
         AndroidEqualizerParameters._fromMessage(_player!, response.parameters);
     _parametersCompleter.complete(receivedParameters);
+  }
+
+  /// Queries live Equalizer parameters and retries platform lookup if a previous
+  /// call returned 0 hardware bands before ExoPlayer bound its audioSessionId.
+  Future<AndroidEqualizerParameters> getLiveParameters() async {
+    if (_parametersCompleter.isCompleted) {
+      final current = await _parametersCompleter.future;
+      if (current.bands.isNotEmpty) {
+        return current;
+      }
+      if (_active) {
+        _parametersCompleter = Completer<AndroidEqualizerParameters>();
+        final response = await (await _player!._platform)
+            .androidEqualizerGetParameters(AndroidEqualizerGetParametersRequest());
+        final receivedParameters = AndroidEqualizerParameters._fromMessage(
+            _player!, response.parameters);
+        _parametersCompleter.complete(receivedParameters);
+        return receivedParameters;
+      }
+      return current;
+    }
+    return _parametersCompleter.future;
   }
 
   /// The parameter values of this equalizer.

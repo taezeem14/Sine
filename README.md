@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.4.8%20(Build%2048)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.4.9%20(Build%2049)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.4.8)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.8.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.4.9)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.9.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.4.9](#-whats-new-in-v149)
 - [What's New in v1.4.8](#-whats-new-in-v148)
 - [What's New in v1.4.7](#-whats-new-in-v147)
 - [What's New in v1.4.6](#-whats-new-in-v146)
@@ -76,6 +77,13 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.4.9
+
+### 🛑 Clean Task-Removal Shutdown & Rock-Solid Hardware EQ Persistence
+- **Full Shutdown on App Close (`onTaskRemoved`)**: Enabled `android:stopWithTask="true"`, enabled `androidStopForegroundOnPause: true`, and wired `onTaskRemoved()` / `onNotificationDeleted()` to immediately halt ExoPlayer, deactivate audio focus, remove the notification, release wake locks, and stop the background service when Sine is closed from Recents. Minimizing to Home still preserves background playback as expected.
+- **Native EQ Control Recovery & Route Re-Arming**: Eliminated Android `AudioEffect` empty-band permanent latching in `just_audio`, added process-level DSP state mirrors across player resets, verified `hasControl()` integrity on playback resume and `STATE_READY`, and registered `AudioDeviceCallback` to automatically re-arm EQ, BassBoost, and Virtualizer across Bluetooth/wired/speaker route switches.
+- **Zero-Loss EQ Persistence**: Flushed EQ, Hearth Bass, and Vocal Clarity changes immediately on slider release and app pause/detach, and added `eqRevision` synchronization across EqualizerScreen and SoundShapingSheet.
 
 ## 🌟 What's New in v1.4.8
 

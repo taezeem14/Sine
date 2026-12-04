@@ -193,6 +193,11 @@ class PlayerProvider extends ChangeNotifier {
   Timer? _bandSaveTimer;
   Timer? _bassSaveTimer;
   Timer? _vocalSaveTimer;
+  bool _bandSaveDirty = false;
+  bool _bassSaveDirty = false;
+  bool _vocalSaveDirty = false;
+  bool _isHandlingExternalStop = false;
+  int _eqRevision = 0;
   int _sleepSecondsRemaining = 0;
   bool _sleepAtTrackEnd = false;
   int _crossfadeSeconds = 0;
@@ -377,6 +382,7 @@ class PlayerProvider extends ChangeNotifier {
   bool get eqEnabled => _eqEnabled;
   double get bassBoost => _bassBoost;
   double get vocalBoost => _vocalBoost;
+  int get eqRevision => _eqRevision;
   Map<int, double> get bandGains => _bandGains;
   IsolationMode get isolationMode => _isolationMode;
   SineAudioHandler get audioHandler => _audioHandler;
@@ -523,6 +529,7 @@ class PlayerProvider extends ChangeNotifier {
       onSkipNext: () => skipNext(),
       onSkipPrevious: () => skipPrevious(),
       onCompleted: () => _handleSongCompleted(),
+      onStopped: _handleExternalAudioStop,
       onPlaybackFailed: (failedSong) {
         debugPrint('[PlayerProvider] Stream failed for: ${failedSong.title}');
         _consecutiveStreamFailures++;
@@ -557,10 +564,17 @@ class PlayerProvider extends ChangeNotifier {
       _eqPreset = 'Flat';
       _storageService.saveEqualizerPreset('Flat');
     }
+    if (_eqPreset != 'Custom' && _eqPreset != 'Flat' && _bandGains.isEmpty) {
+      final presetVals = SpotifyGraphEqualizer.getPresetGains(_eqPreset);
+      for (int i = 0; i < presetVals.length; i++) {
+        _bandGains[i] = presetVals[i];
+      }
+    }
     _isolationMode = IsolationMode.none;
     _isStudioStemActive = false;
     _stemStatusBadgeText = null;
     _isLoadingStem = false;
+    _eqRevision++;
 
     // Apply saved EQ preset & settings atomically (without silently forcing EQ ON when user turned it OFF)
     _audioHandler.configureEqualizer(
@@ -1197,32 +1211,85 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _handleExternalAudioStop() {
+    if (_isDisposed || _isHandlingExternalStop) return;
+    _isHandlingExternalStop = true;
+    try {
+      unawaited(flushPendingPersistence());
+      _sleepTimer?.cancel();
+      _sleepTimer = null;
+      _sleepSecondsRemaining = 0;
+      sleepSecondsNotifier.value = 0;
+      _playSessionId++;
+      _isPlaying = false;
+      _isLoadingStream = false;
+      _position = Duration.zero;
+      _duration = Duration.zero;
+      positionNotifier.value = Duration.zero;
+      activeLyricIndexNotifier.value = -1;
+      _lyrics = LyricsResult.empty;
+      _isLoadingLyrics = false;
+      notifyListeners();
+    } finally {
+      _isHandlingExternalStop = false;
+    }
+  }
+
+  /// Flushes any debounced EQ/Bass/Vocal changes to persistent storage immediately.
+  Future<void> flushPendingPersistence() async {
+    _bandSaveTimer?.cancel();
+    _bandSaveTimer = null;
+    _bassSaveTimer?.cancel();
+    _bassSaveTimer = null;
+    _vocalSaveTimer?.cancel();
+    _vocalSaveTimer = null;
+    if (_bandSaveDirty) {
+      _bandSaveDirty = false;
+      await _storageService.saveBandGains(Map<int, double>.from(_bandGains));
+      await _storageService.saveEqualizerPreset(_eqPreset);
+    }
+    if (_bassSaveDirty) {
+      _bassSaveDirty = false;
+      await _storageService.saveBassBoost(_bassBoost);
+    }
+    if (_vocalSaveDirty) {
+      _vocalSaveDirty = false;
+      await _storageService.saveVocalBoost(_vocalBoost);
+    }
+  }
+
   /// Completely halt playback, dismiss active song, and return to no song playing state.
   /// Clears UI state synchronously first so swipe-down dismissal never bounces back while
   /// native audio stops, and bumps [_playSessionId] so in-flight stream fetches cannot resurrect.
   Future<void> stopPlayback() async {
-    _playSessionId++;
-    _queue.clear();
-    _currentIndex = -1;
-    _isPlaying = false;
-    _isLoadingStream = false;
-    _position = Duration.zero;
-    _duration = Duration.zero;
-    positionNotifier.value = Duration.zero;
-    activeLyricIndexNotifier.value = -1;
-    _lyrics = LyricsResult.empty;
-    _isLoadingLyrics = false;
-    _consecutiveStreamFailures = 0;
-    notifyListeners();
-
+    _isHandlingExternalStop = true;
     try {
-      await _audioHandler.stop();
-    } catch (_) {}
-    SineWidgetService.updateWidget(
-      title: 'No Song Playing',
-      artist: 'Tap to open Sine',
-      isPlaying: false,
-    );
+      await flushPendingPersistence();
+      _playSessionId++;
+      _queue.clear();
+      _currentIndex = -1;
+      _isPlaying = false;
+      _isLoadingStream = false;
+      _position = Duration.zero;
+      _duration = Duration.zero;
+      positionNotifier.value = Duration.zero;
+      activeLyricIndexNotifier.value = -1;
+      _lyrics = LyricsResult.empty;
+      _isLoadingLyrics = false;
+      _consecutiveStreamFailures = 0;
+      notifyListeners();
+
+      try {
+        await _audioHandler.stop();
+      } catch (_) {}
+      SineWidgetService.updateWidget(
+        title: 'No Song Playing',
+        artist: 'Tap to open Sine',
+        isPlaying: false,
+      );
+    } finally {
+      _isHandlingExternalStop = false;
+    }
   }
 
   Future<void> skipNext({bool isAuto = false}) async {
@@ -2257,13 +2324,16 @@ class PlayerProvider extends ChangeNotifier {
     for (int i = 0; i < gains.length; i++) {
       _bandGains[i] = gains[i];
     }
+    _bandSaveTimer?.cancel();
+    _bandSaveDirty = false;
+    _eqRevision++;
     notifyListeners();
 
     // Persist asynchronously and execute ONE atomic DSP sync
     if (wasDisabled) {
       unawaited(_storageService.saveEqualizerEnabled(true));
     }
-    unawaited(_storageService.saveBandGains(_bandGains));
+    unawaited(_storageService.saveBandGains(Map<int, double>.from(_bandGains)));
     unawaited(_storageService.saveEqualizerPreset(preset));
     await _audioHandler.configureEqualizer(
       enabled: _eqEnabled,
@@ -2391,49 +2461,66 @@ class PlayerProvider extends ChangeNotifier {
 
   Future<void> setEqualizerEnabled(bool enabled) async {
     _eqEnabled = enabled;
+    _eqRevision++;
     notifyListeners();
     unawaited(_storageService.saveEqualizerEnabled(enabled));
     await _audioHandler.configureEqualizer(enabled: enabled);
   }
 
-  Future<void> setBassBoost(double gain) async {
+  Future<void> setBassBoost(double gain, {bool flush = false}) async {
     final clamped = gain.clamp(0.0, 1.0);
     final bool autoEnable = clamped > 0.0 && !_eqEnabled;
     _bassBoost = clamped;
     if (autoEnable) {
       _eqEnabled = true;
     }
+    _eqRevision++;
     notifyListenersPlatform();
 
     if (autoEnable) {
       unawaited(_storageService.saveEqualizerEnabled(true));
     }
     _bassSaveTimer?.cancel();
-    _bassSaveTimer = Timer(const Duration(milliseconds: 160), () {
-      _storageService.saveBassBoost(_bassBoost);
-    });
+    if (flush) {
+      _bassSaveDirty = false;
+      unawaited(_storageService.saveBassBoost(_bassBoost));
+    } else {
+      _bassSaveDirty = true;
+      _bassSaveTimer = Timer(const Duration(milliseconds: 160), () {
+        _bassSaveDirty = false;
+        _storageService.saveBassBoost(_bassBoost);
+      });
+    }
     await _audioHandler.configureEqualizer(
       enabled: _eqEnabled,
       bassBoost: clamped,
     );
   }
 
-  Future<void> setVocalBoost(double gain) async {
+  Future<void> setVocalBoost(double gain, {bool flush = false}) async {
     final clamped = gain.clamp(0.0, 1.0);
     final bool autoEnable = clamped > 0.0 && !_eqEnabled;
     _vocalBoost = clamped;
     if (autoEnable) {
       _eqEnabled = true;
     }
+    _eqRevision++;
     notifyListenersPlatform();
 
     if (autoEnable) {
       unawaited(_storageService.saveEqualizerEnabled(true));
     }
     _vocalSaveTimer?.cancel();
-    _vocalSaveTimer = Timer(const Duration(milliseconds: 160), () {
-      _storageService.saveVocalBoost(_vocalBoost);
-    });
+    if (flush) {
+      _vocalSaveDirty = false;
+      unawaited(_storageService.saveVocalBoost(_vocalBoost));
+    } else {
+      _vocalSaveDirty = true;
+      _vocalSaveTimer = Timer(const Duration(milliseconds: 160), () {
+        _vocalSaveDirty = false;
+        _storageService.saveVocalBoost(_vocalBoost);
+      });
+    }
     await _audioHandler.configureEqualizer(
       enabled: _eqEnabled,
       vocalBoost: clamped,
@@ -2494,11 +2581,18 @@ class PlayerProvider extends ChangeNotifier {
     _vocalBoost = vocal;
     _bassExciterLevel = exciter;
     _spatializerLevel = spatial;
+    _bandSaveTimer?.cancel();
+    _bassSaveTimer?.cancel();
+    _vocalSaveTimer?.cancel();
+    _bandSaveDirty = false;
+    _bassSaveDirty = false;
+    _vocalSaveDirty = false;
+    _eqRevision++;
     notifyListeners();
 
     unawaited(_storageService.saveEqualizerEnabled(true));
     unawaited(_storageService.saveEqualizerPreset(preset));
-    unawaited(_storageService.saveBandGains(_bandGains));
+    unawaited(_storageService.saveBandGains(Map<int, double>.from(_bandGains)));
     unawaited(_storageService.saveBassBoost(bass));
     unawaited(_storageService.saveVocalBoost(vocal));
     unawaited(_storageService.saveBassExciter(exciter));
@@ -2517,7 +2611,7 @@ class PlayerProvider extends ChangeNotifier {
 
   void notifyListenersPlatform() => notifyListeners();
 
-  Future<void> setBandGain(int index, double gain) async {
+  Future<void> setBandGain(int index, double gain, {bool flush = false}) async {
     // Update all in-memory state synchronously BEFORE any await to eliminate stale-gain overwrite races
     final bool autoEnable = !_eqEnabled;
     if (autoEnable) {
@@ -2535,16 +2629,25 @@ class PlayerProvider extends ChangeNotifier {
     _bandGains[index] = gain;
     _eqPreset = 'Custom';
     _isolationMode = IsolationMode.none;
+    _eqRevision++;
     notifyListeners();
 
     if (autoEnable) {
       unawaited(_storageService.saveEqualizerEnabled(true));
     }
     _bandSaveTimer?.cancel();
-    _bandSaveTimer = Timer(const Duration(milliseconds: 160), () {
-      _storageService.saveBandGains(_bandGains);
-      _storageService.saveEqualizerPreset('Custom');
-    });
+    if (flush) {
+      _bandSaveDirty = false;
+      unawaited(_storageService.saveBandGains(Map<int, double>.from(_bandGains)));
+      unawaited(_storageService.saveEqualizerPreset('Custom'));
+    } else {
+      _bandSaveDirty = true;
+      _bandSaveTimer = Timer(const Duration(milliseconds: 160), () {
+        _bandSaveDirty = false;
+        _storageService.saveBandGains(Map<int, double>.from(_bandGains));
+        _storageService.saveEqualizerPreset('Custom');
+      });
+    }
 
     await _audioHandler.configureEqualizer(
       enabled: _eqEnabled,
@@ -2562,6 +2665,13 @@ class PlayerProvider extends ChangeNotifier {
     _eqPreset = 'Flat';
     _isolationMode = IsolationMode.none;
     _bandGains.clear();
+    _bandSaveTimer?.cancel();
+    _bassSaveTimer?.cancel();
+    _vocalSaveTimer?.cancel();
+    _bandSaveDirty = false;
+    _bassSaveDirty = false;
+    _vocalSaveDirty = false;
+    _eqRevision++;
     notifyListeners();
 
     unawaited(_storageService.saveEqualizerEnabled(false));
@@ -2613,6 +2723,7 @@ class PlayerProvider extends ChangeNotifier {
     if (autoEnable) {
       _eqEnabled = true;
     }
+    _eqRevision++;
     notifyListenersPlatform();
 
     if (autoEnable) {
@@ -2632,6 +2743,7 @@ class PlayerProvider extends ChangeNotifier {
     if (autoEnable) {
       _eqEnabled = true;
     }
+    _eqRevision++;
     notifyListenersPlatform();
 
     if (autoEnable) {
@@ -3184,6 +3296,7 @@ class PlayerProvider extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    unawaited(flushPendingPersistence());
     _audioHandler.setNavigationCallbacks();
     playbackErrorNotifier.dispose();
     positionNotifier.dispose();

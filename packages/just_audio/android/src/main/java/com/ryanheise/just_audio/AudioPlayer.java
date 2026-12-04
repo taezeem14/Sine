@@ -1,6 +1,9 @@
 package com.ryanheise.just_audio;
 
+import android.annotation.TargetApi;
 import android.content.Context;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.media.audiofx.AudioEffect;
 import android.media.audiofx.BassBoost;
@@ -85,6 +88,11 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private static volatile int sineNativeBassStrength = 0;
     private static volatile boolean sineVirtualizerEnabled = false;
     private static volatile int sineVirtualizerStrength = 0;
+    // Process-level mirrors survive just_audio platform teardown/recreation on idle/error
+    private static volatile Boolean sineEqEnabled = null;
+    private static final Map<Short, Short> sineEqBandLevels = new HashMap<Short, Short>();
+    private static volatile Boolean sineLoudnessEnabled = null;
+    private static volatile Integer sineLoudnessGainMb = null;
 
     private final Context context;
     private final MethodChannel methodChannel;
@@ -119,6 +127,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private BassBoost sineBassBoost;
     @SuppressWarnings("deprecation")
     private Virtualizer sineVirtualizer;
+    private Object sineAudioDeviceCallback;
     private int lastPlaylistLength = 0;
     private Map<String, Object> pendingPlaybackEvent;
 
@@ -224,6 +233,18 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 livePlaybackSpeedControl = builder.build();
             }
         }
+        if (sineEqEnabled != null) {
+            this.savedEqEnabled = sineEqEnabled;
+        }
+        synchronized (sineEqBandLevels) {
+            this.savedEqBandLevels.putAll(sineEqBandLevels);
+        }
+        if (sineLoudnessEnabled != null) {
+            this.savedLoudnessEnabled = sineLoudnessEnabled;
+        }
+        if (sineLoudnessGainMb != null) {
+            this.savedLoudnessGainMb = sineLoudnessGainMb;
+        }
         synchronized (activePlayers) {
             activePlayers.add(new WeakReference<AudioPlayer>(this));
         }
@@ -252,17 +273,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 try {
                     if ("AndroidEqualizer".equals(type) && audioEffect instanceof Equalizer) {
                         Equalizer eq = (Equalizer) audioEffect;
-                        short[] range = eq.getBandLevelRange();
-                        short minMb = range[0];
-                        short maxMb = range[1];
-                        short numBands = eq.getNumberOfBands();
-                        for (Map.Entry<Short, Short> entry : savedEqBandLevels.entrySet()) {
-                            short bandIdx = entry.getKey();
-                            if (bandIdx >= 0 && bandIdx < numBands) {
-                                short clamped = (short) Math.max(minMb, Math.min(maxMb, entry.getValue()));
-                                eq.setBandLevel(bandIdx, clamped);
-                            }
-                        }
+                        applySavedBandsToEqualizer(eq);
                         boolean shouldEnable = savedEqEnabled != null
                             ? savedEqEnabled
                             : Boolean.TRUE.equals(json.get("enabled"));
@@ -399,8 +410,11 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     public void onPlaybackStateChanged(int playbackState) {
         switch (playbackState) {
         case Player.STATE_READY:
-            if (player.getPlayWhenReady())
+            if (player.getPlayWhenReady()) {
                 updatePosition();
+                ensureEqAndLoudnessIntegrity(false);
+                applySineNativeDsp();
+            }
             processingState = ProcessingState.ready;
             errorCode = null;
             errorMessage = null;
@@ -803,6 +817,16 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         boolean virtualizerEnabled,
         int virtualizerStrength
     ) {
+        setSineDspTuning(bassEnabled, bassStrength, virtualizerEnabled, virtualizerStrength, false);
+    }
+
+    public static synchronized void setSineDspTuning(
+        boolean bassEnabled,
+        int bassStrength,
+        boolean virtualizerEnabled,
+        int virtualizerStrength,
+        final boolean forceRebind
+    ) {
         sineNativeBassEnabled = bassEnabled;
         sineNativeBassStrength = Math.max(0, Math.min(1000, bassStrength));
         sineVirtualizerEnabled = virtualizerEnabled;
@@ -820,7 +844,172 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             }
         }
         for (final AudioPlayer ap : snapshot) {
-            ap.handler.post(ap::applySineNativeDsp);
+            ap.handler.post(() -> {
+                if (forceRebind) {
+                    ap.ensureEqAndLoudnessIntegrity(true);
+                }
+                ap.applySineNativeDsp();
+            });
+        }
+    }
+
+    private void safeReleaseAudioEffect(AudioEffect effect) {
+        if (effect == null) return;
+        try {
+            effect.setEnabled(false);
+        } catch (Throwable ignored) {
+        }
+        try {
+            effect.release();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private boolean hasRawEffectType(String type) {
+        if (rawAudioEffects == null) return false;
+        for (Object raw : rawAudioEffects) {
+            if (raw instanceof Map && type.equals(((Map<?, ?>) raw).get("type"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isRawEffectEnabled(String type) {
+        if (rawAudioEffects == null) return false;
+        for (Object raw : rawAudioEffects) {
+            if (raw instanceof Map) {
+                Map<?, ?> m = (Map<?, ?>) raw;
+                if (type.equals(m.get("type"))) {
+                    return Boolean.TRUE.equals(m.get("enabled"));
+                }
+            }
+        }
+        return false;
+    }
+
+    private void applySavedBandsToEqualizer(Equalizer eq) {
+        if (eq == null) return;
+        short[] range = eq.getBandLevelRange();
+        short minMb = range[0];
+        short maxMb = range[1];
+        short numBands = eq.getNumberOfBands();
+        for (Map.Entry<Short, Short> entry : savedEqBandLevels.entrySet()) {
+            short bandIdx = entry.getKey();
+            if (bandIdx >= 0 && bandIdx < numBands) {
+                short clamped = (short) Math.max(minMb, Math.min(maxMb, entry.getValue()));
+                eq.setBandLevel(bandIdx, clamped);
+            }
+        }
+    }
+
+    private Equalizer createEqualizerEffect(int sessionId) {
+        try {
+            return new Equalizer(1000, sessionId);
+        } catch (Throwable ignored) {
+            return new Equalizer(0, sessionId);
+        }
+    }
+
+    private void removeAudioEffectByType(String type) {
+        AudioEffect old = audioEffectsMap.remove(type);
+        if (old != null) {
+            audioEffects.remove(old);
+            safeReleaseAudioEffect(old);
+        }
+    }
+
+    private void ensureEqAndLoudnessIntegrity(boolean forceRecreateOnControlLoss) {
+        if (audioSessionId == null || audioSessionId == 0) {
+            return;
+        }
+        final int sessionId = audioSessionId;
+
+        if (hasRawEffectType("AndroidEqualizer") || audioEffectsMap.containsKey("AndroidEqualizer")) {
+            final boolean targetEqEnabled = savedEqEnabled != null
+                ? savedEqEnabled
+                : isRawEffectEnabled("AndroidEqualizer");
+            AudioEffect existing = audioEffectsMap.get("AndroidEqualizer");
+            boolean recreate = !(existing instanceof Equalizer);
+            if (!recreate) {
+                Equalizer eq = (Equalizer) existing;
+                try {
+                    boolean hasCtrl = eq.hasControl();
+                    boolean curEnabled = eq.getEnabled();
+                    if (forceRecreateOnControlLoss && !hasCtrl) {
+                        recreate = true;
+                    } else {
+                        if (targetEqEnabled) {
+                            applySavedBandsToEqualizer(eq);
+                        }
+                        if (curEnabled != targetEqEnabled || (forceRecreateOnControlLoss && targetEqEnabled)) {
+                            int status = eq.setEnabled(targetEqEnabled);
+                            if (status != AudioEffect.SUCCESS) {
+                                recreate = true;
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    recreate = true;
+                }
+            }
+            if (recreate) {
+                try {
+                    removeAudioEffectByType("AndroidEqualizer");
+                    Equalizer fresh = createEqualizerEffect(sessionId);
+                    applySavedBandsToEqualizer(fresh);
+                    fresh.setEnabled(targetEqEnabled);
+                    audioEffects.add(fresh);
+                    audioEffectsMap.put("AndroidEqualizer", fresh);
+                } catch (Throwable e) {
+                    Log.w(TAG, "Failed recreating Equalizer on session " + sessionId + ": " + e);
+                }
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= 19
+                && (hasRawEffectType("AndroidLoudnessEnhancer") || audioEffectsMap.containsKey("AndroidLoudnessEnhancer"))) {
+            final boolean targetLoud = savedLoudnessEnabled != null
+                ? savedLoudnessEnabled
+                : isRawEffectEnabled("AndroidLoudnessEnhancer");
+            AudioEffect existing = audioEffectsMap.get("AndroidLoudnessEnhancer");
+            boolean recreate = !(existing instanceof LoudnessEnhancer);
+            if (!recreate) {
+                LoudnessEnhancer le = (LoudnessEnhancer) existing;
+                try {
+                    boolean hasCtrl = le.hasControl();
+                    boolean curEnabled = le.getEnabled();
+                    if (forceRecreateOnControlLoss && !hasCtrl) {
+                        recreate = true;
+                    } else {
+                        if (savedLoudnessGainMb != null) {
+                            le.setTargetGain(savedLoudnessGainMb);
+                        }
+                        if (curEnabled != targetLoud || (forceRecreateOnControlLoss && targetLoud)) {
+                            int status = le.setEnabled(targetLoud);
+                            if (status != AudioEffect.SUCCESS) {
+                                recreate = true;
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    recreate = true;
+                }
+            }
+            if (recreate) {
+                try {
+                    removeAudioEffectByType("AndroidLoudnessEnhancer");
+                    LoudnessEnhancer fresh = new LoudnessEnhancer(sessionId);
+                    if (savedLoudnessGainMb != null) {
+                        fresh.setTargetGain(savedLoudnessGainMb);
+                    }
+                    fresh.setEnabled(targetLoud);
+                    audioEffects.add(fresh);
+                    audioEffectsMap.put("AndroidLoudnessEnhancer", fresh);
+                } catch (Throwable e) {
+                    Log.w(TAG, "Failed recreating LoudnessEnhancer on session " + sessionId + ": " + e);
+                }
+            }
         }
     }
 
@@ -832,6 +1021,17 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         final int sessionId = audioSessionId;
         try {
             if (sineNativeBassEnabled && sineNativeBassStrength > 0) {
+                if (sineBassBoost != null) {
+                    try {
+                        if (!sineBassBoost.hasControl()) {
+                            safeReleaseAudioEffect(sineBassBoost);
+                            sineBassBoost = null;
+                        }
+                    } catch (Throwable ignored) {
+                        safeReleaseAudioEffect(sineBassBoost);
+                        sineBassBoost = null;
+                    }
+                }
                 if (sineBassBoost == null) {
                     try {
                         sineBassBoost = new BassBoost(1000, sessionId);
@@ -843,7 +1043,14 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                     short strength = (short) Math.max(0, Math.min(1000, sineNativeBassStrength));
                     sineBassBoost.setStrength(strength);
                 }
-                sineBassBoost.setEnabled(true);
+                if (sineBassBoost.setEnabled(true) != AudioEffect.SUCCESS) {
+                    safeReleaseAudioEffect(sineBassBoost);
+                    sineBassBoost = new BassBoost(0, sessionId);
+                    if (sineBassBoost.getStrengthSupported()) {
+                        sineBassBoost.setStrength((short) Math.max(0, Math.min(1000, sineNativeBassStrength)));
+                    }
+                    sineBassBoost.setEnabled(true);
+                }
             } else if (sineBassBoost != null) {
                 if (sineBassBoost.getStrengthSupported()) {
                     sineBassBoost.setStrength((short) 0);
@@ -856,6 +1063,17 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
 
         try {
             if (sineVirtualizerEnabled && sineVirtualizerStrength > 0) {
+                if (sineVirtualizer != null) {
+                    try {
+                        if (!sineVirtualizer.hasControl()) {
+                            safeReleaseAudioEffect(sineVirtualizer);
+                            sineVirtualizer = null;
+                        }
+                    } catch (Throwable ignored) {
+                        safeReleaseAudioEffect(sineVirtualizer);
+                        sineVirtualizer = null;
+                    }
+                }
                 if (sineVirtualizer == null) {
                     try {
                         sineVirtualizer = new Virtualizer(1000, sessionId);
@@ -867,7 +1085,14 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                     short vStrength = (short) Math.max(0, Math.min(1000, sineVirtualizerStrength));
                     sineVirtualizer.setStrength(vStrength);
                 }
-                sineVirtualizer.setEnabled(true);
+                if (sineVirtualizer.setEnabled(true) != AudioEffect.SUCCESS) {
+                    safeReleaseAudioEffect(sineVirtualizer);
+                    sineVirtualizer = new Virtualizer(0, sessionId);
+                    if (sineVirtualizer.getStrengthSupported()) {
+                        sineVirtualizer.setStrength((short) Math.max(0, Math.min(1000, sineVirtualizerStrength)));
+                    }
+                    sineVirtualizer.setEnabled(true);
+                }
             } else if (sineVirtualizer != null) {
                 if (sineVirtualizer.getStrengthSupported()) {
                     sineVirtualizer.setStrength((short) 0);
@@ -881,22 +1106,65 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
 
     @SuppressWarnings("deprecation")
     private void releaseSineNativeDsp() {
-        if (sineBassBoost != null) {
-            try {
-                sineBassBoost.setEnabled(false);
-                sineBassBoost.release();
-            } catch (Throwable ignored) {
-            }
-            sineBassBoost = null;
+        safeReleaseAudioEffect(sineBassBoost);
+        sineBassBoost = null;
+        safeReleaseAudioEffect(sineVirtualizer);
+        sineVirtualizer = null;
+    }
+
+    @TargetApi(Build.VERSION_CODES.M)
+    private void registerSineAudioDeviceCallback() {
+        if (sineAudioDeviceCallback != null) return;
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am == null) return;
+            AudioDeviceCallback cb = new AudioDeviceCallback() {
+                private void scheduleRouteRebind(AudioDeviceInfo[] devices) {
+                    boolean hasOutput = false;
+                    if (devices != null) {
+                        for (AudioDeviceInfo info : devices) {
+                            if (info != null && info.isSink()) {
+                                hasOutput = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!hasOutput) return;
+                    handler.postDelayed(() -> {
+                        if (player != null) {
+                            ensureEqAndLoudnessIntegrity(true);
+                            applySineNativeDsp();
+                        }
+                    }, 150L);
+                }
+
+                @Override
+                public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                    scheduleRouteRebind(addedDevices);
+                }
+
+                @Override
+                public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                    scheduleRouteRebind(removedDevices);
+                }
+            };
+            am.registerAudioDeviceCallback(cb, handler);
+            sineAudioDeviceCallback = cb;
+        } catch (Throwable ignored) {
         }
-        if (sineVirtualizer != null) {
-            try {
-                sineVirtualizer.setEnabled(false);
-                sineVirtualizer.release();
-            } catch (Throwable ignored) {
+    }
+
+    @TargetApi(Build.VERSION_CODES.M)
+    private void unregisterSineAudioDeviceCallback() {
+        if (sineAudioDeviceCallback == null) return;
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null && sineAudioDeviceCallback instanceof AudioDeviceCallback) {
+                am.unregisterAudioDeviceCallback((AudioDeviceCallback) sineAudioDeviceCallback);
             }
-            sineVirtualizer = null;
+        } catch (Throwable ignored) {
         }
+        sineAudioDeviceCallback = null;
     }
 
     private DataSource.Factory buildDataSourceFactory(Map<?, ?> headers) {
@@ -990,6 +1258,9 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             }
             setAudioSessionId(sessionId);
             player.addListener(this);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                registerSineAudioDeviceCallback();
+            }
         }
     }
 
@@ -1012,27 +1283,40 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private void audioEffectSetEnabled(String type, boolean enabled) {
         if ("AndroidEqualizer".equals(type)) {
             savedEqEnabled = enabled;
+            sineEqEnabled = enabled;
         } else if ("AndroidLoudnessEnhancer".equals(type)) {
             savedLoudnessEnabled = enabled;
+            sineLoudnessEnabled = enabled;
         }
         AudioEffect effect = audioEffectsMap.get(type);
+        if (effect == null && audioSessionId != null && audioSessionId != 0) {
+            ensureEqAndLoudnessIntegrity(false);
+            effect = audioEffectsMap.get(type);
+        }
         if (effect == null) {
             return;
         }
         try {
             int status = effect.setEnabled(enabled);
             if (status != AudioEffect.SUCCESS) {
-                Log.w(TAG, "AudioEffect.setEnabled(" + enabled + ") returned status=" + status + " for " + type);
+                Log.w(TAG, "AudioEffect.setEnabled(" + enabled + ") returned status=" + status + " for " + type + ", rebinding...");
+                ensureEqAndLoudnessIntegrity(true);
             }
         } catch (Exception e) {
             Log.w(TAG, "Error toggling AudioEffect " + type + ": " + e);
+            ensureEqAndLoudnessIntegrity(true);
         }
     }
 
     private void loudnessEnhancerSetTargetGain(double targetGain) {
         int targetGainMillibels = (int)Math.round(targetGain * 100.0); // target gain needs to be provided in milliBel, the user provides the value in deciBel
         savedLoudnessGainMb = targetGainMillibels;
+        sineLoudnessGainMb = targetGainMillibels;
         AudioEffect effect = audioEffectsMap.get("AndroidLoudnessEnhancer");
+        if (effect == null && audioSessionId != null && audioSessionId != 0) {
+            ensureEqAndLoudnessIntegrity(false);
+            effect = audioEffectsMap.get("AndroidLoudnessEnhancer");
+        }
         if (effect instanceof LoudnessEnhancer) {
             try {
                 ((LoudnessEnhancer)effect).setTargetGain(targetGainMillibels);
@@ -1044,6 +1328,10 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
 
     private Map<String, Object> equalizerAudioEffectGetParameters() {
         AudioEffect effect = audioEffectsMap.get("AndroidEqualizer");
+        if (!(effect instanceof Equalizer) && audioSessionId != null && audioSessionId != 0) {
+            ensureEqAndLoudnessIntegrity(false);
+            effect = audioEffectsMap.get("AndroidEqualizer");
+        }
         ArrayList<Object> rawBands = new ArrayList<>();
         if (!(effect instanceof Equalizer)) {
             return mapOf(
@@ -1078,7 +1366,14 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private void equalizerBandSetGain(int bandIndex, double gain) {
         short millibels = (short) Math.round(gain * 100.0); // target gain needs to be provided in milliBel, the user provides the value in deciBel
         savedEqBandLevels.put((short) bandIndex, millibels);
+        synchronized (sineEqBandLevels) {
+            sineEqBandLevels.put((short) bandIndex, millibels);
+        }
         AudioEffect effect = audioEffectsMap.get("AndroidEqualizer");
+        if (!(effect instanceof Equalizer) && audioSessionId != null && audioSessionId != 0) {
+            ensureEqAndLoudnessIntegrity(false);
+            effect = audioEffectsMap.get("AndroidEqualizer");
+        }
         if (effect instanceof Equalizer) {
             try {
                 Equalizer eq = (Equalizer) effect;
@@ -1285,6 +1580,9 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     }
 
     public void dispose() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            unregisterSineAudioDeviceCallback();
+        }
         synchronized (activePlayers) {
             for (Iterator<WeakReference<AudioPlayer>> it = activePlayers.iterator(); it.hasNext();) {
                 AudioPlayer ref = it.next().get();

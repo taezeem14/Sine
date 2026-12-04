@@ -48,9 +48,22 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.paused) {
-      AppLockService.markAppPaused();
+    if (!mounted) return;
+    final player = context.read<PlayerProvider>();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      player.flushPendingPersistence();
+      if (state == AppLifecycleState.paused) {
+        AppLockService.markAppPaused();
+      }
+    } else if (state == AppLifecycleState.detached) {
+      player.flushPendingPersistence();
+      player.stopPlayback();
     } else if (state == AppLifecycleState.resumed) {
+      if (player.eqEnabled) {
+        player.audioHandler.ensureEqualizerSynced(forceRebind: true);
+      }
       if (AppLockService.consumeShouldRelockOnResume()) {
         _checkAppLock();
       }

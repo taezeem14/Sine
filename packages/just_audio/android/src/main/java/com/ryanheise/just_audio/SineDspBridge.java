@@ -23,4 +23,20 @@ public final class SineDspBridge {
             virtualizerStrength
         );
     }
+
+    public static void setNativeDspTuning(
+        boolean bassEnabled,
+        int bassStrength,
+        boolean virtualizerEnabled,
+        int virtualizerStrength,
+        boolean forceRebind
+    ) {
+        AudioPlayer.setSineDspTuning(
+            bassEnabled,
+            bassStrength,
+            virtualizerEnabled,
+            virtualizerStrength,
+            forceRebind
+        );
+    }
 }

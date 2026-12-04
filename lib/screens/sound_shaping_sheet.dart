@@ -292,7 +292,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                 },
                 onChangeEnd: (val) {
                   setState(() => _draggingBassBoost = null);
-                  player.setBassBoost(val);
+                  player.setBassBoost(val, flush: true);
                 },
               ),
               DspEffectSliderRow(
@@ -306,7 +306,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                 },
                 onChangeEnd: (val) {
                   setState(() => _draggingVocalBoost = null);
-                  player.setVocalBoost(val);
+                  player.setVocalBoost(val, flush: true);
                 },
               ),
               DspEffectSliderRow(

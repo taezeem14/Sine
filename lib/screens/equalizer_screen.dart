@@ -445,7 +445,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                 },
                 onChangeEnd: (val) {
                   setState(() => _draggingBass = null);
-                  player.setBassBoost(val);
+                  player.setBassBoost(val, flush: true);
                 },
               ),
               DspEffectSliderRow(
@@ -459,7 +459,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                 },
                 onChangeEnd: (val) {
                   setState(() => _draggingVocal = null);
-                  player.setVocalBoost(val);
+                  player.setVocalBoost(val, flush: true);
                 },
               ),
             ],

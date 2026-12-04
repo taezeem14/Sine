@@ -23,7 +23,7 @@ Future<AudioHandler> initAudioHandler() async {
         androidNotificationChannelId: 'com.taezeem.sine.channel.audio',
         androidNotificationChannelName: 'Sine Playback',
         androidNotificationOngoing: false,
-        androidStopForegroundOnPause: false,
+        androidStopForegroundOnPause: true,
         androidNotificationIcon: 'mipmap/ic_launcher',
       ),
     ).timeout(
@@ -86,6 +86,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   AsyncCallback? _onSkipPrevious;
   AsyncCallback? _onCompleted;
   ValueChanged<Song>? _onPlaybackFailed;
+  VoidCallback? _onStopped;
+  bool _isStopping = false;
 
   /// Guard to prevent ProcessingState.completed from firing _onCompleted
   /// multiple times or prematurely during loading/transitioning
@@ -256,11 +258,13 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     AsyncCallback? onSkipPrevious,
     AsyncCallback? onCompleted,
     ValueChanged<Song>? onPlaybackFailed,
+    VoidCallback? onStopped,
   }) {
     _onSkipNext = onSkipNext;
     _onSkipPrevious = onSkipPrevious;
     _onCompleted = onCompleted;
     _onPlaybackFailed = onPlaybackFailed;
+    _onStopped = onStopped;
   }
 
   void _initAudioStreams() {
@@ -1182,7 +1186,10 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         );
   }
 
-  Future<void> _syncNativeDsp({required bool shouldEnableEq}) async {
+  Future<void> _syncNativeDsp({
+    required bool shouldEnableEq,
+    bool forceRebind = false,
+  }) async {
     if (kIsWeb || !Platform.isAndroid) return;
     try {
       final bassEnabled = shouldEnableEq && _bassBoost > 0.0;
@@ -1194,6 +1201,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         'bassStrength': bassStrength,
         'virtualizerEnabled': virtualizerEnabled,
         'virtualizerStrength': virtualizerStrength,
+        'forceRebind': forceRebind,
       });
     } catch (_) {
       // Ignored safely in unit tests or unsupported desktop/legacy runtimes
@@ -1253,7 +1261,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       }
     } catch (_) {}
 
-    await _syncNativeDsp(shouldEnableEq: shouldEnableEq);
+    await _syncNativeDsp(shouldEnableEq: shouldEnableEq, forceRebind: forceRebind);
 
     // 2. If disabled, push disabled state and recalculate headroom
     if (!shouldEnableEq) {
@@ -1276,7 +1284,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     for (int attempt = 0; attempt < 5; attempt++) {
       try {
         await _equalizer.setEnabled(true);
-        final params = await _equalizer.parameters.timeout(const Duration(seconds: 2));
+        final params = await _equalizer.getLiveParameters().timeout(const Duration(seconds: 2));
         final bands = params.bands;
         final n = bands.length;
         if (n == 0) {
@@ -1571,8 +1579,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   @override
   Future<void> play() async {
-    // Restore hardware DSP equalizer, bass boost, and headroom BEFORE starting non-blocking play
-    await _restorePlaybackParameters();
+    // Restore & verify hardware DSP equalizer, bass boost, and headroom BEFORE starting non-blocking play
+    await _restorePlaybackParameters(forceRebindEq: true);
     _triggerPlayNonBlocking();
     _syncWidget();
   }
@@ -1743,36 +1751,67 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   @override
+  Future<void> onTaskRemoved() async {
+    LogService.i('AudioHandler', 'Task removed from recents — stopping playback and foreground service');
+    await stop();
+    await super.onTaskRemoved();
+  }
+
+  @override
+  Future<void> onNotificationDeleted() async {
+    LogService.i('AudioHandler', 'Media notification dismissed — stopping playback and foreground service');
+    await stop();
+    await super.onNotificationDeleted();
+  }
+
+  @override
   Future<void> stop() async {
-    _currentSong = null;
-    _activeStreamUrl = null;
-    _isSwappingStream = false;
-    _currentTrackActive = false;
-    _completionHandled = true;
-    _isSkippingSponsor = false;
-    _activeSponsorSegments = [];
-    _skippedSegmentKeys.clear();
-    mediaItem.add(null);
-    playbackState.add(
-      playbackState.value.copyWith(
-        controls: [
-          MediaControl.skipToPrevious,
-          MediaControl.play,
-          MediaControl.stop,
-          MediaControl.skipToNext,
-        ],
-        processingState: AudioProcessingState.idle,
-        playing: false,
-      ),
-    );
-    await _player.stop();
-    await super.stop();
-    SineWidgetService.updateWidget(
-      title: 'No Song Playing',
-      artist: 'Tap to open Sine',
-      isPlaying: false,
-      force: true,
-    );
+    if (_isStopping) return;
+    _isStopping = true;
+    try {
+      _playRequestId++;
+      _swapRequestId++;
+      _isReconnecting = false;
+      _lastEqSyncedPlayRequestId = -1;
+      _currentSong = null;
+      _activeStreamUrl = null;
+      _isSwappingStream = false;
+      _currentTrackActive = false;
+      _completionHandled = true;
+      _isSkippingSponsor = false;
+      _activeSponsorSegments = [];
+      _skippedSegmentKeys.clear();
+      _onStopped?.call();
+      mediaItem.add(null);
+      playbackState.add(
+        playbackState.value.copyWith(
+          controls: [
+            MediaControl.skipToPrevious,
+            MediaControl.play,
+            MediaControl.stop,
+            MediaControl.skipToNext,
+          ],
+          processingState: AudioProcessingState.idle,
+          playing: false,
+        ),
+      );
+      try {
+        final session = await AudioSession.instance;
+        await session.setActive(false);
+      } catch (_) {}
+      try {
+        await _player.stop();
+      } catch (_) {}
+      await super.stop();
+      SineWidgetService.updateWidget(
+        title: 'No Song Playing',
+        artist: 'Tap to open Sine',
+        isPlaying: false,
+        force: true,
+      );
+    } finally {
+      _isStopping = false;
+    }
   }
 
 }

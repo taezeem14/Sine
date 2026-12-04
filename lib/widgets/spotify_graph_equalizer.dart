@@ -228,6 +228,7 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
   int? _activeDragBand;
   Offset? _pointerDownPos;
   String? _lastSyncedPreset;
+  int? _lastSyncedEqRevision;
   DateTime _lastHaptic = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastAudioSend = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastTapTime = DateTime.fromMillisecondsSinceEpoch(0);
@@ -303,6 +304,7 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     }
 
     _lastSyncedPreset = presetName;
+    _lastSyncedEqRevision = player.eqRevision;
     _currentGains = List.from(gains);
     _startGains = List.from(gains);
     _targetGains = List.from(gains);
@@ -313,6 +315,7 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     HapticFeedback.selectionClick();
     final player = context.read<PlayerProvider>();
     _lastSyncedPreset = preset.name;
+    _lastSyncedEqRevision = player.eqRevision + 1;
 
     _startGains = List.from(_currentGains);
     _targetGains = List.from(preset.gains);
@@ -331,7 +334,8 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     _graphRevision.value++;
     _lastSyncedPreset = 'Custom';
     final player = context.read<PlayerProvider>();
-    player.setBandGain(bandIndex, 0.0);
+    _lastSyncedEqRevision = player.eqRevision + 1;
+    player.setBandGain(bandIndex, 0.0, flush: true);
   }
 
   void _resetAllBands() {
@@ -341,6 +345,7 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     _targetGains = List.filled(6, 0.0);
     _animController.forward(from: 0.0);
     final player = context.read<PlayerProvider>();
+    _lastSyncedEqRevision = player.eqRevision + 1;
     player.setEqualizerPreset('Flat', presetGains: List.filled(6, 0.0));
   }
 
@@ -398,8 +403,15 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     _pointerDownPos = null;
     _graphRevision.value++;
 
-    if (band != null && gain != null && mounted) {
-      context.read<PlayerProvider>().setBandGain(band, gain);
+    if (mounted) {
+      final player = context.read<PlayerProvider>();
+      if (band != null && gain != null) {
+        _lastSyncedEqRevision = player.eqRevision + 1;
+        player.setBandGain(band, gain, flush: true);
+      } else {
+        _lastSyncedEqRevision = player.eqRevision;
+        player.flushPendingPersistence();
+      }
     }
   }
 
@@ -439,6 +451,7 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     // Surgical selectors: avoid full-tree rebuilds on unrelated playback updates
     final activePreset = context.select<PlayerProvider, String>((p) => p.eqPreset);
     final isEqEnabled = context.select<PlayerProvider, bool>((p) => p.eqEnabled);
+    final eqRevision = context.select<PlayerProvider, int>((p) => p.eqRevision);
     final playerBass = context.select<PlayerProvider, double>((p) => p.bassBoost);
     final playerVocal = context.select<PlayerProvider, double>((p) => p.vocalBoost);
     final playerExciter = context.select<PlayerProvider, double>((p) => p.bassExciterLevel);
@@ -461,7 +474,9 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     final bool accentIsAmberLike = accent.r > 0.78 && accent.g > 0.45 && accent.b < 0.4;
     final liveCurveColor = accentIsAmberLike ? const Color(0xFF00E5FF) : const Color(0xFFFFCA28);
 
-    if (_activeDragBand == null && _lastSyncedPreset != null && _lastSyncedPreset != activePreset) {
+    if (_activeDragBand == null &&
+        ((_lastSyncedEqRevision != null && _lastSyncedEqRevision != eqRevision) ||
+            (_lastSyncedPreset != null && _lastSyncedPreset != activePreset))) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _activeDragBand == null) _syncFromPlayer();
       });

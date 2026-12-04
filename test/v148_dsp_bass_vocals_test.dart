@@ -105,35 +105,35 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  group('v1.4.8 Version Consistency & Release Integrity Suite', () {
-    test('All version references match 1.4.8+48 / v1.4.8', () {
+  group('v1.4.9 Version Consistency & Release Integrity Suite', () {
+    test('All version references match 1.4.9+49 / v1.4.9', () {
       expect(AppConstants.appName, 'Sine');
-      expect(AppConstants.version, '1.4.8');
-      expect(AppConstants.buildNumber, 48);
-      expect(AppConstants.fullVersion, '1.4.8+48');
-      expect(AppConstants.releaseTag, 'v1.4.8');
+      expect(AppConstants.version, '1.4.9');
+      expect(AppConstants.buildNumber, 49);
+      expect(AppConstants.fullVersion, '1.4.9+49');
+      expect(AppConstants.releaseTag, 'v1.4.9');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.4.8+48'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.4.9+49'));
 
       final yml = File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml')
           .readAsStringSync();
-      expect(yml, contains('CurrentVersion: 1.4.8'));
-      expect(yml, contains('CurrentVersionCode: 48'));
+      expect(yml, contains('CurrentVersion: 1.4.9'));
+      expect(yml, contains('CurrentVersionCode: 49'));
 
       expect(
         File('scripts/fetch_cloud_release.py').readAsStringSync(),
-        contains("'v1.4.8'"),
+        contains("'v1.4.9'"),
       );
 
       final readme = File('README.md').readAsStringSync();
-      expect(readme, contains('v1.4.8'));
-      expect(readme, contains('Sine-v1.4.8.apk'));
-      expect(readme, contains('Build%2048'));
+      expect(readme, contains('v1.4.9'));
+      expect(readme, contains('Sine-v1.4.9.apk'));
+      expect(readme, contains('Build%2049'));
 
       final html = File('index.html').readAsStringSync();
-      expect(html, contains('v1.4.8'));
-      expect(html, contains('Sine-v1.4.8.apk'));
-      expect(html, contains('Build 48'));
+      expect(html, contains('v1.4.9'));
+      expect(html, contains('Sine-v1.4.9.apk'));
+      expect(html, contains('Build 49'));
     });
   });
 
