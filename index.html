@@ -38,7 +38,7 @@
       <a href="#" class="brand" aria-label="Sine Home">
         <img src="assets/icon/sine_logo.png" alt="Sine logo" class="brand-icon" width="34" height="34" />
         <span class="brand-name">Sine</span>
-        <span class="version-pill">v1.4.9</span>
+        <span class="version-pill">v1.4.10</span>
       </a>
 
       <nav class="nav-links" aria-label="Primary Navigation">
@@ -58,7 +58,7 @@
           <span id="ghStars" class="github-stars" hidden></span>
         </a>
 
-        <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.9.apk" class="btn btn-primary btn-sm">
+        <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.10.apk" class="btn btn-primary btn-sm">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="7 10 12 15 17 10" />
@@ -88,8 +88,8 @@
       <a href="#install" class="nav-link">Install &amp; Support</a>
     </nav>
     <div class="mobile-drawer-actions">
-      <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.9.apk" class="btn btn-primary">
-        Download Sine-v1.4.9.apk (Universal)
+      <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.10.apk" class="btn btn-primary">
+        Download Sine-v1.4.10.apk (Universal)
       </a>
       <a href="https://github.com/taezeem14/Sine" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
         View Source on GitHub
@@ -108,7 +108,7 @@
         <div class="hero-copy">
           <div class="hero-badge">
             <span class="hero-badge-dot" aria-hidden="true"></span>
-            <span><strong>Sine v1.4.9</strong> · Build 49 · GNU GPL-3.0</span>
+            <span><strong>Sine v1.4.10</strong> · Build 50 · GNU GPL-3.0</span>
           </div>
 
           <h1 class="hero-title">
@@ -121,13 +121,13 @@
           </p>
 
           <div class="hero-cta">
-            <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.9.apk" class="btn btn-accent btn-lg">
+            <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.10.apk" class="btn btn-accent btn-lg">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              <span>Download v1.4.9</span>
+              <span>Download v1.4.10</span>
               <span class="btn-meta">Universal APK</span>
             </a>
 
@@ -170,7 +170,7 @@
 
         <!-- Interactive Live Android Device Showcase -->
         <div class="showcase-wrap">
-          <div class="phone-frame" aria-label="Interactive Sine v1.4.9 Android preview">
+          <div class="phone-frame" aria-label="Interactive Sine v1.4.10 Android preview">
             <div id="phoneScreen" class="phone-screen">
               <div class="phone-aurora" aria-hidden="true">
                 <div class="aurora-orb aurora-orb-1"></div>
@@ -587,7 +587,7 @@
             <thead>
               <tr>
                 <th>Capability</th>
-                <th>Sine v1.4.9 (Open Source)</th>
+                <th>Sine v1.4.10 (Open Source)</th>
                 <th>Typical Freemium Streaming Apps</th>
               </tr>
             </thead>
@@ -644,8 +644,23 @@
         <div class="changelog-list reveal">
           <article class="changelog-item is-latest">
             <div>
-              <div class="changelog-ver">v1.4.9</div>
+              <div class="changelog-ver">v1.4.10</div>
               <span class="changelog-tag">Latest Release</span>
+              <span class="changelog-build">Build 50</span>
+            </div>
+            <div class="changelog-content">
+              <h4>Newer Android (13–16) EQ Playback &amp; System Hardening</h4>
+              <ul>
+                <li>Fixed EQ preventing song playback on Android 13–16 AIDL Audio HALs: deferred eager effect activation until playback starts, protected all native <code>Equalizer</code> / <code>LoudnessEnhancer</code> / <code>BassBoost</code> / deprecated <code>Virtualizer</code> IPC calls, and added automatic <code>TYPE_RENDERER</code> DSP fallback recovery.</li>
+                <li>Bounded DSP parameter synchronization inside <code>SineAudioHandler</code> so slow binder queries never block track startup, while keeping non-disruptive hardware EQ binding on <code>STATE_READY</code>.</li>
+                <li>Fixed Android 12–16 widget cold-launch crashes, bounded widget artwork bitmap decoding, added Android 13+ <code>POST_NOTIFICATIONS</code> onboarding, filtered pending/trashed MediaStore entries with SD-card <code>VOLUME_NAME</code> URI resolution, and unified Android 15/16 edge-to-edge system bars.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="changelog-item">
+            <div>
+              <div class="changelog-ver">v1.4.9</div>
               <span class="changelog-build">Build 49</span>
             </div>
             <div class="changelog-content">
@@ -806,7 +821,7 @@
                 <span class="step-num">1</span>
                 <div>
                   <strong>Download the signed release APK</strong>
-                  <p>Grab <code>Sine-v1.4.9.apk</code> directly from the latest verified GitHub Release.</p>
+                  <p>Grab <code>Sine-v1.4.10.apk</code> directly from the latest verified GitHub Release.</p>
                 </div>
               </div>
               <div class="step-row">
@@ -826,13 +841,13 @@
             </div>
 
             <div class="code-bar">
-              <div><span class="code-prompt">$</span><code>adb install -r Sine-v1.4.9.apk</code></div>
-              <button type="button" class="btn btn-secondary btn-sm" data-copy="adb install -r Sine-v1.4.9.apk" data-copy-label="ADB command copied">Copy</button>
+              <div><span class="code-prompt">$</span><code>adb install -r Sine-v1.4.10.apk</code></div>
+              <button type="button" class="btn btn-secondary btn-sm" data-copy="adb install -r Sine-v1.4.10.apk" data-copy-label="ADB command copied">Copy</button>
             </div>
 
             <div style="margin-top: 20px; display: flex; flex-wrap: wrap; gap: 10px;">
-              <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.9.apk" class="btn btn-primary">
-                Download Sine-v1.4.9.apk
+              <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.10.apk" class="btn btn-primary">
+                Download Sine-v1.4.10.apk
               </a>
               <a href="https://github.com/taezeem14/Sine/issues" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">
                 Report an Issue
@@ -897,7 +912,7 @@
         <div class="brand">
           <img src="assets/icon/sine_logo.png" alt="Sine logo" class="brand-icon" width="28" height="28" />
           <span class="brand-name">Sine</span>
-          <span class="version-pill">v1.4.9 · Build 49</span>
+          <span class="version-pill">v1.4.10 · Build 50</span>
         </div>
         <p class="footer-meta">
           Crafted by Muhammad Taezeem Tariq (@taezeem14) · Released under the GNU General Public License v3.0.

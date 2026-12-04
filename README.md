@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.4.9%20(Build%2049)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.4.10%20(Build%2050)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.4.9)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.9.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.4.10)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.10.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.4.10](#-whats-new-in-v1410)
 - [What's New in v1.4.9](#-whats-new-in-v149)
 - [What's New in v1.4.8](#-whats-new-in-v148)
 - [What's New in v1.4.7](#-whats-new-in-v147)
@@ -77,6 +78,13 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.4.10
+
+### 📱 Newer Android (13 / 14 / 15 / 16) EQ & Playback Compatibility Fixes
+- **Fixed EQ Preventing Song Playback on Android 13–16 AIDL Audio HALs**: Eliminated eager priority-1000 `AudioEffect` activation on unstarted sessions, guarded all `Equalizer` / `LoudnessEnhancer` / `BassBoost` / deprecated `Virtualizer` binder calls in `AudioPlayer.java` & `just_audio.dart`, and added automatic `TYPE_RENDERER` DSP fallback recovery so songs always play cleanly even on strict OEM DSP stacks.
+- **Non-Blocking DSP Restoration**: Bounded Dart DSP parameter sync wait inside `SineAudioHandler` and removed destructive mid-start EQ teardowns on `STATE_READY` so slow HAL queries never block playback start.
+- **Android 12–16 Widget, Scoped Storage & Notifications Hardening**: Fixed cold-start Home Screen widget crashes (`ForegroundServiceStartNotAllowedException`), bounded widget bitmap decoding to prevent OOM, added `POST_NOTIFICATIONS` onboarding on Android 13+, prioritized granular media permissions (`READ_MEDIA_AUDIO`/`READ_MEDIA_VIDEO`) with full sandboxed `MediaStore` export, filtered `IS_PENDING`/`IS_TRASHED` & resolved SD-card `VOLUME_NAME` URIs, and unified Android 15/16 edge-to-edge system bars.
 
 ## 🌟 What's New in v1.4.9
 

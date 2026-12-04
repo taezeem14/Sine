@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
@@ -33,6 +38,32 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _checkAppLock();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(_ensureAndroidNotificationPermissionOnce());
+      }
+    });
+  }
+
+  /// Requests Android 13+ POST_NOTIFICATIONS once after first frame so foreground playback
+  /// controls and download notifications are never silently suppressed on newer OS builds.
+  Future<void> _ensureAndroidNotificationPermissionOnce() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    if (Platform.environment['FLUTTER_TEST'] == 'true') return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      const promptedKey = 'sine_notif_permission_prompted';
+      final alreadyPrompted = prefs.getBool(promptedKey) ?? false;
+      final status = await Permission.notification.status;
+      if (status.isGranted || alreadyPrompted) return;
+      await prefs.setBool(promptedKey, true);
+      AppLockService.suppressNextLifecycleLock();
+      try {
+        await Permission.notification.request();
+      } finally {
+        AppLockService.finishTransientSystemFlow();
+      }
+    } catch (_) {}
   }
 
   Future<void> _checkAppLock() async {

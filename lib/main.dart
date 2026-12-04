@@ -5,19 +5,22 @@ import 'providers/player_provider.dart';
 import 'screens/pulsepipe_shell_screen.dart';
 import 'services/audio_handler.dart';
 import 'services/storage_service.dart';
-import 'theme/ember_theme.dart';
 import 'widgets/performance_hud_overlay.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Set system navigation & status bar transparent for edge-to-edge obsidian immersion
+  // Set system navigation & status bar transparent for uniform Android 11–16 edge-to-edge obsidian immersion
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
+      statusBarBrightness: Brightness.dark,
       statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: EmberColors.obsidianBase,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
       systemNavigationBarIconBrightness: Brightness.light,
+      systemNavigationBarContrastEnforced: false,
     ),
   );
 
@@ -83,10 +86,12 @@ class SineMobileApp extends StatelessWidget {
         builder: (context, themeData, _) => AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
+            statusBarBrightness: Brightness.dark,
             statusBarIconBrightness: Brightness.light,
             systemNavigationBarColor: themeData.scaffoldBackgroundColor,
-            systemNavigationBarDividerColor: EmberColors.outlineVariant.withValues(alpha: 0.25),
+            systemNavigationBarDividerColor: Colors.transparent,
             systemNavigationBarIconBrightness: Brightness.light,
+            systemNavigationBarContrastEnforced: false,
           ),
           child: MaterialApp(
             title: 'Sine',

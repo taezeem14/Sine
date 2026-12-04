@@ -116,31 +116,53 @@ class SineMusicWidgetProvider : AppWidgetProvider() {
         }
 
         private fun loadArtworkBitmap(context: Context, pathOrUrl: String): Bitmap? {
+            var connection: HttpURLConnection? = null
             try {
-                var stream: InputStream? = null
-                if (pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")) {
-                    val connection = URL(pathOrUrl).openConnection() as HttpURLConnection
-                    connection.connectTimeout = 4000
-                    connection.readTimeout = 4000
-                    connection.doInput = true
+                val bytes: ByteArray? = if (pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")) {
+                    connection = (URL(pathOrUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 4000
+                        readTimeout = 4000
+                        doInput = true
+                        instanceFollowRedirects = true
+                    }
                     connection.connect()
-                    stream = connection.inputStream
+                    connection.inputStream?.use { it.readBytes() }
                 } else {
                     val file = File(pathOrUrl)
-                    if (file.exists()) {
-                        stream = file.inputStream()
-                    }
+                    if (file.exists()) file.readBytes() else null
                 }
 
-                if (stream != null) {
-                    val raw = BitmapFactory.decodeStream(stream)
-                    stream.close()
+                if (bytes != null && bytes.isNotEmpty()) {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    var sampleSize = 1
+                    val maxDim = 256
+                    while (bounds.outWidth / sampleSize > maxDim * 2 || bounds.outHeight / sampleSize > maxDim * 2) {
+                        sampleSize *= 2
+                    }
+                    val decodeOpts = BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                    val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
                     if (raw != null) {
                         val scaled = Bitmap.createScaledBitmap(raw, 160, 160, true)
-                        return getRoundedCornerBitmap(scaled, 28f)
+                        if (scaled != raw) {
+                            raw.recycle()
+                        }
+                        val rounded = getRoundedCornerBitmap(scaled, 28f)
+                        if (rounded != scaled) {
+                            scaled.recycle()
+                        }
+                        return rounded
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            } finally {
+                try {
+                    connection?.disconnect()
+                } catch (_: Exception) {}
+            }
             return null
         }
 
@@ -289,35 +311,44 @@ class SineMusicWidgetProvider : AppWidgetProvider() {
                 updateAllWidgets(context, title, artist, isPlaying, artwork)
             }
             ACTION_WIDGET_PLAY_PAUSE -> {
-                sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                val handled = sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
                 val appContext = context.applicationContext ?: context
                 val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 val currentPlaying = prefs.getBoolean(KEY_PLAYING, false)
-                val newPlaying = !currentPlaying
                 val title = prefs.getString(KEY_TITLE, "No Song Playing")
                 val artist = prefs.getString(KEY_ARTIST, "Tap to open Sine")
                 val artwork = prefs.getString(KEY_ARTWORK, null)
-                updateAllWidgets(appContext, title, artist, newPlaying, artwork)
 
-                if (title == "No Song Playing" || title.isNullOrEmpty()) {
-                    try {
-                        val openAppIntent = Intent(appContext, MainActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                        }
-                        appContext.startActivity(openAppIntent)
-                    } catch (_: Exception) {}
+                if (handled) {
+                    updateAllWidgets(appContext, title, artist, !currentPlaying, artwork)
+                } else {
+                    updateAllWidgets(appContext, title, artist, false, artwork)
+                    launchMainActivity(appContext)
                 }
             }
             ACTION_WIDGET_NEXT -> {
-                sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_NEXT)
+                if (!sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_NEXT)) {
+                    launchMainActivity(context.applicationContext ?: context)
+                }
             }
             ACTION_WIDGET_PREV -> {
-                sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                if (!sendMediaKeyEvent(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS)) {
+                    launchMainActivity(context.applicationContext ?: context)
+                }
             }
         }
     }
 
-    private fun sendMediaKeyEvent(context: Context, keyCode: Int) {
+    private fun launchMainActivity(appContext: Context) {
+        try {
+            val openAppIntent = Intent(appContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            appContext.startActivity(openAppIntent)
+        } catch (_: Exception) {}
+    }
+
+    private fun sendMediaKeyEvent(context: Context, keyCode: Int): Boolean {
         val appContext = context.applicationContext ?: context
         try {
             try {
@@ -347,25 +378,35 @@ class SineMusicWidgetProvider : AppWidgetProvider() {
                                         } else {
                                             transportControls.javaClass.getMethod("play").invoke(transportControls)
                                         }
-                                        return
+                                        return true
                                     }
                                     KeyEvent.KEYCODE_MEDIA_NEXT -> {
                                         transportControls.javaClass.getMethod("skipToNext").invoke(transportControls)
-                                        return
+                                        return true
                                     }
                                     KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
                                         transportControls.javaClass.getMethod("skipToPrevious").invoke(transportControls)
-                                        return
+                                        return true
                                     }
                                 }
                             }
                         }
                     }
+                    // AudioService exists on older Android; dispatch media button cleanly
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                        fallbackToMediaButtonReceiver(appContext, keyCode)
+                        return true
+                    }
                 }
             } catch (_: Throwable) {}
 
-            fallbackToMediaButtonReceiver(appContext, keyCode)
+            // On Android 12+ (API 31+), avoid ForegroundServiceStartNotAllowedException when service is dead
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                fallbackToMediaButtonReceiver(appContext, keyCode)
+                return true
+            }
         } catch (_: Exception) {}
+        return false
     }
 
     private fun fallbackToMediaButtonReceiver(appContext: Context, keyCode: Int) {

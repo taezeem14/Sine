@@ -1739,7 +1739,9 @@ class AudioPlayer {
           }
         }
         for (var audioEffect in _audioPipeline._audioEffects) {
-          await audioEffect._activate(platform);
+          try {
+            await audioEffect._activate(platform);
+          } catch (_) {}
           if (checkInterruption()) return inactiveResult(platform);
         }
         if (playing) {
@@ -4377,8 +4379,10 @@ abstract class AudioEffect {
   Future<void> setEnabled(bool enabled) async {
     _enabledSubject.add(enabled);
     if (_active) {
-      await (await _player!._platform).audioEffectSetEnabled(
-          AudioEffectSetEnabledRequest(type: _type, enabled: enabled));
+      try {
+        await (await _player!._platform).audioEffectSetEnabled(
+            AudioEffectSetEnabledRequest(type: _type, enabled: enabled));
+      } catch (_) {}
     }
   }
 
@@ -4409,8 +4413,10 @@ class AndroidLoudnessEnhancer extends AudioEffect with AndroidAudioEffect {
   Future<void> setTargetGain(double targetGain) async {
     _targetGainSubject.add(targetGain);
     if (_active) {
-      await (await _player!._platform).androidLoudnessEnhancerSetTargetGain(
-          AndroidLoudnessEnhancerSetTargetGainRequest(targetGain: targetGain));
+      try {
+        await (await _player!._platform).androidLoudnessEnhancerSetTargetGain(
+            AndroidLoudnessEnhancerSetTargetGainRequest(targetGain: targetGain));
+      } catch (_) {}
     }
   }
 
@@ -4459,15 +4465,19 @@ class AndroidEqualizerBand {
   Future<void> setGain(double gain) async {
     _gainSubject.add(gain);
     if (_player._active) {
-      await (await _player._platform).androidEqualizerBandSetGain(
-          AndroidEqualizerBandSetGainRequest(bandIndex: index, gain: gain));
+      try {
+        await (await _player._platform).androidEqualizerBandSetGain(
+            AndroidEqualizerBandSetGainRequest(bandIndex: index, gain: gain));
+      } catch (_) {}
     }
   }
 
   /// Restores the gain after reactivating.
   Future<void> _restore(AudioPlayerPlatform platform) async {
-    await (platform).androidEqualizerBandSetGain(
-        AndroidEqualizerBandSetGainRequest(bandIndex: index, gain: gain));
+    try {
+      await (platform).androidEqualizerBandSetGain(
+          AndroidEqualizerBandSetGainRequest(bandIndex: index, gain: gain));
+    } catch (_) {}
   }
 
   static AndroidEqualizerBand _fromMessage(
@@ -4538,11 +4548,25 @@ class AndroidEqualizer extends AudioEffect with AndroidAudioEffect {
       }
       _parametersCompleter = Completer<AndroidEqualizerParameters>();
     }
-    final response = await platform
-        .androidEqualizerGetParameters(AndroidEqualizerGetParametersRequest());
-    final receivedParameters =
-        AndroidEqualizerParameters._fromMessage(_player!, response.parameters);
-    _parametersCompleter.complete(receivedParameters);
+    try {
+      final response = await platform
+          .androidEqualizerGetParameters(AndroidEqualizerGetParametersRequest());
+      final receivedParameters =
+          AndroidEqualizerParameters._fromMessage(_player!, response.parameters);
+      if (!_parametersCompleter.isCompleted) {
+        _parametersCompleter.complete(receivedParameters);
+      }
+    } catch (_) {
+      if (!_parametersCompleter.isCompleted) {
+        _parametersCompleter.complete(
+          AndroidEqualizerParameters(
+            minDecibels: -15.0,
+            maxDecibels: 15.0,
+            bands: const [],
+          ),
+        );
+      }
+    }
   }
 
   /// Queries live Equalizer parameters and retries platform lookup if a previous
@@ -4555,12 +4579,26 @@ class AndroidEqualizer extends AudioEffect with AndroidAudioEffect {
       }
       if (_active) {
         _parametersCompleter = Completer<AndroidEqualizerParameters>();
-        final response = await (await _player!._platform)
-            .androidEqualizerGetParameters(AndroidEqualizerGetParametersRequest());
-        final receivedParameters = AndroidEqualizerParameters._fromMessage(
-            _player!, response.parameters);
-        _parametersCompleter.complete(receivedParameters);
-        return receivedParameters;
+        try {
+          final response = await (await _player!._platform)
+              .androidEqualizerGetParameters(AndroidEqualizerGetParametersRequest());
+          final receivedParameters = AndroidEqualizerParameters._fromMessage(
+              _player!, response.parameters);
+          if (!_parametersCompleter.isCompleted) {
+            _parametersCompleter.complete(receivedParameters);
+          }
+          return receivedParameters;
+        } catch (_) {
+          final fallback = AndroidEqualizerParameters(
+            minDecibels: -15.0,
+            maxDecibels: 15.0,
+            bands: const [],
+          );
+          if (!_parametersCompleter.isCompleted) {
+            _parametersCompleter.complete(fallback);
+          }
+          return fallback;
+        }
       }
       return current;
     }

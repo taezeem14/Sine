@@ -419,7 +419,7 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
         }
 
         @Suppress("DEPRECATION")
-        val projection = arrayOf(
+        val projectionList = mutableListOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
@@ -429,6 +429,14 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
             MediaStore.Audio.Media.DISPLAY_NAME,
             MediaStore.Audio.Media.SIZE
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            projectionList.add(MediaStore.MediaColumns.VOLUME_NAME)
+            projectionList.add(MediaStore.MediaColumns.IS_PENDING)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            projectionList.add(MediaStore.MediaColumns.IS_TRASHED)
+        }
+        val projection = projectionList.toTypedArray()
 
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
@@ -442,30 +450,52 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
             val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
             val nameCol = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
             val sizeCol = cursor.getColumnIndex(MediaStore.Audio.Media.SIZE)
+            val volCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
+            } else -1
+            val pendingCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.IS_PENDING)
+            } else -1
+            val trashedCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                cursor.getColumnIndex(MediaStore.MediaColumns.IS_TRASHED)
+            } else -1
 
             while (cursor.moveToNext()) {
                 if (idCol < 0) continue
+                if (pendingCol >= 0 && cursor.getInt(pendingCol) != 0) continue
+                if (trashedCol >= 0 && cursor.getInt(trashedCol) != 0) continue
                 val id = cursor.getLong(idCol)
                 if (!seenIds.add(id)) continue
 
                 val dataPath = if (dataCol >= 0) (cursor.getString(dataCol) ?: "") else ""
-                if (dataPath.startsWith("/system/") || dataPath.contains("/ringtones/", ignoreCase = true) && dataPath.startsWith("/product/")) {
+                if (dataPath.startsWith("/system/") || (dataPath.contains("/ringtones/", ignoreCase = true) && dataPath.startsWith("/product/"))) {
                     continue
                 }
 
                 val sizeBytes = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
                 val durationMs = if (durCol >= 0) cursor.getLong(durCol) else 0L
+                if (sizeBytes <= 0L) continue
 
-                // Skip tiny UI click / notification sound effects (< 4s) or empty 0-byte stubs
+                // Skip tiny UI click / notification sound effects (< 4s) or empty stubs
                 if (durationMs in 1..3999) continue
-                if (durationMs <= 0L && sizeBytes in 1..24576) continue
+                if (durationMs <= 0L && sizeBytes <= 24576L) continue
 
                 val displayName = if (nameCol >= 0) (cursor.getString(nameCol) ?: "") else ""
                 val rawTitle = if (titleCol >= 0) (cursor.getString(titleCol) ?: "") else ""
                 val rawArtist = if (artistCol >= 0) (cursor.getString(artistCol) ?: "") else ""
                 val rawAlbum = if (albumCol >= 0) (cursor.getString(albumCol) ?: "") else ""
 
-                val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id).toString()
+                val baseContentUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && volCol >= 0) {
+                    val volName = cursor.getString(volCol)
+                    if (!volName.isNullOrBlank()) {
+                        MediaStore.Audio.Media.getContentUri(volName)
+                    } else {
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                    }
+                } else {
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+                }
+                val contentUri = ContentUris.withAppendedId(baseContentUri, id).toString()
 
                 results.add(
                     mapOf(

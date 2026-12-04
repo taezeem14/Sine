@@ -82,22 +82,29 @@ class DownloadService {
         if (await Permission.storage.isGranted) return true;
       } catch (_) {}
       try {
-        if (await Permission.audio.isGranted || await Permission.videos.isGranted) {
+        final a = await Permission.audio.status;
+        final v = await Permission.videos.status;
+        if (a.isGranted || a.isLimited || v.isGranted || v.isLimited) {
           return true;
         }
       } catch (_) {}
 
-      // 1. Android <= 12 (API <= 32): standard storage runtime permission
-      try {
-        final storageStatus = await Permission.storage.request();
-        if (storageStatus.isGranted) return true;
-      } catch (_) {}
-
-      // 2. Android 13+ (API 33+) granular media permissions (no jarring All Files Access settings redirect)
+      // 1. Android 13+ (API 33+) granular media permissions first (avoids false storage denial on API 33-36)
       try {
         final audioStatus = await Permission.audio.request();
         final videoStatus = await Permission.videos.request();
-        if (audioStatus.isGranted || videoStatus.isGranted) return true;
+        if (audioStatus.isGranted ||
+            audioStatus.isLimited ||
+            videoStatus.isGranted ||
+            videoStatus.isLimited) {
+          return true;
+        }
+      } catch (_) {}
+
+      // 2. Android <= 12 (API <= 32): standard storage runtime permission fallback
+      try {
+        final storageStatus = await Permission.storage.request();
+        if (storageStatus.isGranted) return true;
       } catch (_) {}
     } catch (e) {
       debugPrint('[DownloadService] Storage permission request error: $e');
@@ -500,7 +507,9 @@ class DownloadService {
       if (!kIsWeb && Platform.isAndroid) {
         final fileName = '${safeBase}_$safeId.${completedFile.path.endsWith('.webm') ? 'webm' : 'm4a'}';
         final mimeType = completedFile.path.endsWith('.webm') ? 'audio/webm' : 'audio/mp4';
-        if (completedFile.path.contains('/Android/data/')) {
+        final isPublicRoot = completedFile.path.startsWith('/storage/emulated/0/Sine-') ||
+            completedFile.path.startsWith('/sdcard/Sine-');
+        if (!isPublicRoot) {
           unawaited(NativeStorageBridge.saveMediaToPublicCollection(
             filePath: completedFile.path,
             fileName: fileName,
@@ -703,7 +712,9 @@ class DownloadService {
         final isWebm = completedFile.path.endsWith('.webm');
         final fileName = '${safeBase}_$safeId.${isWebm ? 'webm' : 'mp4'}';
         final mimeType = isWebm ? 'video/webm' : 'video/mp4';
-        if (completedFile.path.contains('/Android/data/')) {
+        final isPublicRoot = completedFile.path.startsWith('/storage/emulated/0/Sine-') ||
+            completedFile.path.startsWith('/sdcard/Sine-');
+        if (!isPublicRoot) {
           unawaited(NativeStorageBridge.saveMediaToPublicCollection(
             filePath: completedFile.path,
             fileName: fileName,

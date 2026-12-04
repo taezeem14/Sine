@@ -359,14 +359,14 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         if (state.playing && state.processingState == ProcessingState.ready) {
           _currentTrackActive = true;
           _completionHandled = false;
-          // Re-arm hardware equalizer, bass boost, and headroom limiter on the active AudioTrack
+          // Arm hardware equalizer, bass boost, and headroom on the active AudioTrack without forcing teardown
           if (_lastEqSyncedPlayRequestId != _playRequestId) {
             _lastEqSyncedPlayRequestId = _playRequestId;
             final int capturedReqId = _playRequestId;
-            _restorePlaybackParameters(forceRebindEq: true);
+            unawaited(_restorePlaybackParameters(forceRebindEq: false));
             Future<void>.delayed(const Duration(milliseconds: 220), () {
               if (_playRequestId == capturedReqId && _player.playing && _eqEnabled) {
-                _scheduleDspSync(forceRebind: false);
+                unawaited(_scheduleDspSync(forceRebind: false));
               }
             });
           }
@@ -473,7 +473,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           debugPrint('[AudioHandler] Android AudioSessionId bound ($sessionId). Re-applying Equalizer & DSP parameters...');
           // Give ExoPlayer native audio sink a brief window to complete initialization
           await Future<void>.delayed(const Duration(milliseconds: 60));
-          await _restorePlaybackParameters(forceRebindEq: true);
+          await _restorePlaybackParameters(forceRebindEq: false);
         }
       },
       onError: (Object e) {
@@ -1281,15 +1281,16 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       return;
     }
 
-    for (int attempt = 0; attempt < 5; attempt++) {
+    for (int attempt = 0; attempt < 3; attempt++) {
       try {
-        await _equalizer.setEnabled(true);
-        final params = await _equalizer.getLiveParameters().timeout(const Duration(seconds: 2));
+        await _equalizer.setEnabled(true).catchError((_) {});
+        final params = await _equalizer.getLiveParameters().timeout(const Duration(milliseconds: 900));
         final bands = params.bands;
         final n = bands.length;
         if (n == 0) {
-          if (attempt < 4) {
-            await Future<void>.delayed(Duration(milliseconds: 60 * (attempt + 1)));
+          await _updateHeadroomGain();
+          if (attempt < 2) {
+            await Future<void>.delayed(Duration(milliseconds: 70 * (attempt + 1)));
             continue;
           }
           return;
@@ -1328,16 +1329,19 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           );
           final finalGain = clampGain(g);
           _appliedHardwareBandGains[i] = finalGain;
-          await bands[i].setGain(finalGain);
+          try {
+            await bands[i].setGain(finalGain);
+          } catch (_) {}
         }
 
         await _updateHeadroomGain();
         debugPrint('[AudioHandler] Equalizer preset "$activePreset" synced cleanly ($n hardware bands, bass=${(_bassBoost * 100).toInt()}%, vocal=${(_vocalBoost * 100).toInt()}%, session=${_player.androidAudioSessionId}, forceRebind=$forceRebind)');
         return;
       } catch (e) {
-        if (attempt < 4) {
-          await Future<void>.delayed(Duration(milliseconds: 60 * (attempt + 1)));
+        if (attempt < 2) {
+          await Future<void>.delayed(Duration(milliseconds: 70 * (attempt + 1)));
         } else {
+          await _updateHeadroomGain();
           debugPrint('[AudioHandler] _applyDspEffectsNow error: $e');
         }
       }
@@ -1579,10 +1583,10 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   @override
   Future<void> play() async {
-    // Restore & verify hardware DSP equalizer, bass boost, and headroom BEFORE starting non-blocking play
-    await _restorePlaybackParameters(forceRebindEq: true);
+    await _applyCorePlaybackParams();
     _triggerPlayNonBlocking();
     _syncWidget();
+    unawaited(_restorePlaybackParameters(forceRebindEq: true));
   }
 
   @override
@@ -1730,8 +1734,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     playbackState.add(playbackState.value.copyWith(repeatMode: serviceMode));
   }
 
-  /// Re-applies active speed, loop, and DSP audio effects when a new audio source prepares
-  Future<void> _restorePlaybackParameters({bool forceRebindEq = false}) async {
+  Future<void> _applyCorePlaybackParams() async {
     try {
       if (_activeSpeed != 1.0) {
         await _player.setSpeed(_activeSpeed).catchError((_) {});
@@ -1747,7 +1750,16 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         await _player.setLoopMode(LoopMode.off).catchError((_) {});
       }
     } catch (_) {}
-    await _scheduleDspSync(forceRebind: forceRebindEq);
+  }
+
+  /// Re-applies active speed, loop, and DSP audio effects when a new audio source prepares
+  /// while bounding DSP IPC wait so slow Android AudioEffect binder calls never stall playback.
+  Future<void> _restorePlaybackParameters({bool forceRebindEq = false}) async {
+    await _applyCorePlaybackParams();
+    try {
+      await _scheduleDspSync(forceRebind: forceRebindEq)
+          .timeout(const Duration(milliseconds: 220), onTimeout: () {});
+    } catch (_) {}
   }
 
   @override
