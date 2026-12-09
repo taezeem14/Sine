@@ -49,6 +49,12 @@ class SmartRadioService {
     RegExp(r'\b(?:parody|meme\s*compilation)\b', caseSensitive: false),
   ];
 
+  static bool _isNoiseTrack(Song s) {
+    final secs = s.duration.inSeconds;
+    if (secs > 0 && (secs < 25 || secs > 600)) return true;
+    return _isNoise(s.title);
+  }
+
   /// Normalize string for title deduplication
   static String _normalizeTitle(String title) {
     return title
@@ -287,6 +293,7 @@ class SmartRadioService {
   // --- Internal Helpers ---
 
   static bool _isNoise(String title) {
+    if (YouTubeImporterService.isCompilationOrCountdownTitle(title)) return true;
     for (final reg in _noiseFilters) {
       if (reg.hasMatch(title)) return true;
     }
@@ -297,11 +304,11 @@ class SmartRadioService {
   static Future<List<Song>> _fetchArtistTopTracks(String artist, Set<String> seenIds) async {
     if (artist.isEmpty || artist == 'Unknown Artist') return [];
     try {
-      final query = '$artist greatest hits top songs';
+      final query = '$artist popular songs official audio';
       final results = await YouTubeImporterService.searchYouTube(query, limit: 15);
       return results.where((s) {
         final id = s.id.replaceFirst('yt_', '');
-        if (seenIds.contains(id) || _isNoise(s.title)) return false;
+        if (seenIds.contains(id) || _isNoiseTrack(s)) return false;
         seenIds.add(id);
         return true;
       }).toList();
@@ -313,11 +320,11 @@ class SmartRadioService {
   /// Fetches related / peer artist tracks
   static Future<List<Song>> _fetchPeerArtistTracks(Song seedSong, Set<String> seenIds) async {
     try {
-      final query = '${seedSong.artist} similar artists playlist';
+      final query = '${seedSong.artist} similar artists mix';
       final results = await YouTubeImporterService.searchYouTube(query, limit: 20);
       return results.where((s) {
         final id = s.id.replaceFirst('yt_', '');
-        if (seenIds.contains(id) || _isNoise(s.title)) return false;
+        if (seenIds.contains(id) || _isNoiseTrack(s)) return false;
         seenIds.add(id);
         return true;
       }).toList();
@@ -331,13 +338,13 @@ class SmartRadioService {
     final cleanT = song.title.replaceAll(RegExp(r'[\(\[\{].*?[\)\]\}]'), '').trim();
     final query = (song.artist.isNotEmpty && song.artist != 'Unknown Artist')
         ? '$cleanT ${song.artist} songs'
-        : '$cleanT music playlist';
+        : '$cleanT music track';
 
     try {
       final results = await YouTubeImporterService.searchYouTube(query, limit: limit + 5);
       return results.where((s) {
         final id = s.id.replaceFirst('yt_', '');
-        if (seenIds.contains(id) || s.id == song.id || _isNoise(s.title)) return false;
+        if (seenIds.contains(id) || s.id == song.id || _isNoiseTrack(s)) return false;
         seenIds.add(id);
         return true;
       }).take(limit).toList();

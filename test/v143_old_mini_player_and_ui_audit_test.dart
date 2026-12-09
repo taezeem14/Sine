@@ -19,8 +19,8 @@ void main() {
         allOf(matches(RegExp(r'CurrentVersion:\s*1\.\d+\.\d+')), matches(RegExp(r'CurrentVersionCode:\s*\d+'))),
       );
       expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), matches(RegExp(r"'v1\.\d+\.\d+'")));
-      expect(File('README.md').readAsStringSync(), allOf(contains('v1.4.'), contains('Sine-v1.4.')));
-      expect(File('index.html').readAsStringSync(), allOf(contains('v1.4.'), contains('Sine-v1.4.')));
+      expect(File('README.md').readAsStringSync(), allOf(matches(RegExp(r'v1\.\d+\.')), matches(RegExp(r'Sine-v1\.\d+\.'))));
+      expect(File('index.html').readAsStringSync(), allOf(matches(RegExp(r'v1\.\d+\.')), matches(RegExp(r'Sine-v1\.\d+\.'))));
     });
   });
 

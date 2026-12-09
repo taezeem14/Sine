@@ -130,7 +130,7 @@ class LyricsService {
   static bool isTempoModified(String title, [String? artist]) {
     final combined = '$title ${artist ?? ''}'.toLowerCase();
     final regex = RegExp(
-      r'\b(slowed(\s*(down|and|\+|&)?\s*reverb)?|reverb|sped\s*up|speed\s*up|speedup|nightcore|daycore|pitched(\s*(up|down))?|fast\s*(version|song|audio)?|slow\s*(version|song|audio)?|chopped(\s*(&|and)?\s*screwed)?|8d(\s*audio)?|16d|bass\s*boost(ed)?)\b',
+      r'\b(slowed(\s*(?:down|and|\+|&)?\s*reverb)?|reverb\s*(?:version|mix|edit)|(?:and|\+|with|w\/)\s*reverb|sped\s*up|speed\s*up|speedup|nightcore|daycore|pitched\s*(?:up|down)|fast\s*(?:version|song|audio)|slow\s*(?:version|song|audio)|chopped(?:\s*(?:&|and)?\s*screwed)?|8d\s*audio|16d\s*audio|bass\s*boost(?:ed)?\s*(?:mix|version|edition))\b|[\(\[\{【]\s*reverb\s*[\)\]\}】]',
       caseSensitive: false,
     );
     return regex.hasMatch(combined);
@@ -211,7 +211,8 @@ class LyricsService {
       candidates.add(QueryCandidate(title: t, artist: a, searchString: searchStr));
     }
 
-    final delimiterMatch = RegExp(r'[\s\u3000]*[-–—―:|\/／－〜～~][\s\u3000]*').firstMatch(cleanedT);
+    // Only split on spaced separators (or fullwidth CJK dividers) so hyphenated titles like "Anti-Hero" or "AC/DC" stay intact.
+    final delimiterMatch = RegExp(r'(?:\s+[-–—―|/]\s+|\s*[:：｜／－〜～]\s*)').firstMatch(cleanedT);
     if (delimiterMatch != null) {
       final partA = cleanedT.substring(0, delimiterMatch.start).trim();
       final partB = cleanedT.substring(delimiterMatch.end).trim();
@@ -507,9 +508,32 @@ class LyricsService {
         if (searchResp.statusCode == 200) {
           final decodedList = jsonDecode(searchResp.body);
           if (decodedList is List && decodedList.isNotEmpty) {
-            for (final rawItem in decodedList) {
-              if (rawItem is! Map) continue;
-              final item = Map<String, dynamic>.from(rawItem);
+            final mapItems = decodedList
+                .whereType<Map>()
+                .map((raw) => Map<String, dynamic>.from(raw))
+                .toList();
+
+            // Prefer duration-matched candidates when trackDuration is known (within 12s).
+            if (trackDuration != null && trackDuration.inSeconds >= 20) {
+              final targetSec = trackDuration.inSeconds;
+              mapItems.sort((a, b) {
+                final durA = (a['duration'] as num?)?.toDouble();
+                final durB = (b['duration'] as num?)?.toDouble();
+                final diffA = durA != null ? (durA - targetSec).abs() : 9999.0;
+                final diffB = durB != null ? (durB - targetSec).abs() : 9999.0;
+                return diffA.compareTo(diffB);
+              });
+            }
+
+            final durationMatching = (trackDuration != null && trackDuration.inSeconds >= 20)
+                ? mapItems.where((item) {
+                    final dur = (item['duration'] as num?)?.toDouble();
+                    return dur == null || (dur - trackDuration.inSeconds).abs() <= 12;
+                  }).toList()
+                : mapItems;
+            final rankedItems = durationMatching.isNotEmpty ? durationMatching : mapItems;
+
+            for (final item in rankedItems) {
               final syncedStr = item['syncedLyrics'] as String?;
               if (syncedStr != null && syncedStr.trim().isNotEmpty) {
                 final syncedLines = parseLrc(syncedStr);
@@ -529,9 +553,7 @@ class LyricsService {
 
             // Save first plain lyric candidate as fallback without prematurely halting search for synced lyrics
             if (fallbackPlainResult == null) {
-              for (final rawItem in decodedList) {
-                if (rawItem is! Map) continue;
-                final item = Map<String, dynamic>.from(rawItem);
+              for (final item in rankedItems) {
                 final plainStr = item['plainLyrics'] as String?;
                 if (plainStr != null && plainStr.trim().isNotEmpty) {
                   fallbackPlainResult = LyricsResult(
@@ -681,7 +703,8 @@ class LyricsService {
   }) async {
     if (lines.isEmpty) return lines;
 
-    final cacheKey = 'trans_${targetLang}_${lines.first.text.hashCode}_${lines.length}';
+    final contentHash = Object.hashAll(lines.map((l) => l.text));
+    final cacheKey = 'trans_${targetLang}_${contentHash}_${lines.length}';
     if (_translatedCache.containsKey(cacheKey)) {
       return _translatedCache[cacheKey]!;
     }
@@ -729,7 +752,8 @@ class LyricsService {
   static Future<List<LyricLine>> romanizeLyrics(List<LyricLine> lines) async {
     if (lines.isEmpty) return lines;
 
-    final cacheKey = 'rom_${lines.first.text.hashCode}_${lines.length}';
+    final contentHash = Object.hashAll(lines.map((l) => l.text));
+    final cacheKey = 'rom_${contentHash}_${lines.length}';
     if (_translatedCache.containsKey(cacheKey)) {
       return _translatedCache[cacheKey]!;
     }

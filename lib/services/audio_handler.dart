@@ -101,6 +101,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   double _bassBoost = 0.0;
   double _vocalBoost = 0.0;
   String _currentPreset = 'Flat';
+  String? _isolationDspMode;
   static const MethodChannel _dspChannel = MethodChannel('com.taezeem.spotify_newpipe/dsp');
   final Map<int, double> _userCustomBandGains = {0: 0.0, 1: 0.0, 2: 0.0, 3: 0.0, 4: 0.0, 5: 0.0};
   final Map<int, double> _appliedHardwareBandGains = {};
@@ -142,6 +143,12 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     'Accept': '*/*',
   };
 
+  static Map<String, String>? _headersForPlaybackUrl(String url, bool isYouTubeStream) {
+    final matched = YouTubeImporterService.headersForStreamUrl(url);
+    if (matched != null) return matched;
+    return isYouTubeStream ? _youtubeHeaders : null;
+  }
+
   Duration _lastKnownPosition = Duration.zero;
   bool _isReconnecting = false;
   int _consecutiveReconnectAttempts = 0;
@@ -170,8 +177,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         androidLoadControl: AndroidLoadControl(
           minBufferDuration: Duration(seconds: 15),
           maxBufferDuration: Duration(seconds: 45),
-          bufferForPlaybackDuration: Duration(milliseconds: 1200),
-          bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2000),
+          bufferForPlaybackDuration: Duration(milliseconds: 750),
+          bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 1800),
           backBufferDuration: Duration(seconds: 10),
         ),
         darwinLoadControl: DarwinLoadControl(
@@ -416,8 +423,15 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           final remaining = total - pos;
           if (remaining <= Duration(seconds: _crossfadeSeconds) && remaining > Duration.zero) {
             final fadeMultiplier = (remaining.inMilliseconds / (_crossfadeSeconds * 1000.0)).clamp(0.05, 1.0);
-            setSleepFadeMultiplier(fadeMultiplier);
+            _crossfadeFadeMultiplier = fadeMultiplier;
+            _updateHeadroomGain();
+          } else if (_crossfadeFadeMultiplier < 1.0) {
+            _crossfadeFadeMultiplier = 1.0;
+            _updateHeadroomGain();
           }
+        } else if (_crossfadeFadeMultiplier < 1.0) {
+          _crossfadeFadeMultiplier = 1.0;
+          _updateHeadroomGain();
         }
         if (_activeSponsorSegments.isNotEmpty && !_isSkippingSponsor) {
           final currentSec = pos.inMilliseconds / 1000.0;
@@ -608,6 +622,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     // Reset flags immediately BEFORE touching ExoPlayer so state transitions during stop() cannot fire _onCompleted
     _currentTrackActive = false;
     _completionHandled = true;
+    _crossfadeFadeMultiplier = 1.0;
+    _isolationDspMode = null;
     _currentSong = song;
     _activeSponsorSegments = [];
     _isSkippingSponsor = false;
@@ -737,7 +753,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           _activeStreamUrl = url;
           await _player.setUrl(
             url,
-            headers: isYouTubeStream ? _youtubeHeaders : null,
+            headers: _headersForPlaybackUrl(url, isYouTubeStream),
             initialPosition: Duration.zero,
             preload: true,
           ).timeout(const Duration(seconds: 6));
@@ -799,7 +815,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
               _activeStreamUrl = url;
               await _player.setUrl(
                 url,
-                headers: isYouTubeStream ? _youtubeHeaders : null,
+                headers: _headersForPlaybackUrl(url, isYouTubeStream),
                 initialPosition: Duration.zero,
                 preload: true,
               ).timeout(const Duration(seconds: 6));
@@ -965,14 +981,14 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     final bool isPitchOrSpeedShifted =
         (_activeSpeed - 1.0).abs() > 0.005 || (_activePitch - 1.0).abs() > 0.005;
 
-    // Gentle transparent headroom (-0.5 dB = 0.94x) when pitch/speed is shifted
-    // to preserve dynamics, loud punch, and audible hardware EQ filtering without clipping.
-    final double pitchSpeedHeadroom = isPitchOrSpeedShifted ? 0.94 : 1.0;
+    // PreSonicHeadroomAudioProcessor provides -3.1 dB headroom before Sonic WSOLA/PICOLA;
+    // apply only a minimal post-Sonic safety cushion (-0.35 dB = 0.96x) here to avoid double-quieting.
+    final double pitchSpeedHeadroom = isPitchOrSpeedShifted ? 0.96 : 1.0;
 
     if (!_clippingProtectionEnabled) {
       _headroomAttenuation = pitchSpeedHeadroom;
       if (!_isDucked) {
-        final vol = (_masterVolume * _headroomAttenuation * _normalizationGain * _sleepFadeMultiplier).clamp(0.0, 1.0);
+        final vol = (_masterVolume * _headroomAttenuation * _normalizationGain * _sleepFadeMultiplier * _crossfadeFadeMultiplier).clamp(0.0, 1.0);
         await _player.setVolume(vol).catchError((_) {});
       }
       return;
@@ -1020,7 +1036,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
     if (!_isDucked) {
       try {
-        final targetVol = (_masterVolume * _headroomAttenuation * _normalizationGain * _sleepFadeMultiplier).clamp(0.0, 1.0);
+        final targetVol = (_masterVolume * _headroomAttenuation * _normalizationGain * _sleepFadeMultiplier * _crossfadeFadeMultiplier).clamp(0.0, 1.0);
         await _player.setVolume(targetVol).catchError((_) {});
       } catch (_) {}
     }
@@ -1192,8 +1208,11 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }) async {
     if (kIsWeb || !Platform.isAndroid) return;
     try {
+      final bool isPitchOrSpeedShifted =
+          (_activeSpeed - 1.0).abs() > 0.005 || (_activePitch - 1.0).abs() > 0.005;
       final bassEnabled = shouldEnableEq && _bassBoost > 0.0;
-      final bassStrength = bassEnabled ? (_bassBoost * 850.0).round().clamp(0, 1000) : 0;
+      final double bassScale = isPitchOrSpeedShifted ? 620.0 : 850.0;
+      final bassStrength = bassEnabled ? (_bassBoost * bassScale).round().clamp(0, 1000) : 0;
       final virtualizerEnabled = shouldEnableEq && _spatializer > 0.0;
       final virtualizerStrength = virtualizerEnabled ? (_spatializer * 750.0).round().clamp(0, 1000) : 0;
       await _dspChannel.invokeMethod('configureNativeDsp', {
@@ -1241,17 +1260,20 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   Future<void> _applyDspEffectsNow({required bool forceRebind}) async {
-    final bool shouldEnableEq = _eqEnabled &&
-        _currentPreset != 'Vocals Only' &&
-        _currentPreset != 'Instruments Only';
+    final bool isIsolationDsp = _isolationDspMode != null;
+    final bool shouldEnableEq = isIsolationDsp ||
+        (_eqEnabled &&
+            _currentPreset != 'Vocals Only' &&
+            _currentPreset != 'Instruments Only');
 
     // 1. Update LoudnessEnhancer (just_audio 0.10.x takes true dB, converted *100 to millibels)
+    // Bypass positive LoudnessEnhancer limiter gain during pitch/speed shifts or DSP isolation so transients stay crisp.
     try {
       final bool isPitchOrSpeedShifted =
           (_activeSpeed - 1.0).abs() > 0.005 || (_activePitch - 1.0).abs() > 0.005;
-      if ((_bassBoost > 0.0 || _vocalBoost > 0.0) && shouldEnableEq) {
-        final targetGain = isPitchOrSpeedShifted ? (_bassBoost * 2.5) : (_bassBoost * 3.5);
-        final vocalLoudness = isPitchOrSpeedShifted ? (_vocalBoost * 0.8) : (_vocalBoost * 1.4);
+      if (!isIsolationDsp && !isPitchOrSpeedShifted && (_bassBoost > 0.0 || _vocalBoost > 0.0) && shouldEnableEq) {
+        final targetGain = _bassBoost * 3.5;
+        final vocalLoudness = _vocalBoost * 1.4;
         final effectiveGain = math.min(4.2, targetGain + vocalLoudness);
         await _loudnessEnhancer.setEnabled(true).catchError((_) {});
         await _loudnessEnhancer.setTargetGain(effectiveGain).catchError((_) {});
@@ -1261,7 +1283,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       }
     } catch (_) {}
 
-    await _syncNativeDsp(shouldEnableEq: shouldEnableEq, forceRebind: forceRebind);
+    await _syncNativeDsp(shouldEnableEq: shouldEnableEq && !isIsolationDsp, forceRebind: forceRebind);
 
     // 2. If disabled, push disabled state and recalculate headroom
     if (!shouldEnableEq) {
@@ -1301,13 +1323,19 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         double clampGain(double g) => g.clamp(minDb, maxDb);
 
         // Read live state fields rather than a stale closure parameter
-        final activePreset = _currentPreset;
-        final lowerPreset = activePreset.toLowerCase().trim();
+        final activePreset = _isolationDspMode != null
+            ? (_isolationDspMode == 'vocals' ? 'DSP Vocal Focus' : 'DSP Karaoke Filter')
+            : _currentPreset;
+        final lowerPreset = _currentPreset.toLowerCase().trim();
 
         final List<double> sixBandTarget;
-        if (_spotifyPresetMap.containsKey(lowerPreset)) {
+        if (_isolationDspMode == 'vocals') {
+          sixBandTarget = const [-5.5, -2.5, 4.5, 5.5, 4.0, -3.5];
+        } else if (_isolationDspMode == 'karaoke') {
+          sixBandTarget = const [2.5, 0.5, -5.0, -6.0, 2.0, 3.0];
+        } else if (_spotifyPresetMap.containsKey(lowerPreset)) {
           sixBandTarget = _spotifyPresetMap[lowerPreset]!;
-        } else if (activePreset == 'Custom') {
+        } else if (_currentPreset == 'Custom') {
           sixBandTarget = List<double>.generate(6, (idx) => _userCustomBandGains[idx] ?? 0.0);
         } else {
           sixBandTarget = const [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
@@ -1322,10 +1350,10 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           final g = computeHardwareTargetGain(
             hwFreq,
             sixBandTarget,
-            bassBoost: _bassBoost,
-            vocalBoost: _vocalBoost,
-            bassExciter: _bassExciter,
-            spatializer: _spatializer,
+            bassBoost: isIsolationDsp ? 0.0 : _bassBoost,
+            vocalBoost: isIsolationDsp ? 0.0 : _vocalBoost,
+            bassExciter: isIsolationDsp ? 0.0 : _bassExciter,
+            spatializer: isIsolationDsp ? 0.0 : _spatializer,
           );
           final finalGain = clampGain(g);
           _appliedHardwareBandGains[i] = finalGain;
@@ -1349,9 +1377,17 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
 
-  /// Legacy stub: removed DSP filter hack
+  /// Parametric Hardware DSP fallback when AI neural stems & YouTube studio stems are unavailable.
   Future<void> applyIsolationFilter({required bool vocalsOnly}) async {
-    // No-op: Removed DSP filter manipulation
+    _isolationDspMode = vocalsOnly ? 'vocals' : 'karaoke';
+    await _scheduleDspSync(forceRebind: false);
+  }
+
+  /// Clears parametric isolation EQ override and restores user's configured equalizer curve.
+  Future<void> clearIsolationFilter() async {
+    if (_isolationDspMode == null) return;
+    _isolationDspMode = null;
+    await _scheduleDspSync(forceRebind: false);
   }
 
   /// Seamlessly swaps the active audio stream to [newStreamUrl] (e.g. between Original,
@@ -1448,7 +1484,6 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     for (final candidateUrl in candidateUrls) {
       if (currentRequestId != _swapRequestId) {
         debugPrint('[AudioHandler] swapAudioStream #$currentRequestId superseded by #$_swapRequestId');
-        _isSwappingStream = false;
         return false;
       }
 
@@ -1460,7 +1495,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
         final isYouTubeStream = candidateUrl.contains('googlevideo.com') ||
             candidateUrl.contains('youtube.com');
-        final headers = isYouTubeStream ? _youtubeHeaders : _proxyHeaders;
+        final headers = _headersForPlaybackUrl(candidateUrl, isYouTubeStream) ??
+            (isLocalFile ? null : _proxyHeaders);
 
         // 3. Switch audio source directly without calling _player.stop()
         if (isLocalFile) {
@@ -1471,12 +1507,22 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             preload: true,
           ).timeout(const Duration(seconds: 10));
         } else {
-          await _player.setUrl(
-            candidateUrl,
-            headers: headers,
-            initialPosition: targetPosition,
-            preload: true,
-          ).timeout(const Duration(seconds: 10));
+          try {
+            await _player.setUrl(
+              candidateUrl,
+              headers: headers,
+              initialPosition: targetPosition,
+              preload: true,
+            ).timeout(const Duration(seconds: 10));
+          } catch (firstErr) {
+            if (!isYouTubeStream || headers == null) rethrow;
+            await _player.setUrl(
+              candidateUrl,
+              headers: null,
+              initialPosition: targetPosition,
+              preload: true,
+            ).timeout(const Duration(seconds: 8));
+          }
         }
 
         successfulUrl = candidateUrl;
@@ -1541,9 +1587,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             preload: true,
           ).timeout(const Duration(seconds: 8));
         } else {
-          final recHeaders = (recoveryUrl.contains('googlevideo.com') || recoveryUrl.contains('youtube.com'))
-              ? _youtubeHeaders
-              : _proxyHeaders;
+          final isRecYt = recoveryUrl.contains('googlevideo.com') || recoveryUrl.contains('youtube.com');
+          final recHeaders = _headersForPlaybackUrl(recoveryUrl, isRecYt) ?? _proxyHeaders;
           await _player.setUrl(
             recoveryUrl,
             headers: recHeaders,
@@ -1610,6 +1655,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   double _activePitch = 1.0;
   double _normalizationGain = 1.0;
   double _sleepFadeMultiplier = 1.0;
+  double _crossfadeFadeMultiplier = 1.0;
 
   double get activePitch => _activePitch;
   double get normalizationGain => _normalizationGain;
@@ -1686,6 +1732,10 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> setCrossfadeSeconds(int seconds) async {
     _crossfadeSeconds = seconds.clamp(0, 12);
+    if (_crossfadeSeconds == 0 && _crossfadeFadeMultiplier < 1.0) {
+      _crossfadeFadeMultiplier = 1.0;
+      await _updateHeadroomGain();
+    }
   }
 
   Future<void> setGaplessPlayback(bool enabled) async {
@@ -1736,12 +1786,8 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   Future<void> _applyCorePlaybackParams() async {
     try {
-      if (_activeSpeed != 1.0) {
-        await _player.setSpeed(_activeSpeed).catchError((_) {});
-      }
-      if (_activePitch != 1.0) {
-        await _player.setPitch(_activePitch).catchError((_) {});
-      }
+      await _player.setSpeed(_activeSpeed).catchError((_) {});
+      await _player.setPitch(_activePitch).catchError((_) {});
     } catch (_) {}
     try {
       if (_activeRepeatMode == 'one') {
@@ -1790,6 +1836,10 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       _isSwappingStream = false;
       _currentTrackActive = false;
       _completionHandled = true;
+      _crossfadeFadeMultiplier = 1.0;
+      _sleepFadeMultiplier = 1.0;
+      _isolationDspMode = null;
+      await _updateHeadroomGain();
       _isSkippingSponsor = false;
       _activeSponsorSegments = [];
       _skippedSegmentKeys.clear();

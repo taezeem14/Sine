@@ -72,7 +72,7 @@ class PerformanceHudOverlay extends StatelessWidget {
                                   color: fpsColor,
                                   fontSize: 12,
                                   fontWeight: FontWeight.w900,
-                                  fontFamily: 'monospace',
+                                  fontFamily: EmberTheme.monoFontFamily,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -81,7 +81,7 @@ class PerformanceHudOverlay extends StatelessWidget {
                                 style: const TextStyle(
                                   color: EmberColors.textMuted,
                                   fontSize: 10,
-                                  fontFamily: 'monospace',
+                                  fontFamily: EmberTheme.monoFontFamily,
                                 ),
                               ),
                             ],
@@ -95,7 +95,7 @@ class PerformanceHudOverlay extends StatelessWidget {
                                 style: const TextStyle(
                                   color: EmberColors.textSecondary,
                                   fontSize: 9,
-                                  fontFamily: 'monospace',
+                                  fontFamily: EmberTheme.monoFontFamily,
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -104,7 +104,7 @@ class PerformanceHudOverlay extends StatelessWidget {
                                 style: const TextStyle(
                                   color: EmberColors.textSecondary,
                                   fontSize: 9,
-                                  fontFamily: 'monospace',
+                                  fontFamily: EmberTheme.monoFontFamily,
                                 ),
                               ),
                               if (snap.droppedFrames > 0) ...[
@@ -115,7 +115,7 @@ class PerformanceHudOverlay extends StatelessWidget {
                                     color: isJankHigh ? EmberColors.error : EmberColors.textMuted,
                                     fontSize: 9,
                                     fontWeight: FontWeight.bold,
-                                    fontFamily: 'monospace',
+                                    fontFamily: EmberTheme.monoFontFamily,
                                   ),
                                 ),
                               ],

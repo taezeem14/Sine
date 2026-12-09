@@ -66,13 +66,20 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
     final player = context.read<PlayerProvider>();
 
     try {
-      // 1. Sine Scannable Playlist URI: sine://playlist?id=...&title=...&ytId=...&tracks=...
+      // 1. Sine Scannable Playlist URI: sine://playlist?id=...&title=...&ytId=...&mix=...&tracks=...
       if (rawCode.startsWith('sine://playlist')) {
         final uri = Uri.parse(rawCode);
         final playlistId = uri.queryParameters['id'] ?? 'pl_${DateTime.now().millisecondsSinceEpoch}';
         final title = uri.queryParameters['title'] ?? 'Scanned Playlist';
         final ytId = uri.queryParameters['ytId'] ?? '';
         final tracksParam = uri.queryParameters['tracks'] ?? '';
+        final bool isMix = uri.queryParameters['mix'] == '1' ||
+            playlistId.startsWith('yt_mix_') ||
+            playlistId.startsWith('RD') ||
+            ytId.startsWith('RD');
+        String? continuationToken;
+        String? nextVideoId;
+        String? nextParams;
 
         List<Song> songs = [];
         if (tracksParam.isNotEmpty) {
@@ -104,11 +111,24 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
           final result = await YouTubeImporterService.importFromUrl('https://www.youtube.com/playlist?list=$ytId');
           if (result.playlist != null && result.playlist!.songs.isNotEmpty) {
             songs = result.playlist!.songs;
+            continuationToken = result.playlist!.continuationToken;
+            nextVideoId = result.playlist!.nextVideoId;
+            nextParams = result.playlist!.nextParams;
           }
         }
 
         if (mounted) {
-          _showScannedPlaylistSheet(context, player, title, playlistId, songs);
+          _showScannedPlaylistSheet(
+            context,
+            player,
+            title,
+            playlistId,
+            songs,
+            isMix: isMix,
+            continuationToken: continuationToken,
+            nextVideoId: nextVideoId,
+            nextParams: nextParams,
+          );
         }
         return;
       }
@@ -151,7 +171,17 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
         if (importResult.playlist != null && importResult.playlist!.songs.isNotEmpty) {
           final pl = importResult.playlist!;
           if (mounted) {
-            _showScannedPlaylistSheet(context, player, pl.title, pl.id, pl.songs);
+            _showScannedPlaylistSheet(
+              context,
+              player,
+              pl.title,
+              pl.id,
+              pl.songs,
+              isMix: pl.isInfiniteMix,
+              continuationToken: pl.continuationToken,
+              nextVideoId: pl.nextVideoId,
+              nextParams: pl.nextParams,
+            );
           }
           return;
         }
@@ -366,8 +396,12 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
     PlayerProvider player,
     String title,
     String playlistId,
-    List<Song> songs,
-  ) {
+    List<Song> songs, {
+    bool isMix = false,
+    String? continuationToken,
+    String? nextVideoId,
+    String? nextParams,
+  }) {
     final accent = Theme.of(context).colorScheme.primary;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
@@ -379,6 +413,10 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
       songs: songs,
       createdAt: DateTime.now(),
       coverUrl: songs.isNotEmpty ? songs.first.artworkUrl : null,
+      continuationToken: continuationToken,
+      nextVideoId: nextVideoId,
+      nextParams: nextParams,
+      isMix: isMix,
     );
 
     showModalBottomSheet(
@@ -449,7 +487,9 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${playlist.songs.length} tracks • Sine Playlist',
+                          playlist.isInfiniteMix
+                              ? '${playlist.songs.length}+ tracks • YouTube Mix (Infinite)'
+                              : '${playlist.songs.length} tracks • Sine Playlist',
                           style: const TextStyle(color: EmberColors.textMuted, fontSize: 13),
                         ),
                       ],
@@ -462,7 +502,7 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      'SINE QR',
+                      playlist.isInfiniteMix ? 'MIX QR' : 'SINE QR',
                       style: TextStyle(
                         color: accent,
                         fontSize: 10,

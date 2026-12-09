@@ -113,20 +113,20 @@ void main() {
       expect(sheetCode, isNot(contains('1-Tap Acoustic Presets')));
     });
 
-    test('PlayerProvider acoustic preset neutral behavior', () {
+    test('PlayerProvider acoustic preset supports slowed/nightcore curves with clean pitch+speed sync', () {
       final providerCode = File('lib/providers/player_provider.dart').readAsStringSync();
-      expect(providerCode, isNot(contains("preset == 'nightcore'")));
-      expect(providerCode, isNot(contains("preset == 'slowed'")));
-      expect(providerCode, isNot(contains("slowedReverb")));
+      expect(providerCode, contains("Future<void> setAcousticPreset(String preset)"));
+      expect(providerCode, contains("setPitchSemitones(targetPitch)"));
     });
   });
 
-  group('v1.3.7 Native AudioTrack Playback Parameters & Anti-Distortion Suite', () {
-    test('Vendored just_audio AudioPlayer.java enables native AudioTrack playback parameters', () {
+  group('v1.3.7 / v1.5.0 SonicAudioProcessor & Anti-Distortion Suite', () {
+    test('Vendored just_audio AudioPlayer.java routes stretch/pitch via SonicAudioProcessor with PreSonic headroom', () {
       final javaFile = File('packages/just_audio/android/src/main/java/com/ryanheise/just_audio/AudioPlayer.java');
       expect(javaFile.existsSync(), isTrue, reason: 'just_audio must be vendored in packages/just_audio');
       final javaCode = javaFile.readAsStringSync();
-      expect(javaCode, contains('defaultRenderersFactory.setEnableAudioTrackPlaybackParams(true)'));
+      expect(javaCode, contains('defaultRenderersFactory.setEnableAudioTrackPlaybackParams(false)'));
+      expect(javaCode, contains('PreSonicHeadroomAudioProcessor'));
     });
 
     test('AudioHandler schedules DSP sync and protects EQ during speed or pitch shifts', () {
@@ -135,11 +135,11 @@ void main() {
       // Ensure setSpeed and setPitch trigger DSP sync to reassert band gains
       expect(handlerCode, contains('await _scheduleDspSync(forceRebind: false);'));
 
-      // Ensure headroom is gentle (0.94) to avoid dropping volume
-      expect(handlerCode, contains('final double pitchSpeedHeadroom = isPitchOrSpeedShifted ? 0.94 : 1.0;'));
+      // Ensure PreSonicHeadroomAudioProcessor handles pre-Sonic -3.1 dB + gentle 0.96 post-Sonic cushion
+      expect(handlerCode, contains('final double pitchSpeedHeadroom = isPitchOrSpeedShifted ? 0.96 : 1.0;'));
 
-      // Ensure LoudnessEnhancer and hardware Equalizer remain enabled when shifted
-      expect(handlerCode, contains('targetGain = isPitchOrSpeedShifted ? (_bassBoost * 2.5) : (_bassBoost * 3.5);'));
+      // Ensure LoudnessEnhancer positive limiter boost is bypassed when shifted while EQ stays alive
+      expect(handlerCode, contains('!isIsolationDsp && !isPitchOrSpeedShifted'));
     });
   });
 

@@ -1110,7 +1110,7 @@ class _SettingsContentState extends State<SettingsContent> {
                       TextField(
                         controller: controller,
                         maxLines: 3,
-                        style: const TextStyle(color: EmberColors.textPrimary, fontSize: 11, fontFamily: 'monospace'),
+                        style: const TextStyle(color: EmberColors.textPrimary, fontSize: 11, fontFamily: EmberTheme.monoFontFamily),
                         decoration: InputDecoration(
                           hintText: 'Paste SINE_BACKUP, SINE_SETTINGS, or SINE_PLAYLIST JSON',
                           hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
@@ -1531,7 +1531,7 @@ class _SettingsContentState extends State<SettingsContent> {
                                   color: pickerColor,
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  fontFamily: 'monospace',
+                                  fontFamily: EmberTheme.monoFontFamily,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -1540,7 +1540,7 @@ class _SettingsContentState extends State<SettingsContent> {
                                 style: const TextStyle(
                                   color: EmberColors.textMuted,
                                   fontSize: 11,
-                                  fontFamily: 'monospace',
+                                  fontFamily: EmberTheme.monoFontFamily,
                                 ),
                               ),
                             ],
@@ -1575,7 +1575,7 @@ class _SettingsContentState extends State<SettingsContent> {
                               style: const TextStyle(
                                 color: EmberColors.textPrimary,
                                 fontSize: 13.5,
-                                fontFamily: 'monospace',
+                                fontFamily: EmberTheme.monoFontFamily,
                                 fontWeight: FontWeight.bold,
                               ),
                               decoration: const InputDecoration(

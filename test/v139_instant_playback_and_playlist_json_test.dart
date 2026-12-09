@@ -46,22 +46,22 @@ void main() {
     });
   });
 
-  group('v1.3.9 Sub-200ms Instant Audio Playback Architecture Suite', () {
-    test('youtube_importer_service.dart prioritizes androidVr profile for fast ~580ms manifest retrieval', () {
+  group('v1.3.9 / v1.5.0 Fast Audio Playback Architecture Suite', () {
+    test('youtube_importer_service.dart prioritizes fast pooled InnerTube and ios ahead of androidVr fallback', () {
       final code = File('lib/services/youtube_importer_service.dart').readAsStringSync();
-      expect(code, contains('YoutubeApiClient.androidVr'));
+      expect(code, contains('_resolveFastPooledInnerTube'));
+      final iosIdx = code.indexOf('YoutubeApiClient.ios');
       final vrIdx = code.indexOf('YoutubeApiClient.androidVr');
-      final sdklessIdx = code.indexOf('YoutubeApiClient.androidSdkless');
-      expect(vrIdx, lessThan(sdklessIdx));
+      expect(iosIdx, lessThan(vrIdx));
     });
 
-    test('youtube_importer_service.dart prioritizes itag 18 progressive MP4 as Candidate #1 to bypass DASH 403 throttle', () {
+    test('youtube_importer_service.dart prioritizes pure MP4 AAC/Opus audio ahead of muxed MP4 fallback', () {
       final code = File('lib/services/youtube_importer_service.dart').readAsStringSync();
-      expect(code, contains('Priority 1: Progressive Muxed MP4'));
-      expect(code, contains('manifest.muxed'));
-      final muxedIdx = code.indexOf('manifest.muxed');
+      expect(code, contains('Priority 1: Standalone MP4 AAC'));
+      expect(code, contains('mp4Audio.withHighestBitrate()'));
       final audioIdx = code.indexOf('mp4Audio.withHighestBitrate()');
-      expect(muxedIdx, lessThan(audioIdx));
+      final fallbackMuxedIdx = code.indexOf('if (!preferProgressiveMp4 && muxedMp4.isNotEmpty)');
+      expect(audioIdx, lessThan(fallbackMuxedIdx));
     });
 
     test('audio_handler.dart initializes setUrl with Duration.zero to prevent ExoPlayer header seek stall', () {

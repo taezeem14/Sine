@@ -51,7 +51,7 @@ class SineQrCodeSheet extends StatelessWidget {
       }).join('~');
 
       final encodedTracks = Uri.encodeComponent(compactTracks);
-      return 'sine://playlist?id=${p.id}&title=$encodedTitle&ytId=$ytId&tracks=$encodedTracks';
+      return 'sine://playlist?id=${p.id}&title=$encodedTitle&ytId=$ytId&mix=${p.isInfiniteMix ? '1' : '0'}&tracks=$encodedTracks';
     }
 
     final s = song!;
@@ -62,13 +62,18 @@ class SineQrCodeSheet extends StatelessWidget {
   }
 
   String get _itemTitle => playlist?.title ?? song?.title ?? 'Unknown';
-  String get _itemSubtitle =>
-      playlist != null ? '${playlist!.songs.length} tracks • Sine Playlist' : (song?.artist ?? 'Unknown Artist');
+  String get _itemSubtitle => playlist != null
+      ? (playlist!.isInfiniteMix
+          ? '${playlist!.songs.length}+ tracks • YouTube Mix (Infinite)'
+          : '${playlist!.songs.length} tracks • Sine Playlist')
+      : (song?.artist ?? 'Unknown Artist');
   String get _itemArtwork =>
       playlist != null
           ? (playlist!.coverUrl ?? (playlist!.songs.isNotEmpty ? playlist!.songs.first.artworkUrl : ''))
           : (song?.artworkUrl ?? '');
-  String get _codeTag => playlist != null ? 'PLAYLIST QR' : 'SINE QR';
+  String get _codeTag => playlist != null
+      ? (playlist!.isInfiniteMix ? 'INFINITE MIX QR' : 'PLAYLIST QR')
+      : 'SINE QR';
 
   @override
   Widget build(BuildContext context) {

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 typedef SineColors = EmberColors;
 typedef SineTheme = EmberTheme;
@@ -148,40 +147,45 @@ class EmberTheme {
     useGoogleFonts: true,
   );
 
-  static TextTheme? _cachedGoogleTextTheme;
+  static const String displayFontFamily = 'Sora';
+  static const String bodyFontFamily = 'PlusJakartaSans';
+  static const String monoFontFamily = 'SpaceGrotesk';
+  static const List<String> fontFallback = [bodyFontFamily, 'sans-serif'];
+
+  static TextTheme? _cachedBundledTextTheme;
 
   static TextTheme _resolveTextTheme(bool useGoogleFonts) {
-    final canFetchFonts = useGoogleFonts && GoogleFonts.config.allowRuntimeFetching;
-    if (!canFetchFonts) return const TextTheme();
-    if (_cachedGoogleTextTheme != null) return _cachedGoogleTextTheme!;
-    try {
-      final baseTextTheme = Typography.material2021().white;
+    if (_cachedBundledTextTheme != null) return _cachedBundledTextTheme!;
+    final base = Typography.material2021().white;
 
-      final headlineFont = GoogleFonts.soraTextTheme(baseTextTheme);
-      final bodyFont = GoogleFonts.plusJakartaSansTextTheme(baseTextTheme);
-      final labelFont = GoogleFonts.spaceGroteskTextTheme(baseTextTheme);
-
-      _cachedGoogleTextTheme = bodyFont.copyWith(
-        displayLarge: headlineFont.displayLarge?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
-        displayMedium: headlineFont.displayMedium?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
-        displaySmall: headlineFont.displaySmall?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
-        headlineLarge: headlineFont.headlineLarge?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.w700),
-        headlineMedium: headlineFont.headlineMedium?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.w700),
-        headlineSmall: headlineFont.headlineSmall?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.w600),
-        titleLarge: headlineFont.titleLarge?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.w600),
-        titleMedium: headlineFont.titleMedium?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.w500),
-        titleSmall: headlineFont.titleSmall?.copyWith(color: EmberColors.textSecondary, fontWeight: FontWeight.w500),
-        bodyLarge: bodyFont.bodyLarge?.copyWith(color: EmberColors.textPrimary),
-        bodyMedium: bodyFont.bodyMedium?.copyWith(color: EmberColors.textSecondary),
-        bodySmall: bodyFont.bodySmall?.copyWith(color: EmberColors.textMuted),
-        labelLarge: labelFont.labelLarge?.copyWith(color: EmberColors.textPrimary, fontWeight: FontWeight.w600),
-        labelMedium: labelFont.labelMedium?.copyWith(color: EmberColors.textSecondary),
-        labelSmall: labelFont.labelSmall?.copyWith(color: EmberColors.textMuted, letterSpacing: 0.5),
+    TextStyle applyFamily(TextStyle? style, String family, {Color? color, FontWeight? weight, double? letterSpacing}) {
+      return (style ?? const TextStyle()).copyWith(
+        fontFamily: family,
+        fontFamilyFallback: fontFallback,
+        color: color,
+        fontWeight: weight ?? style?.fontWeight,
+        letterSpacing: letterSpacing ?? style?.letterSpacing,
       );
-      return _cachedGoogleTextTheme!;
-    } catch (_) {
-      return const TextTheme();
     }
+
+    _cachedBundledTextTheme = base.copyWith(
+      displayLarge: applyFamily(base.displayLarge, displayFontFamily, color: EmberColors.textPrimary, weight: FontWeight.bold),
+      displayMedium: applyFamily(base.displayMedium, displayFontFamily, color: EmberColors.textPrimary, weight: FontWeight.bold),
+      displaySmall: applyFamily(base.displaySmall, displayFontFamily, color: EmberColors.textPrimary, weight: FontWeight.bold),
+      headlineLarge: applyFamily(base.headlineLarge, displayFontFamily, color: EmberColors.textPrimary, weight: FontWeight.w700),
+      headlineMedium: applyFamily(base.headlineMedium, displayFontFamily, color: EmberColors.textPrimary, weight: FontWeight.w700),
+      headlineSmall: applyFamily(base.headlineSmall, displayFontFamily, color: EmberColors.textPrimary, weight: FontWeight.w600),
+      titleLarge: applyFamily(base.titleLarge, displayFontFamily, color: EmberColors.textPrimary, weight: FontWeight.w600),
+      titleMedium: applyFamily(base.titleMedium, bodyFontFamily, color: EmberColors.textPrimary, weight: FontWeight.w600),
+      titleSmall: applyFamily(base.titleSmall, bodyFontFamily, color: EmberColors.textSecondary, weight: FontWeight.w500),
+      bodyLarge: applyFamily(base.bodyLarge, bodyFontFamily, color: EmberColors.textPrimary),
+      bodyMedium: applyFamily(base.bodyMedium, bodyFontFamily, color: EmberColors.textSecondary),
+      bodySmall: applyFamily(base.bodySmall, bodyFontFamily, color: EmberColors.textMuted),
+      labelLarge: applyFamily(base.labelLarge, monoFontFamily, color: EmberColors.textPrimary, weight: FontWeight.w600),
+      labelMedium: applyFamily(base.labelMedium, monoFontFamily, color: EmberColors.textSecondary),
+      labelSmall: applyFamily(base.labelSmall, monoFontFamily, color: EmberColors.textMuted, letterSpacing: 0.5),
+    );
+    return _cachedBundledTextTheme!;
   }
 
   static ThemeData buildTheme({
@@ -201,7 +205,8 @@ class EmberTheme {
 
     return ThemeData(
       brightness: Brightness.dark,
-      fontFamily: mergedTextTheme.bodyMedium?.fontFamily,
+      fontFamily: bodyFontFamily,
+      fontFamilyFallback: fontFallback,
       scaffoldBackgroundColor: bg,
       canvasColor: surfaceBg,
       cardColor: cardBg,
@@ -216,14 +221,17 @@ class EmberTheme {
         onPrimary: EmberColors.obsidianBase,
       ),
       textTheme: mergedTextTheme,
+      primaryTextTheme: mergedTextTheme,
       iconTheme: const IconThemeData(color: EmberColors.textSecondary, size: 22),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: mergedTextTheme.titleMedium?.copyWith(
+        titleTextStyle: mergedTextTheme.titleLarge?.copyWith(
+          fontFamily: displayFontFamily,
           color: EmberColors.textPrimary,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
+          fontSize: 18,
         ),
         iconTheme: const IconThemeData(color: EmberColors.textPrimary),
       ),
@@ -233,23 +241,45 @@ class EmberTheme {
           foregroundColor: buttonFg,
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          textStyle: mergedTextTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold),
+          textStyle: const TextStyle(
+            fontFamily: bodyFontFamily,
+            fontFamilyFallback: fontFallback,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: activeAccent),
+        style: TextButton.styleFrom(
+          foregroundColor: activeAccent,
+          textStyle: const TextStyle(
+            fontFamily: bodyFontFamily,
+            fontFamilyFallback: fontFallback,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: activeAccent,
           side: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.9)),
           shape: const StadiumBorder(),
+          textStyle: const TextStyle(
+            fontFamily: bodyFontFamily,
+            fontFamilyFallback: fontFallback,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: elevatedBg,
-        contentTextStyle: const TextStyle(color: EmberColors.textPrimary, fontSize: 13.5),
+        contentTextStyle: const TextStyle(
+          fontFamily: bodyFontFamily,
+          fontFamilyFallback: fontFallback,
+          color: EmberColors.textPrimary,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
         actionTextColor: activeAccent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -264,13 +294,82 @@ class EmberTheme {
           side: const BorderSide(color: EmberColors.outlineVariant),
         ),
         titleTextStyle: const TextStyle(
+          fontFamily: displayFontFamily,
+          fontFamilyFallback: fontFallback,
           color: EmberColors.textPrimary,
           fontSize: 18,
           fontWeight: FontWeight.bold,
         ),
         contentTextStyle: const TextStyle(
+          fontFamily: bodyFontFamily,
+          fontFamilyFallback: fontFallback,
           color: EmberColors.textSecondary,
           fontSize: 14,
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        titleTextStyle: TextStyle(
+          fontFamily: bodyFontFamily,
+          fontFamilyFallback: fontFallback,
+          color: EmberColors.textPrimary,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+        subtitleTextStyle: TextStyle(
+          fontFamily: bodyFontFamily,
+          fontFamilyFallback: fontFallback,
+          color: EmberColors.textSecondary,
+          fontSize: 12.5,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: elevatedBg,
+        selectedColor: activeAccent,
+        labelStyle: const TextStyle(
+          fontFamily: monoFontFamily,
+          fontFamilyFallback: fontFallback,
+          color: EmberColors.textPrimary,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        side: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.6)),
+        shape: const StadiumBorder(),
+      ),
+      tooltipTheme: TooltipThemeData(
+        textStyle: const TextStyle(
+          fontFamily: bodyFontFamily,
+          fontFamilyFallback: fontFallback,
+          color: EmberColors.textPrimary,
+          fontSize: 12,
+        ),
+        decoration: BoxDecoration(
+          color: elevatedBg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: EmberColors.outlineVariant),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: dialogBg,
+        surfaceTintColor: Colors.transparent,
+        textStyle: const TextStyle(
+          fontFamily: bodyFontFamily,
+          fontFamilyFallback: fontFallback,
+          color: EmberColors.textPrimary,
+          fontSize: 14,
+        ),
+      ),
+      tabBarTheme: const TabBarThemeData(
+        labelStyle: TextStyle(
+          fontFamily: displayFontFamily,
+          fontFamilyFallback: fontFallback,
+          fontWeight: FontWeight.w700,
+          fontSize: 13.5,
+        ),
+        unselectedLabelStyle: TextStyle(
+          fontFamily: bodyFontFamily,
+          fontFamilyFallback: fontFallback,
+          fontWeight: FontWeight.w500,
+          fontSize: 13.5,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(

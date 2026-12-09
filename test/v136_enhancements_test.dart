@@ -161,9 +161,9 @@ void main() {
       final pitchBody = code.substring(setPitchIdx, setPitchIdx + 300);
       expect(pitchBody, isNot(contains('forceRebind: true')));
 
-      // Verify LoudnessEnhancer and EQ remain preserved without dropping effect when shifted
+      // Verify LoudnessEnhancer bypasses overdrive gain when pitch/speed shifted to prevent clipping
       expect(code, contains('final bool isPitchOrSpeedShifted ='));
-      expect(code, contains('final targetGain = isPitchOrSpeedShifted ? (_bassBoost * 2.5) : (_bassBoost * 3.5);'));
+      expect(code, contains('!isIsolationDsp && !isPitchOrSpeedShifted'));
       expect(code, contains('await _loudnessEnhancer.setEnabled(true)'));
     });
 

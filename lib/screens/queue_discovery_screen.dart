@@ -66,6 +66,11 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
         actions: [
           if (upNext.isNotEmpty)
             TextButton.icon(
+              style: TextButton.styleFrom(
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              ),
               onPressed: () {
                 HapticFeedback.lightImpact();
                 player.clearQueue();
@@ -80,7 +85,7 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                 ),
               ),
             ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
         ],
       ),
       body: CustomScrollView(
@@ -144,14 +149,55 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'NEXT IN QUEUE',
-                          style: TextStyle(
-                            color: EmberColors.textMuted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text(
+                              'NEXT IN QUEUE',
+                              style: TextStyle(
+                                color: EmberColors.textMuted,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                            if (player.isMixActive || player.isRadioActive)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.45),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      player.isMixActive
+                                          ? Icons.all_inclusive_rounded
+                                          : Icons.radio_rounded,
+                                      size: 10,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      player.isMixActive ? 'INFINITE MIX' : 'SMART RADIO',
+                                      style: TextStyle(
+                                        color: Theme.of(context).colorScheme.primary,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                         if (player.playingFrom.isNotEmpty)
                           Text(
@@ -168,7 +214,9 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${upNext.length} upcoming',
+                    player.isMixActive
+                        ? '${upNext.length}+ upcoming • Infinite'
+                        : '${upNext.length} upcoming',
                     style: const TextStyle(
                       color: EmberColors.textMuted,
                       fontSize: 11,
@@ -181,13 +229,15 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
           ),
 
           if (upNext.isEmpty)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
                 child: Center(
                   child: Text(
-                    'Queue is empty • Next tracks will play via Smart Autoplay',
-                    style: TextStyle(color: EmberColors.textMuted, fontSize: 13),
+                    player.isMixActive
+                        ? 'Infinite Mix Active • Fetching more tracks...'
+                        : 'Queue is empty • Next tracks will play via Smart Autoplay',
+                    style: const TextStyle(color: EmberColors.textMuted, fontSize: 13),
                   ),
                 ),
               ),
@@ -282,13 +332,23 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                       ),
                       onDismissed: (_) {
                         HapticFeedback.mediumImpact();
-                        final targetIdx = player.queue.indexWhere((s) => s.id == song.id);
                         final removedSong = song;
-                        final removalIndex = targetIdx != -1 ? targetIdx : (globalIdx < player.queue.length ? globalIdx : player.queue.length - 1);
-                        if (targetIdx != -1) {
-                          player.removeTrackAt(targetIdx);
-                        } else if (globalIdx < player.queue.length) {
-                          player.removeTrackAt(globalIdx);
+                        int removalIndex;
+                        if (globalIdx >= 0 &&
+                            globalIdx < player.queue.length &&
+                            player.queue[globalIdx].id == song.id) {
+                          removalIndex = globalIdx;
+                        } else {
+                          final fallbackIdx = player.queue.indexWhere(
+                            (s) => s.id == song.id,
+                            currentIndex + 1,
+                          );
+                          removalIndex = fallbackIdx != -1
+                              ? fallbackIdx
+                              : globalIdx.clamp(0, player.queue.length - 1);
+                        }
+                        if (removalIndex >= 0 && removalIndex < player.queue.length) {
+                          player.removeTrackAt(removalIndex);
                         }
                         ScaffoldMessenger.of(context).hideCurrentSnackBar();
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -363,6 +423,8 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                                   icon: FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),
                                   onPressed: () => TrackOptionsSheet.show(context, song),
                                 ),

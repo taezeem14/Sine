@@ -193,10 +193,20 @@ class CarModeScreen extends StatelessWidget {
                       ),
                       child: Slider(
                         value: progress,
-                        onChanged: (val) {
-                          final targetMs = (val * totalMs).round();
-                          player.seek(Duration(milliseconds: targetMs));
-                        },
+                        onChangeStart: totalMs > 0 ? (_) => player.setScrubbing(true) : null,
+                        onChanged: totalMs > 0
+                            ? (val) {
+                                final targetMs = (val * totalMs).round().clamp(0, totalMs);
+                                player.seek(Duration(milliseconds: targetMs));
+                              }
+                            : null,
+                        onChangeEnd: totalMs > 0
+                            ? (val) {
+                                final targetMs = (val * totalMs).round().clamp(0, totalMs);
+                                player.seek(Duration(milliseconds: targetMs));
+                                player.setScrubbing(false);
+                              }
+                            : null,
                       ),
                     );
                   },

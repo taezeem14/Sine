@@ -12,6 +12,7 @@ class Playlist {
   final String? continuationToken;
   final String? nextVideoId;
   final String? nextParams;
+  final bool isMix;
 
   const Playlist({
     required this.id,
@@ -23,7 +24,12 @@ class Playlist {
     this.continuationToken,
     this.nextVideoId,
     this.nextParams,
+    this.isMix = false,
   });
+
+  /// True for dynamically expanding YouTube Mixes (infinite queue / sliding-window cursor),
+  /// distinguishing them cleanly from finite user/standard playlists.
+  bool get isInfiniteMix => isMix || id.startsWith('yt_mix_') || id.startsWith('RD');
 
   static const Object _unset = Object();
 
@@ -37,6 +43,7 @@ class Playlist {
     Object? continuationToken = _unset,
     Object? nextVideoId = _unset,
     Object? nextParams = _unset,
+    bool? isMix,
   }) {
     return Playlist(
       id: id ?? this.id,
@@ -54,6 +61,7 @@ class Playlist {
       nextParams: identical(nextParams, _unset)
           ? this.nextParams
           : nextParams as String?,
+      isMix: isMix ?? this.isMix,
     );
   }
 
@@ -69,6 +77,8 @@ class Playlist {
       'cover_url': coverUrl,
       'continuationToken': continuationToken,
       'continuation_token': continuationToken,
+      'isMix': isInfiniteMix,
+      'is_mix': isInfiniteMix,
       if (nextVideoId != null) 'nextVideoId': nextVideoId,
       if (nextParams != null) 'nextParams': nextParams,
     };
@@ -83,14 +93,20 @@ class Playlist {
             .toList()
         : [];
 
+    final id = map['id']?.toString() ?? '';
     final rawCover = (map['coverUrl'] ?? map['cover_url'])?.toString();
     final rawToken = (map['continuationToken'] ?? map['continuation_token'])?.toString();
     final rawNextVid = (map['nextVideoId'] ?? map['next_video_id'])?.toString();
     final rawNextParams = (map['nextParams'] ?? map['next_params'])?.toString();
     final rawTitle = (map['title'] ?? map['name'])?.toString();
+    final rawIsMix = map['isMix'] ?? map['is_mix'];
+    final inferredMix = rawIsMix == true ||
+        rawIsMix?.toString().toLowerCase() == 'true' ||
+        id.startsWith('yt_mix_') ||
+        id.startsWith('RD');
 
     return Playlist(
-      id: map['id']?.toString() ?? '',
+      id: id,
       title: (rawTitle != null && rawTitle.trim().isNotEmpty) ? rawTitle.trim() : 'Untitled Playlist',
       description: map['description']?.toString() ?? '',
       songs: songList,
@@ -100,6 +116,7 @@ class Playlist {
       continuationToken: (rawToken != null && rawToken.isNotEmpty && rawToken != 'null') ? rawToken : null,
       nextVideoId: (rawNextVid != null && rawNextVid.isNotEmpty && rawNextVid != 'null') ? rawNextVid : null,
       nextParams: (rawNextParams != null && rawNextParams.isNotEmpty && rawNextParams != 'null') ? rawNextParams : null,
+      isMix: inferredMix,
     );
   }
 
@@ -113,11 +130,23 @@ class Playlist {
           description == other.description &&
           coverUrl == other.coverUrl &&
           continuationToken == other.continuationToken &&
+          nextVideoId == other.nextVideoId &&
+          nextParams == other.nextParams &&
+          isMix == other.isMix &&
           listEquals(songs, other.songs);
 
   @override
-  int get hashCode => Object.hash(id, title, description, coverUrl, continuationToken);
+  int get hashCode => Object.hash(
+        id,
+        title,
+        description,
+        coverUrl,
+        continuationToken,
+        nextVideoId,
+        nextParams,
+        isMix,
+      );
 
   @override
-  String toString() => 'Playlist(id: $id, title: $title, ${songs.length} tracks)';
+  String toString() => 'Playlist(id: $id, title: $title, isMix: $isInfiniteMix, ${songs.length} tracks)';
 }

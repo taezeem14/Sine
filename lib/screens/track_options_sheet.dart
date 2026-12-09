@@ -371,7 +371,7 @@ class TrackOptionsSheet extends StatelessWidget {
                 title: 'Remove Download',
                 subtitle: 'Delete offline audio file from device storage',
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(context);
+                  final messenger = ScaffoldMessenger.of(hostContext);
                   Navigator.pop(context);
                   await player.deleteDownload(song.id);
                   messenger.showSnackBar(
@@ -422,7 +422,7 @@ class TrackOptionsSheet extends StatelessWidget {
             _OptionTile(
               icon: FontAwesomeIcons.video,
               title: 'Download Video (MP4)',
-              subtitle: 'Save HD video directly to Sine-Music folder',
+              subtitle: 'Save HD video directly to Movies/Sine-Videos folder',
               onTap: () async {
                 final messenger = ScaffoldMessenger.of(hostContext);
                 Navigator.pop(context);
@@ -439,7 +439,7 @@ class TrackOptionsSheet extends StatelessWidget {
                     SnackBar(
                       behavior: SnackBarBehavior.floating,
                       backgroundColor: EmberColors.elevatedSurface(isOled),
-                      content: const Text('Video saved to Sine-Music folder!', style: TextStyle(color: EmberColors.textPrimary)),
+                      content: const Text('Video saved to Movies/Sine-Videos folder!', style: TextStyle(color: EmberColors.textPrimary)),
                     ),
                   );
                 } else {

@@ -15,6 +15,10 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.audio.BaseAudioProcessor;
+import androidx.media3.common.audio.SonicAudioProcessor;
 import androidx.media3.exoplayer.DefaultLivePlaybackSpeedControl;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
@@ -35,6 +39,12 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.exoplayer.NoSampleRenderer;
 import androidx.media3.exoplayer.Renderer;
 import androidx.media3.exoplayer.RenderersFactory;
+import androidx.media3.exoplayer.audio.AudioRendererEventListener;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer;
+import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor;
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.common.Metadata;
 import androidx.media3.exoplayer.metadata.MetadataOutput;
@@ -67,6 +77,8 @@ import io.flutter.plugin.common.MethodChannel;
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler;
 import io.flutter.plugin.common.MethodChannel.Result;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -136,6 +148,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private List<MediaSource> lastPreparedMediaSources;
     private ShuffleOrder lastPreparedShuffleOrder;
     private Integer lastPreparedIndex;
+    private final PreSonicHeadroomAudioProcessor preSonicHeadroomProcessor = new PreSonicHeadroomAudioProcessor();
 
     private ExoPlayer player;
     private Integer audioSessionId;
@@ -1350,10 +1363,78 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private void ensurePlayerInitialized() {
         if (player == null) {
             RenderersFactory renderersFactory = (eventHandler, videoListener, audioListener, textOutput, metadataOutput) -> {
-                DefaultRenderersFactory defaultRenderersFactory = new DefaultRenderersFactory(context);
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                    defaultRenderersFactory.setEnableAudioTrackPlaybackParams(true);
-                }
+                DefaultRenderersFactory defaultRenderersFactory = new DefaultRenderersFactory(context) {
+                    @Override
+                    protected void buildAudioRenderers(
+                        Context ctx,
+                        int extensionRendererMode,
+                        MediaCodecSelector mediaCodecSelector,
+                        boolean enableDecoderFallback,
+                        AudioSink audioSink,
+                        Handler evtHandler,
+                        AudioRendererEventListener eventListener,
+                        ArrayList<Renderer> out
+                    ) {
+                        super.buildAudioRenderers(
+                            ctx,
+                            extensionRendererMode,
+                            mediaCodecSelector,
+                            enableDecoderFallback,
+                            audioSink,
+                            evtHandler,
+                            eventListener,
+                            out
+                        );
+                        for (int i = 0; i < out.size(); i++) {
+                            if (out.get(i) instanceof MediaCodecAudioRenderer) {
+                                out.set(i, new MediaCodecAudioRenderer(
+                                    ctx,
+                                    mediaCodecSelector,
+                                    enableDecoderFallback,
+                                    evtHandler,
+                                    eventListener,
+                                    audioSink
+                                ) {
+                                    @Override
+                                    protected float getCodecOperatingRateV23(
+                                        float targetPlaybackSpeed,
+                                        Format format,
+                                        Format[] streamFormats
+                                    ) {
+                                        float stableSpeed =
+                                            (targetPlaybackSpeed >= 0.95f && targetPlaybackSpeed <= 1.05f)
+                                                ? 1.0f
+                                                : targetPlaybackSpeed;
+                                        return super.getCodecOperatingRateV23(stableSpeed, format, streamFormats);
+                                    }
+                                });
+                                break;
+                            }
+                        }
+                    }
+
+                    @Override
+                    protected AudioSink buildAudioSink(
+                        Context ctx,
+                        boolean enableFloatOutput,
+                        boolean enableAudioTrackPlaybackParams
+                    ) {
+                        return new DefaultAudioSink.Builder(ctx)
+                            // Keep 16-bit PCM so Android Equalizer & BassBoost attach reliably across HALs,
+                            // and route all speed/pitch changes through Media3 SonicAudioProcessor (not OEM AudioTrack HAL).
+                            .setEnableFloatOutput(false)
+                            .setEnableAudioTrackPlaybackParams(false)
+                            .setAudioProcessorChain(
+                                new DefaultAudioSink.DefaultAudioProcessorChain(
+                                    new AudioProcessor[] { preSonicHeadroomProcessor },
+                                    new SilenceSkippingAudioProcessor(),
+                                    new SonicAudioProcessor()
+                                )
+                            )
+                            .build();
+                    }
+                };
+                defaultRenderersFactory.setEnableAudioTrackPlaybackParams(false);
                 Renderer[] defaultRenderers = defaultRenderersFactory
                     .createRenderers(eventHandler, videoListener, audioListener, textOutput, metadataOutput);
                 Renderer[] allRenderers = Arrays.copyOf(defaultRenderers, defaultRenderers.length + 1);
@@ -1730,18 +1811,22 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     }
 
     public void setSpeed(final float speed) {
+        final float clampedSpeed = Math.max(0.25f, Math.min(3.0f, speed));
         PlaybackParameters params = player.getPlaybackParameters();
-        if (params.speed == speed) return;
-        player.setPlaybackParameters(new PlaybackParameters(speed, params.pitch));
+        preSonicHeadroomProcessor.updateForPlaybackParameters(clampedSpeed, params.pitch);
+        if (params.speed == clampedSpeed) return;
+        player.setPlaybackParameters(new PlaybackParameters(clampedSpeed, params.pitch));
         if (player.getPlayWhenReady())
             updatePosition();
         enqueuePlaybackEvent();
     }
 
     public void setPitch(final float pitch) {
+        final float clampedPitch = Math.max(0.5f, Math.min(2.0f, pitch));
         PlaybackParameters params = player.getPlaybackParameters();
-        if (params.pitch == pitch) return;
-        player.setPlaybackParameters(new PlaybackParameters(params.speed, pitch));
+        preSonicHeadroomProcessor.updateForPlaybackParameters(params.speed, clampedPitch);
+        if (params.pitch == clampedPitch) return;
+        player.setPlaybackParameters(new PlaybackParameters(params.speed, clampedPitch));
         enqueuePlaybackEvent();
     }
 
@@ -1888,6 +1973,99 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         @Override
         public String getName() {
             return "ObserverRenderer";
+        }
+    }
+
+    /**
+     * Attenuates PCM samples BEFORE SonicAudioProcessor performs overlap-add / resampling so
+     * mastered -0.1 dBFS tracks do not overflow 16-bit integer math during slowed/pitched playback.
+     */
+    private static final class PreSonicHeadroomAudioProcessor extends BaseAudioProcessor {
+        private volatile float targetLinearGain = 1.0f;
+        private int encoding = C.ENCODING_INVALID;
+        private int bytesPerSample = 0;
+
+        void updateForPlaybackParameters(final float speed, final float pitch) {
+            final boolean isModified = Math.abs(speed - 1.0f) > 0.005f || Math.abs(pitch - 1.0f) > 0.005f;
+            // -3.1 dB headroom before Sonic WSOLA/PICOLA transient summation eliminates 16-bit OLA clipping.
+            targetLinearGain = isModified ? 0.70f : 1.0f;
+        }
+
+        @Override
+        protected AudioFormat onConfigure(AudioFormat inputAudioFormat) throws UnhandledAudioFormatException {
+            encoding = inputAudioFormat.encoding;
+            switch (encoding) {
+            case C.ENCODING_PCM_16BIT:
+                bytesPerSample = 2;
+                break;
+            case C.ENCODING_PCM_24BIT:
+                bytesPerSample = 3;
+                break;
+            case C.ENCODING_PCM_32BIT:
+            case C.ENCODING_PCM_FLOAT:
+                bytesPerSample = 4;
+                break;
+            default:
+                throw new UnhandledAudioFormatException(inputAudioFormat);
+            }
+            return inputAudioFormat;
+        }
+
+        @Override
+        public void queueInput(ByteBuffer inputBuffer) {
+            if (!inputBuffer.hasRemaining()) {
+                return;
+            }
+            final float gain = targetLinearGain;
+            final int remaining = inputBuffer.remaining();
+            final ByteBuffer output = replaceOutputBuffer(remaining);
+            if (Math.abs(gain - 1.0f) < 0.001f) {
+                output.put(inputBuffer);
+                output.flip();
+                return;
+            }
+            inputBuffer.order(ByteOrder.LITTLE_ENDIAN);
+            output.order(ByteOrder.LITTLE_ENDIAN);
+            final int sampleCount = remaining / bytesPerSample;
+            switch (encoding) {
+            case C.ENCODING_PCM_16BIT:
+                for (int i = 0; i < sampleCount; i++) {
+                    final float scaled = inputBuffer.getShort() * gain;
+                    final int clamped = Math.max(-32768, Math.min(32767, Math.round(scaled)));
+                    output.putShort((short) clamped);
+                }
+                break;
+            case C.ENCODING_PCM_FLOAT:
+                for (int i = 0; i < sampleCount; i++) {
+                    final float scaled = inputBuffer.getFloat() * gain;
+                    output.putFloat(Math.max(-1.0f, Math.min(1.0f, scaled)));
+                }
+                break;
+            case C.ENCODING_PCM_24BIT:
+                for (int i = 0; i < sampleCount; i++) {
+                    final int b0 = inputBuffer.get() & 0xFF;
+                    final int b1 = inputBuffer.get() & 0xFF;
+                    final int b2 = inputBuffer.get();
+                    final int sample = (b2 << 16) | (b1 << 8) | b0;
+                    final long scaled = Math.round(sample * (double) gain);
+                    final int clamped = (int) Math.max(-8388608L, Math.min(8388607L, scaled));
+                    output.put((byte) (clamped & 0xFF));
+                    output.put((byte) ((clamped >> 8) & 0xFF));
+                    output.put((byte) ((clamped >> 16) & 0xFF));
+                }
+                break;
+            case C.ENCODING_PCM_32BIT:
+                for (int i = 0; i < sampleCount; i++) {
+                    final long scaled = Math.round(inputBuffer.getInt() * (double) gain);
+                    final int clamped = (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, scaled));
+                    output.putInt(clamped);
+                }
+                break;
+            default:
+                output.put(inputBuffer);
+                break;
+            }
+            output.flip();
         }
     }
 }

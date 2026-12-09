@@ -468,10 +468,11 @@ class StemService {
       }
     }
 
-    // 3. SOTA AI Neural Engine (BS-RoFormer 12.97 dB SDR & Demucs v4)
-    // Run if user explicitly selected neural AI or if song already has a local file ready
-    final bool hasLocalFile = song.streamUrl.isNotEmpty && !song.streamUrl.startsWith('http');
-    if (_enginePreference == 'bsRoformer' || _enginePreference == 'demucs' || (_enginePreference == 'auto' && hasLocalFile)) {
+    // 3. SOTA AI Neural Engine (BS-RoFormer 12.97 dB SDR on Hugging Face)
+    // Runs whenever user explicitly selected AI or in 'auto' mode after YouTube Smart Matcher fails.
+    if (_enginePreference == 'auto' ||
+        _enginePreference == 'bsRoformer' ||
+        _enginePreference == 'demucs') {
       final aiSw = Stopwatch()..start();
       try {
         LogService.stream('StemService', 'Attempting SOTA AI Neural separation for "${song.title}" (${type.name})...');
@@ -494,7 +495,7 @@ class StemService {
             stage: 'Tier 3: SOTA AI Neural Engine',
             latency: aiSw.elapsed,
             isSuccess: false,
-            details: 'AI Neural spaces unavailable or timed out.',
+            details: 'AI Neural space unavailable, quota-limited, or timed out.',
           );
         }
       } catch (e) {
@@ -509,7 +510,8 @@ class StemService {
       }
     }
 
-    // 4. Fallback: Tier 3 Hardware DSP Vocal Shaper
+    // 4. Fallback: Tier 4 Hardware DSP Vocal Shaper
+    // Do NOT cache transient fallback failures so user can retry AI/Smart Stems once network recovers.
     final fallback = StemResult.dspFallback(
       type: type,
       reason: 'Studio and AI stems offline; using native DSP vocal notch/boost.',
@@ -526,7 +528,6 @@ class StemService {
       reason: 'Studio and AI stems offline; using native DSP vocal notch/boost.',
     );
     _recordDiagnostic(diag);
-    _cacheResult(cacheKey, fallback);
     return fallback;
   }
 
@@ -620,11 +621,8 @@ class StemService {
           'Matched stem candidate: "${bestCandidate.title}" (Score: $highestScore, Delta: ${bestDelta.inSeconds}s)',
         );
 
-        // Extract direct playable progressive MP4 (AAC) audio streams for seek safety in ExoPlayer
-        final streamUrls = await YouTubeImporterService.getAudioStreamUrls(
-          videoId,
-          preferProgressiveMp4: true,
-        );
+        // Extract fast direct pure-audio stream URLs via pooled Tier-0 InnerTube.
+        final streamUrls = await YouTubeImporterService.getAudioStreamUrls(videoId);
         if (streamUrls.isNotEmpty) {
           return StemResult.youtubeMatch(
             type: type,
@@ -681,16 +679,38 @@ class StemService {
       score += 10;
     }
 
-    // 3. Anti-Junk / Exclusion filters
+    // 3. Anti-Junk / Exclusion & Title Token Overlap filters
+    if (YouTubeImporterService.isCompilationOrCountdownTitle(candTitle)) {
+      return -9999;
+    }
     const junkWords = [
       'guitar cover', 'piano cover', 'acoustic cover', 'slowed', 'reverb',
       '8d audio', 'nightcore', 'sped up', 'reaction', 'parody', 'synthesia',
-      'synthesizer tutorial'
+      'synthesizer tutorial', 'tutorial', 'piano lesson', 'guitar lesson',
+      'chords', 'remix', 'mashup', 'medley', 'cover', 'live'
     ];
+    final lowerCleanTitle = cleanTitle.toLowerCase();
     for (final junk in junkWords) {
-      if (candTitle.contains(junk) && !cleanTitle.toLowerCase().contains(junk)) {
+      if (candTitle.contains(junk) && !lowerCleanTitle.contains(junk)) {
         return -9999;
       }
+    }
+
+    // Require significant title word overlap so same-artist / similar-duration wrong songs never match.
+    final titleTokens = lowerCleanTitle
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((w) => w.length >= 2)
+        .toList();
+    if (titleTokens.isNotEmpty) {
+      final matchedTokens = titleTokens.where((w) => candTitle.contains(w)).length;
+      if (matchedTokens == 0) {
+        return -9999;
+      }
+      final ratio = matchedTokens / titleTokens.length;
+      if (ratio < 0.5 && matchedTokens < 2) {
+        return -9999;
+      }
+      score += (ratio * 30).round();
     }
 
     // Strict Cross-Stem Exclusion Filters (Guarantees no accidental cross-contamination)
@@ -704,31 +724,36 @@ class StemService {
       }
     }
 
-    // 4. Positive Keyword Matching
+    // 4. Positive Keyword Matching (require explicit stem intent keyword)
+    int keywordScore = 0;
     if (type == StemType.instrumental) {
       if (candTitle.contains('official instrumental') || candTitle.contains('original instrumental')) {
-        score += 60;
+        keywordScore += 60;
       } else if (candTitle.contains('instrumental version')) {
-        score += 45;
+        keywordScore += 45;
       } else if (candTitle.contains('instrumental')) {
-        score += 35;
+        keywordScore += 35;
       }
-      if (candTitle.contains('karaoke')) score += 35;
-      if (candTitle.contains('backing track')) score += 30;
-      if (candTitle.contains('off vocal') || candTitle.contains('no vocals')) score += 30;
+      if (candTitle.contains('karaoke')) keywordScore += 35;
+      if (candTitle.contains('backing track')) keywordScore += 30;
+      if (candTitle.contains('off vocal') || candTitle.contains('no vocals')) keywordScore += 30;
     } else {
       if (candTitle.contains('studio acapella') || candTitle.contains('official acapella')) {
-        score += 70;
+        keywordScore += 70;
       } else if (candTitle.contains('acapella') || candTitle.contains('a cappella')) {
-        score += 55;
+        keywordScore += 55;
       }
       if (candTitle.contains('vocals only') || candTitle.contains('isolated vocals') || candTitle.contains('isolated vocal')) {
-        score += 50;
+        keywordScore += 50;
       }
       if (candTitle.contains('vocal stem') || candTitle.contains('vocal track')) {
-        score += 45;
+        keywordScore += 45;
       }
     }
+    if (keywordScore == 0) {
+      return -9999;
+    }
+    score += keywordScore;
 
     // 5. Channel and Artist Credibility
     if (cleanArtist.isNotEmpty && (candAuthor.contains(cleanArtist.toLowerCase()) || candTitle.contains(cleanArtist.toLowerCase()))) {
@@ -764,52 +789,85 @@ class StemService {
     return null;
   }
 
+  static String? _resolveLocalFilePath(Song song) {
+    final s = song.streamUrl.trim();
+    if (s.isEmpty || s.startsWith('http://') || s.startsWith('https://') || s.startsWith('content://')) {
+      return null;
+    }
+    var path = s;
+    if (s.startsWith('file://')) {
+      try {
+        path = Uri.parse(s).toFilePath(windows: Platform.isWindows);
+      } catch (_) {
+        path = Uri.decodeFull(s.replaceFirst('file://', ''));
+      }
+    }
+    if (Platform.isWindows && path.startsWith('/') && path.length > 2 && path[2] == ':') {
+      path = path.substring(1);
+    }
+    final f = File(path);
+    return f.existsSync() && f.lengthSync() > 30000 ? path : null;
+  }
+
   /// Prepares a valid local audio file from song (either from disk or downloading direct stream on-device)
   Future<File?> _prepareLocalAudioForSong(Song song, Directory stemsDir, String cleanId) async {
     try {
       // 1. Check if song already has a local file on device (e.g. downloaded track)
-      if (song.streamUrl.isNotEmpty && !song.streamUrl.startsWith('http')) {
-        final f = File(song.streamUrl);
-        if (await f.exists() && (await f.length()) > 30000) {
-          return f;
+      final existingPath = _resolveLocalFilePath(song);
+      if (existingPath != null) {
+        return File(existingPath);
+      }
+
+      // 2. Check if previously saved temp audio exists (.m4a or .webm)
+      for (final ext in const ['m4a', 'webm']) {
+        final cachedRaw = File('${stemsDir.path}/raw_$cleanId.$ext');
+        if (await cachedRaw.exists() && (await cachedRaw.length()) > 30000) {
+          return cachedRaw;
         }
       }
 
-      // 2. Check if previously saved temp audio exists
-      final tempFile = File('${stemsDir.path}/raw_$cleanId.m4a');
-      if (await tempFile.exists() && (await tempFile.length()) > 30000) {
-        return tempFile;
-      }
-
-      // 3. Download the audio stream directly on the client device (bypasses YouTube 403 IP block on remote servers)
+      // 3. Download the audio stream directly on the client device with client-matched InnerTube headers
       final ytId = song.id.replaceFirst('yt_', '').trim();
       List<String> streamUrls = [];
       if (ytId.isNotEmpty && ytId.length >= 10 && ytId.length <= 15) {
         streamUrls = await YouTubeImporterService.getAudioStreamUrls(ytId);
       }
-      
-      final downloadUrl = streamUrls.isNotEmpty
-          ? streamUrls.first
-          : (song.streamUrl.startsWith('http') ? song.streamUrl : null);
+      if (streamUrls.isEmpty && song.streamUrl.startsWith('http') &&
+          !song.streamUrl.contains('youtube.com/watch') &&
+          !song.streamUrl.contains('youtu.be/')) {
+        streamUrls = [song.streamUrl];
+      }
 
-      if (downloadUrl != null) {
-        LogService.stream('StemService', 'Downloading audio buffer for AI stem separation: "${song.title}"...');
-        final client = http.Client();
+      for (final downloadUrl in streamUrls) {
         try {
+          LogService.stream('StemService', 'Downloading audio buffer for AI stem separation: "${song.title}"...');
           final req = http.Request('GET', Uri.parse(downloadUrl));
-          req.headers['User-Agent'] = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36';
+          final matchedHeaders = YouTubeImporterService.headersForStreamUrl(downloadUrl);
+          if (matchedHeaders != null) {
+            req.headers.addAll(matchedHeaders);
+          } else {
+            req.headers['User-Agent'] = 'com.google.android.youtube/20.10.38 (Linux; U; Android 11)';
+          }
+          req.headers['Accept'] = '*/*';
           req.headers['Range'] = 'bytes=0-8388608'; // First 8MB (covers up to ~7 mins of audio)
 
-          final streamed = await client.send(req).timeout(const Duration(seconds: 15));
+          final streamed = await HttpClientPool.client.send(req).timeout(const Duration(seconds: 12));
           if (streamed.statusCode == 200 || streamed.statusCode == 206) {
             final bytes = await streamed.stream.toBytes().timeout(const Duration(seconds: 20));
             if (bytes.length > 20000) {
-              await tempFile.writeAsBytes(bytes);
-              return tempFile;
+              final contentType = (streamed.headers['content-type'] ?? '').toLowerCase();
+              final isWebm = contentType.contains('webm') ||
+                  downloadUrl.contains('mime=audio%2Fwebm') ||
+                  downloadUrl.contains('.webm');
+              final targetFile = File('${stemsDir.path}/raw_$cleanId.${isWebm ? 'webm' : 'm4a'}');
+              await targetFile.writeAsBytes(bytes);
+              return targetFile;
             }
+          } else {
+            await streamed.stream.drain<void>().catchError((_) {});
           }
-        } finally {
-          client.close();
+        } catch (_) {
+          continue;
         }
       }
     } catch (e) {
@@ -818,7 +876,7 @@ class StemService {
     return null;
   }
 
-  /// Primary AI Engine: BS-RoFormer (World SOTA 12.97 dB SDR) & Demucs v4
+  /// Primary AI Engine: BS-RoFormer (World SOTA 12.97 dB SDR on Gradio 6)
   Future<StemResult?> separateAudioWithAi({
     required Song song,
     required StemType type,
@@ -837,8 +895,8 @@ class StemService {
       // Prepare local audio buffer on-device to avoid YouTube 403 Forbidden errors on remote servers
       final localAudio = inputFile ?? await _prepareLocalAudioForSong(song, stemsDir, cleanId);
 
-      // 1. First attempt: BS-RoFormer (Highest fidelity vocal separation)
-      final bsResult = (_enginePreference == 'demucs') ? null : await _tryBsRoformerSeparation(
+      // BS-RoFormer (Highest fidelity live vocal/instrumental separation; Demucs space retired due to 503)
+      final bsResult = await _tryBsRoformerSeparation(
         song: song,
         type: type,
         cleanId: cleanId,
@@ -848,19 +906,6 @@ class StemService {
       );
       if (bsResult != null && bsResult.isSuccess) {
         return bsResult;
-      }
-
-      // 2. Second attempt: Demucs v4
-      final demucsResult = (_enginePreference == 'bsRoformer') ? null : await _tryDemucsSeparation(
-        song: song,
-        type: type,
-        cleanId: cleanId,
-        stemsDir: stemsDir,
-        inputFile: localAudio,
-        diagnostic: diagnostic,
-      );
-      if (demucsResult != null && demucsResult.isSuccess) {
-        return demucsResult;
       }
     } catch (e) {
       LogService.w('StemService', 'AI separation pipeline error: $e');
@@ -928,31 +973,55 @@ class StemService {
       final sseClient = http.Client();
       try {
         final sseReq = http.Request('GET', sseUri);
-        final sseResp = await sseClient.send(sseReq).timeout(const Duration(seconds: 35));
+        final sseResp = await sseClient.send(sseReq).timeout(const Duration(seconds: 25));
 
-        await for (final line in sseResp.stream.transform(utf8.decoder).transform(const LineSplitter())) {
-          if (line.startsWith('data:')) {
-            final dataStr = line.replaceFirst('data:', '').trim();
-            try {
-              final parsedData = jsonDecode(dataStr);
-              if (parsedData is List && parsedData.length >= 2) {
-                final pObj = parsedData[0];
-                final sObj = parsedData[1];
-                primaryUrl = pObj['url'] as String? ?? '$spaceBase/gradio_api/file=${pObj['path']}';
-                secondaryUrl = sObj['url'] as String? ?? '$spaceBase/gradio_api/file=${sObj['path']}';
+        String currentEvent = 'message';
+        await () async {
+          await for (final line in sseResp.stream.transform(utf8.decoder).transform(const LineSplitter())) {
+            if (line.startsWith('event:')) {
+              currentEvent = line.replaceFirst('event:', '').trim();
+              if (currentEvent == 'error') {
+                LogService.w('StemService', 'BS-RoFormer Gradio SSE error event received');
+              }
+            } else if (line.startsWith('data:')) {
+              final dataStr = line.replaceFirst('data:', '').trim();
+              if (currentEvent == 'error') {
+                LogService.w('StemService', 'BS-RoFormer Gradio SSE error payload: $dataStr');
                 break;
               }
-            } catch (_) {}
+              try {
+                final parsedData = jsonDecode(dataStr);
+                if (parsedData is List && parsedData.length >= 2) {
+                  final pObj = parsedData[0];
+                  final sObj = parsedData[1];
+                  if (pObj is Map) {
+                    primaryUrl = pObj['url']?.toString() ??
+                        (pObj['path'] != null ? '$spaceBase/gradio_api/file=${pObj['path']}' : null);
+                  }
+                  if (sObj is Map) {
+                    secondaryUrl = sObj['url']?.toString() ??
+                        (sObj['path'] != null ? '$spaceBase/gradio_api/file=${sObj['path']}' : null);
+                  }
+                  break;
+                }
+              } catch (_) {}
+            }
           }
-        }
+        }().timeout(const Duration(seconds: 50));
       } finally {
         sseClient.close();
       }
 
-      final vocalsUrl = type == StemType.vocals ? primaryUrl : secondaryUrl;
-      final instrumentalUrl = type == StemType.vocals ? secondaryUrl : primaryUrl;
+      if (primaryUrl != null && primaryUrl!.startsWith('/')) {
+        primaryUrl = '$spaceBase$primaryUrl';
+      }
+      if (secondaryUrl != null && secondaryUrl!.startsWith('/')) {
+        secondaryUrl = '$spaceBase$secondaryUrl';
+      }
 
-      final targetUrl = type == StemType.vocals ? vocalsUrl : instrumentalUrl;
+      // /separate always puts the requested target stem first and residual second.
+      final targetUrl = primaryUrl;
+      final otherUrlRaw = secondaryUrl;
       if (targetUrl == null) return null;
 
       final targetFile = File('${stemsDir.path}/${cleanId}_${type.name}.wav');
@@ -962,7 +1031,7 @@ class StemService {
 
         // Also save complementary stem in background for 0ms subsequent toggle
         final otherType = type == StemType.vocals ? StemType.instrumental : StemType.vocals;
-        final otherUrl = type == StemType.vocals ? instrumentalUrl : vocalsUrl;
+        final otherUrl = otherUrlRaw;
         if (otherUrl != null) {
           final otherFile = File('${stemsDir.path}/${cleanId}_${otherType.name}.wav');
           HttpClientPool.client.get(Uri.parse(otherUrl)).then((r) {
@@ -976,105 +1045,6 @@ class StemService {
       }
     } catch (e) {
       LogService.w('StemService', 'BS-RoFormer separation attempt failed: $e');
-    }
-    return null;
-  }
-
-  /// Engine 2: Demucs v4 via Hugging Face Space
-  Future<StemResult?> _tryDemucsSeparation({
-    required Song song,
-    required StemType type,
-    required String cleanId,
-    required Directory stemsDir,
-    File? inputFile,
-    StemPipelineDiagnostic? diagnostic,
-  }) async {
-    const spaceBase = 'https://abidlabs-music-separation.hf.space';
-    try {
-      if (inputFile == null || !await inputFile.exists() || (await inputFile.length()) < 10000) {
-        return null;
-      }
-
-      final uploadUri = Uri.parse('$spaceBase/gradio_api/upload');
-      final request = http.MultipartRequest('POST', uploadUri)
-        ..files.add(await http.MultipartFile.fromPath('files', inputFile.path));
-      final streamed = await request.send().timeout(const Duration(seconds: 25));
-      if (streamed.statusCode != 200) return null;
-
-      final resBody = await streamed.stream.bytesToString();
-      final parsed = jsonDecode(resBody) as List?;
-      if (parsed == null || parsed.isEmpty) return null;
-      final serverAudioPath = parsed.first as String;
-
-      final callUri = Uri.parse('$spaceBase/gradio_api/call/inference');
-      final callResp = await HttpClientPool.client.post(
-        callUri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'data': [
-            {
-              'path': serverAudioPath,
-              'meta': {'_type': 'gradio.FileData'}
-            }
-          ]
-        }),
-      ).timeout(const Duration(seconds: 15));
-
-      if (callResp.statusCode != 200) return null;
-      final eventId = (jsonDecode(callResp.body) as Map<String, dynamic>)['event_id'] as String?;
-      if (eventId == null) return null;
-
-      final sseUri = Uri.parse('$spaceBase/gradio_api/call/inference/$eventId');
-      String? vocalsUrl;
-      String? instrumentalUrl;
-      final sseClient = http.Client();
-      try {
-        final sseReq = http.Request('GET', sseUri);
-        final sseResp = await sseClient.send(sseReq).timeout(const Duration(seconds: 35));
-
-        await for (final line in sseResp.stream.transform(utf8.decoder).transform(const LineSplitter())) {
-          if (line.startsWith('data:')) {
-            final dataStr = line.replaceFirst('data:', '').trim();
-            try {
-              final parsedData = jsonDecode(dataStr);
-              if (parsedData is List && parsedData.length >= 2) {
-                final vObj = parsedData[0];
-                final iObj = parsedData[1];
-                vocalsUrl = vObj['url'] as String? ?? '$spaceBase/gradio_api/file=${vObj['path']}';
-                instrumentalUrl = iObj['url'] as String? ?? '$spaceBase/gradio_api/file=${iObj['path']}';
-                break;
-              }
-            } catch (_) {}
-          }
-        }
-      } finally {
-        sseClient.close();
-      }
-
-      final targetUrl = type == StemType.vocals ? vocalsUrl : instrumentalUrl;
-      if (targetUrl == null) return null;
-
-      final targetFile = File('${stemsDir.path}/${cleanId}_${type.name}.wav');
-      final resp = await HttpClientPool.client.get(Uri.parse(targetUrl)).timeout(const Duration(seconds: 30));
-      if (resp.statusCode == 200 && resp.bodyBytes.length > 10000) {
-        await targetFile.writeAsBytes(resp.bodyBytes);
-
-        // Also save complementary stem in background
-        final otherType = type == StemType.vocals ? StemType.instrumental : StemType.vocals;
-        final otherUrl = type == StemType.vocals ? instrumentalUrl : vocalsUrl;
-        if (otherUrl != null) {
-          final otherFile = File('${stemsDir.path}/${cleanId}_${otherType.name}.wav');
-          HttpClientPool.client.get(Uri.parse(otherUrl)).then((r) {
-            if (r.statusCode == 200 && r.bodyBytes.length > 10000) {
-              otherFile.writeAsBytes(r.bodyBytes);
-            }
-          }).catchError((_) {});
-        }
-
-        return StemResult.aiSeparated(type: type, localFilePath: targetFile.path);
-      }
-    } catch (e) {
-      LogService.w('StemService', 'Demucs separation attempt failed: $e');
     }
     return null;
   }

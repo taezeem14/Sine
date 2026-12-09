@@ -1005,7 +1005,11 @@ class _UtilityPillsRow extends StatelessWidget {
                           ListTile(
                             leading: FaIcon(FontAwesomeIcons.clock, size: 16, color: EmberColors.textMuted),
                             title: Text('$mins minutes', style: TextStyle(color: EmberColors.textPrimary)),
-                            trailing: (!player.sleepAtTrackEnd && remainingSecs == mins * 60)
+                            trailing: (!player.sleepAtTrackEnd &&
+                                    remainingSecs > 0 &&
+                                    (player.sleepSelectedMinutes == mins ||
+                                        (player.sleepSelectedMinutes == null &&
+                                            ((remainingSecs + 59) ~/ 60) == mins)))
                                 ? Icon(Icons.check, color: EmberColors.primaryBlue)
                                 : null,
                             onTap: () {

@@ -329,6 +329,7 @@ class _BottomNavItem extends StatelessWidget {
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 180),
               style: TextStyle(
+                fontFamily: EmberTheme.bodyFontFamily,
                 color: color,
                 fontSize: 10.5,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,

@@ -448,7 +448,7 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                     TextField(
                       controller: controller,
                       maxLines: 4,
-                      style: const TextStyle(color: EmberColors.textPrimary, fontSize: 11.5, fontFamily: 'monospace'),
+                      style: const TextStyle(color: EmberColors.textPrimary, fontSize: 11.5, fontFamily: EmberTheme.monoFontFamily),
                       decoration: InputDecoration(
                         hintText: 'Paste {"format": "SINE_PLAYLIST", ...} or SINE_BACKUP',
                         hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
@@ -1924,21 +1924,65 @@ class _PlaylistRowItem extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    playlist.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: EmberColors.textPrimary,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          playlist.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: EmberColors.textPrimary,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      if (playlist.isInfiniteMix) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(5),
+                            border: Border.all(
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.45),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.all_inclusive_rounded,
+                                size: 10,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                'MIX',
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Playlist • ${playlist.songs.length} songs',
-                    style: const TextStyle(
-                      color: EmberColors.textSecondary,
+                    playlist.isInfiniteMix
+                        ? 'YouTube Mix • ${playlist.songs.length}+ songs • Infinite'
+                        : 'Playlist • ${playlist.songs.length} songs',
+                    style: TextStyle(
+                      color: playlist.isInfiniteMix
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.9)
+                          : EmberColors.textSecondary,
                       fontSize: 12.5,
                     ),
                   ),

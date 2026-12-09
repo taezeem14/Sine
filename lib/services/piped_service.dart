@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
+import 'http_client_pool.dart';
 import 'log_service.dart';
 
 /// Piped API service — YouTube audio proxy with multi-instance failover.
@@ -55,7 +55,7 @@ class PipedService {
     for (final instance in _healthyInstances) {
       try {
         final url = Uri.parse('$instance/streams/$videoId');
-        final resp = await http.get(url, headers: {
+        final resp = await HttpClientPool.client.get(url, headers: {
           'Accept': 'application/json',
           'User-Agent': 'Sine/1.0 (Android ExoPlayer)',
         }).timeout(const Duration(milliseconds: 2500));
@@ -145,7 +145,7 @@ class PipedService {
     for (final host in invidiousHosts) {
       try {
         final streamUrl = '$host/latest_version?id=$videoId&itag=140';
-        final check = await http.head(Uri.parse(streamUrl), headers: {
+        final check = await HttpClientPool.client.head(Uri.parse(streamUrl), headers: {
           'User-Agent': 'Sine/1.0 (Android ExoPlayer)',
         }).timeout(const Duration(seconds: 4));
         if (check.statusCode == 200 || check.statusCode == 302) {
@@ -167,7 +167,7 @@ class PipedService {
     for (final instance in _healthyInstances) {
       try {
         final url = Uri.parse('$instance/streams/$videoId');
-        final resp = await http.get(url, headers: {
+        final resp = await HttpClientPool.client.get(url, headers: {
           'Accept': 'application/json',
           'User-Agent': 'Sine/1.0 (Android ExoPlayer)',
         }).timeout(const Duration(milliseconds: 4000));
@@ -232,7 +232,7 @@ class PipedService {
     for (final instance in _instances) {
       try {
         final url = Uri.parse('$instance/search?q=${Uri.encodeComponent(query)}&filter=music_songs');
-        final resp = await http.get(url, headers: {
+        final resp = await HttpClientPool.client.get(url, headers: {
           'Accept': 'application/json',
         }).timeout(const Duration(seconds: 6));
 

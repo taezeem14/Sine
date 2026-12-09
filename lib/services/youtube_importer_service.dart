@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' hide Playlist;
 import '../models/song.dart';
 import '../models/playlist.dart';
+import 'http_client_pool.dart';
 import 'piped_service.dart';
 import 'log_service.dart';
 import 'youtube_cipher_service.dart';
@@ -343,7 +345,295 @@ class YouTubeImporterService {
   /// 3. Muxed MP4 stream fallback
   static const Duration _streamCacheTtl = Duration(minutes: 30);
 
-  /// Multi-client InnerTube stream extractor: cascades through client profiles to bypass 403 Forbidden
+  static const int _maxPlaybackHeaderEntries = 200;
+  static final Map<String, Map<String, String>> _streamPlaybackHeaders = {};
+  static String? _cachedVisitorData;
+  static String? _stickyFastClientKey;
+
+  static const List<_FastInnerTubeProfile> _fastPlayerProfiles = [
+    _FastInnerTubeProfile(
+      key: 'ANDROID',
+      clientId: '3',
+      clientVersion: '20.10.38',
+      playerUserAgent: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8) gzip',
+      playbackUserAgent: 'com.google.android.youtube/20.10.38 (Linux; U; Android 11)',
+      clientContext: {
+        'clientName': 'ANDROID',
+        'clientVersion': '20.10.38',
+        'androidSdkVersion': 34,
+        'osName': 'Android',
+        'osVersion': '14',
+        'hl': 'en',
+        'gl': 'US',
+      },
+    ),
+    _FastInnerTubeProfile(
+      key: 'IOS',
+      clientId: '5',
+      clientVersion: '20.11.6',
+      playerUserAgent: 'com.google.ios.youtube/20.11.6 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)',
+      playbackUserAgent: 'com.google.ios.youtube/20.11.6 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)',
+      clientContext: {
+        'clientName': 'IOS',
+        'clientVersion': '20.11.6',
+        'deviceMake': 'Apple',
+        'deviceModel': 'iPhone16,2',
+        'osName': 'iPhone',
+        'osVersion': '18.3.2.22D82',
+        'hl': 'en',
+        'gl': 'US',
+      },
+    ),
+    _FastInnerTubeProfile(
+      key: 'ANDROID_VR',
+      clientId: '28',
+      clientVersion: '1.62.27',
+      playerUserAgent:
+          'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+      playbackUserAgent:
+          'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+      clientContext: {
+        'clientName': 'ANDROID_VR',
+        'clientVersion': '1.62.27',
+        'androidSdkVersion': 32,
+        'osName': 'Android',
+        'osVersion': '12L',
+        'hl': 'en',
+        'gl': 'US',
+      },
+    ),
+  ];
+
+  static void _registerPlaybackHeaders(String url, Map<String, String> headers) {
+    if (url.isEmpty) return;
+    if (!_streamPlaybackHeaders.containsKey(url) &&
+        _streamPlaybackHeaders.length >= _maxPlaybackHeaderEntries) {
+      _streamPlaybackHeaders.remove(_streamPlaybackHeaders.keys.first);
+    }
+    _streamPlaybackHeaders[url] = Map<String, String>.unmodifiable(headers);
+  }
+
+  /// Returns client-matched HTTP playback headers for a resolved YouTube CDN URL.
+  static Map<String, String>? headersForStreamUrl(String url) {
+    final exact = _streamPlaybackHeaders[url];
+    if (exact != null) return exact;
+    final uri = Uri.tryParse(url);
+    final clientParam = uri?.queryParameters['c']?.toUpperCase();
+    if (clientParam != null) {
+      for (final profile in _fastPlayerProfiles) {
+        if (profile.key == clientParam) {
+          return profile.playbackHeaders;
+        }
+      }
+    }
+    return null;
+  }
+
+  static Future<List<String>> _fetchFastProfile(
+    String cleanId,
+    _FastInnerTubeProfile profile, {
+    required bool preferProgressiveMp4,
+  }) async {
+    try {
+      final resp = await HttpClientPool.client
+          .post(
+            Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false'),
+            headers: profile.playerHeaders(visitorData: _cachedVisitorData),
+            body: jsonEncode({
+              'context': {
+                'client': {
+                  ...profile.clientContext,
+                  if (_cachedVisitorData != null && _cachedVisitorData!.isNotEmpty)
+                    'visitorData': _cachedVisitorData,
+                },
+              },
+              'videoId': cleanId,
+              'contentCheckOk': true,
+              'racyCheckOk': true,
+            }),
+          )
+          .timeout(const Duration(milliseconds: 2200));
+
+      if (resp.statusCode != 200) return const [];
+      final decoded = jsonDecode(resp.body);
+      if (decoded is! Map) return const [];
+
+      final respVisitor = decoded['responseContext']?['visitorData']?.toString();
+      if (respVisitor != null && respVisitor.isNotEmpty) {
+        _cachedVisitorData = respVisitor;
+      }
+
+      final status = decoded['playabilityStatus']?['status']?.toString();
+      if (status != null && status != 'OK') return const [];
+
+      final streamingData = decoded['streamingData'];
+      if (streamingData is! Map) return const [];
+
+      final adaptive = (streamingData['adaptiveFormats'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final muxed = (streamingData['formats'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      final mp4Audio = <Map<String, dynamic>>[];
+      final webmAudio = <Map<String, dynamic>>[];
+      final otherAudio = <Map<String, dynamic>>[];
+
+      for (final fmt in adaptive) {
+        final rawUrl = fmt['url']?.toString() ?? '';
+        if (rawUrl.isEmpty) continue;
+        final mime = (fmt['mimeType']?.toString() ?? '').toLowerCase();
+        if (!mime.startsWith('audio/')) continue;
+        if (mime.contains('mp4') || mime.contains('m4a')) {
+          mp4Audio.add(fmt);
+        } else if (mime.contains('webm') || mime.contains('opus')) {
+          webmAudio.add(fmt);
+        } else {
+          otherAudio.add(fmt);
+        }
+      }
+
+      int byBitrateDesc(Map<String, dynamic> a, Map<String, dynamic> b) =>
+          ((b['bitrate'] as num?) ?? 0).compareTo((a['bitrate'] as num?) ?? 0);
+
+      mp4Audio.sort(byBitrateDesc);
+      webmAudio.sort(byBitrateDesc);
+      otherAudio.sort(byBitrateDesc);
+
+      final muxedMp4 = muxed.where((fmt) {
+        final rawUrl = fmt['url']?.toString() ?? '';
+        if (rawUrl.isEmpty) return false;
+        final mime = (fmt['mimeType']?.toString() ?? '').toLowerCase();
+        return mime.startsWith('video/mp4') || fmt['itag'] == 18;
+      }).toList()
+        ..sort(byBitrateDesc);
+
+      final orderedRaw = <String>[];
+      void addUrls(Iterable<Map<String, dynamic>> list, {int limit = 2}) {
+        for (final fmt in list.take(limit)) {
+          final u = fmt['url']?.toString() ?? '';
+          if (u.isNotEmpty && !orderedRaw.contains(u)) {
+            orderedRaw.add(u);
+          }
+        }
+      }
+
+      if (preferProgressiveMp4) {
+        addUrls(muxedMp4, limit: 2);
+        addUrls(mp4Audio, limit: 2);
+        addUrls(webmAudio, limit: 2);
+      } else {
+        addUrls(mp4Audio, limit: 2);
+        addUrls(webmAudio, limit: 2);
+        addUrls(otherAudio, limit: 1);
+        addUrls(muxedMp4, limit: 1);
+      }
+
+      if (orderedRaw.isEmpty) return const [];
+
+      final resolved = <String>[];
+      for (final rawUrl in orderedRaw) {
+        final uri = Uri.tryParse(rawUrl);
+        final finalUrl = (uri != null && uri.queryParameters.containsKey('n'))
+            ? await YouTubeCipherService.unthrottleUrl(rawUrl)
+            : rawUrl;
+        _registerPlaybackHeaders(rawUrl, profile.playbackHeaders);
+        _registerPlaybackHeaders(finalUrl, profile.playbackHeaders);
+        resolved.add(finalUrl);
+      }
+      return resolved;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<List<String>> _resolveFastPooledInnerTube(
+    String cleanId, {
+    required bool preferProgressiveMp4,
+  }) async {
+    final profilesByKey = {for (final p in _fastPlayerProfiles) p.key: p};
+    final stickyKey = _stickyFastClientKey;
+
+    if (stickyKey != null && profilesByKey.containsKey(stickyKey)) {
+      final urls = await _fetchFastProfile(
+        cleanId,
+        profilesByKey[stickyKey]!,
+        preferProgressiveMp4: preferProgressiveMp4,
+      );
+      if (urls.isNotEmpty) {
+        LogService.stream(
+          'YouTubeEngine',
+          'Fast sticky InnerTube ($stickyKey) resolved ${urls.length} candidate(s) for $cleanId',
+        );
+        return urls;
+      }
+      _stickyFastClientKey = null;
+    }
+
+    // Race IOS + ANDROID concurrently over pooled keep-alive TLS sockets (~280-430 ms p50).
+    final primaryProfiles = _fastPlayerProfiles
+        .where((p) => p.key == 'ANDROID' || p.key == 'IOS')
+        .where((p) => p.key != stickyKey)
+        .toList();
+
+    if (primaryProfiles.isNotEmpty) {
+      final completer = Completer<List<String>>();
+      var remaining = primaryProfiles.length;
+
+      for (final profile in primaryProfiles) {
+        unawaited(
+          _fetchFastProfile(
+            cleanId,
+            profile,
+            preferProgressiveMp4: preferProgressiveMp4,
+          ).then((urls) {
+            if (!completer.isCompleted && urls.isNotEmpty) {
+              _stickyFastClientKey = profile.key;
+              LogService.stream(
+                'YouTubeEngine',
+                'Fast race InnerTube (${profile.key}) won for $cleanId (${urls.length} candidate(s))',
+              );
+              completer.complete(urls);
+              return;
+            }
+            remaining--;
+            if (remaining <= 0 && !completer.isCompleted) {
+              completer.complete(const []);
+            }
+          }).catchError((_) {
+            remaining--;
+            if (remaining <= 0 && !completer.isCompleted) {
+              completer.complete(const []);
+            }
+          }),
+        );
+      }
+
+      final raceResult = await completer.future;
+      if (raceResult.isNotEmpty) return raceResult;
+    }
+
+    // Final pooled InnerTube fallback: ANDROID_VR (passing visitorData if captured).
+    final vrProfile = profilesByKey['ANDROID_VR'];
+    if (vrProfile != null && vrProfile.key != stickyKey) {
+      final vrUrls = await _fetchFastProfile(
+        cleanId,
+        vrProfile,
+        preferProgressiveMp4: preferProgressiveMp4,
+      );
+      if (vrUrls.isNotEmpty) {
+        _stickyFastClientKey = vrProfile.key;
+        return vrUrls;
+      }
+    }
+
+    return const [];
+  }
+
+  /// Multi-client InnerTube stream extractor: cascades pooled keep-alive InnerTube -> YoutubeExplode -> Piped
   static Future<List<String>> getAudioStreamUrls(
     String videoId, {
     bool preferProgressiveMp4 = false,
@@ -357,16 +647,26 @@ class YouTubeImporterService {
       return List.from(cached.urls);
     }
 
+    // Tier 0: Fast Pooled InnerTube Race/Sticky Extractor (~250-450 ms, zero HEAD probe stall)
+    final fastUrls = await _resolveFastPooledInnerTube(
+      cleanId,
+      preferProgressiveMp4: preferProgressiveMp4,
+    );
+    if (fastUrls.isNotEmpty) {
+      _cacheStreams(cacheKey, fastUrls);
+      return fastUrls;
+    }
+
     // Client cascade priority based on yt-dlp / NewPipe resilience:
     // 1. androidSdkless: Standard high-bitrate AAC/Opus, no androidSdkVersion check (avoids PO token)
     // 2. ios: Uses clean iOS InnerTube endpoint, immune to JS signature cipher
     // 3. androidVr: Meta Quest 3 endpoint, often bypasses regular mobile rate-limits
     // 4. androidMusic: YouTube Music endpoint, dedicated audio streams
     final clientProfiles = [
-      [YoutubeApiClient.androidVr],
       [YoutubeApiClient.ios],
+      [YoutubeApiClient.android],
       [YoutubeApiClient.androidSdkless],
-      [YoutubeApiClient.android, YoutubeApiClient.ios],
+      [YoutubeApiClient.androidVr],
     ];
 
     for (final clients in clientProfiles) {
@@ -386,10 +686,11 @@ class YouTubeImporterService {
         final mp4Audio = manifest.audioOnly.where((s) => s.container.name.toLowerCase() == 'mp4').toList();
         final webmAudio = manifest.audioOnly.where((s) => s.container.name.toLowerCase() == 'webm').toList();
 
-        // Rock-Solid Instant Candidate Ordering:
-        // Priority 1: Progressive Muxed MP4 (itag 18, 360p container with AAC audio).
-        // Immune to DASH cipher throttling, no PO token requirement, buffers in ~200ms on ExoPlayer.
-        if (muxedMp4.isNotEmpty) {
+        // Quality & Instant-Start Ordering:
+        // Priority 1: Standalone MP4 AAC (itag 140, ~128 kbps pure audio, hardware MediaCodec)
+        // Priority 2: Standalone WebM Opus (itag 251, ~160 kbps pure audio)
+        // Priority 3: Progressive Muxed MP4 (itag 18, 360p fallback; promoted only when preferProgressiveMp4 is set)
+        if (preferProgressiveMp4 && muxedMp4.isNotEmpty) {
           final itag18 = muxedMp4.firstWhere(
             (s) => s.tag == 18,
             orElse: () => muxedMp4.first,
@@ -397,21 +698,40 @@ class YouTubeImporterService {
           candidates.add(itag18.url.toString());
         }
 
-        // Priority 2: Standalone MP4 AAC (itag 140, ~128 kbps pure audio)
         if (mp4Audio.isNotEmpty) {
           candidates.add(mp4Audio.withHighestBitrate().url.toString());
         }
 
-        // Priority 3: Standalone WebM Opus (itag 251, ~160 kbps pure audio)
         if (webmAudio.isNotEmpty) {
           candidates.add(webmAudio.withHighestBitrate().url.toString());
         }
 
+        if (!preferProgressiveMp4 && muxedMp4.isNotEmpty) {
+          final itag18 = muxedMp4.firstWhere(
+            (s) => s.tag == 18,
+            orElse: () => muxedMp4.first,
+          );
+          candidates.add(itag18.url.toString());
+        }
+
         if (candidates.isNotEmpty) {
           final unthrottled = await Future.wait(
-            candidates.map((c) => YouTubeCipherService.unthrottleUrl(c)),
+            candidates.map((c) async {
+              final uri = Uri.tryParse(c);
+              if (uri != null && uri.queryParameters.containsKey('n')) {
+                return YouTubeCipherService.unthrottleUrl(c);
+              }
+              return c;
+            }),
           );
-          LogService.stream('YouTubeEngine', 'InnerTube resolved ${unthrottled.length} candidate(s) via $clientName for $cleanId (n-unthrottled)');
+          final matchedUa = clientName.toString().toUpperCase();
+          for (final u in unthrottled) {
+            final matchProfile = _fastPlayerProfiles.where((p) => p.key == matchedUa).firstOrNull;
+            if (matchProfile != null) {
+              _registerPlaybackHeaders(u, matchProfile.playbackHeaders);
+            }
+          }
+          LogService.stream('YouTubeEngine', 'InnerTube resolved ${unthrottled.length} candidate(s) via $clientName for $cleanId');
           _cacheStreams(cacheKey, unthrottled);
           return unthrottled;
         }
@@ -532,8 +852,30 @@ class YouTubeImporterService {
     return false;
   }
 
+  static final RegExp _compilationOrCountdownRegex = RegExp(
+    r'\btop\s*\d+\b|\bbest\s+of\b|\b\d+\s*(?:hr|hrs|hour|hours)\b|'
+    r'\b(?:full\s*album|jukebox|megamix|full\s*playlist|in-video\s*playlist|'
+    r'video\s*playlist|non[\s-]*stop|continuous\s*mix|all\s*songs|'
+    r'back\s*to\s*back|video\s*mix|countdown|compilation|mashup|medley|'
+    r'audio\s*jukebox|full\s*set|dj\s*set|live\s*set|playlist\s*mix|'
+    r'breaking\s*news|live\s*news)\b',
+    caseSensitive: false,
+  );
+
+  /// Returns true if raw or cleaned title represents an hour-long compilation,
+  /// in-video playlist, full album upload, or Top-10 / Top-50 countdown video.
+  static bool isCompilationOrCountdownTitle(String title) {
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return false;
+    return _compilationOrCountdownRegex.hasMatch(trimmed);
+  }
+
   /// Extracts a clean Song from either a `videoRenderer` or `playlistVideoRenderer` map.
-  static Song? _songFromInnerTubeVideoMap(Map v, {String source = 'youtube'}) {
+  static Song? _songFromInnerTubeVideoMap(
+    Map v, {
+    String source = 'youtube',
+    bool excludeCompilations = false,
+  }) {
     final vId = v['videoId']?.toString().trim();
     if (vId == null || vId.isEmpty) return null;
     if (_isLiveRenderer(v)) return null;
@@ -543,6 +885,10 @@ class YouTubeImporterService {
     if (rawTitle.isEmpty ||
         rawTitle == '[Deleted video]' ||
         rawTitle == '[Private video]') {
+      return null;
+    }
+
+    if (excludeCompilations && isCompilationOrCountdownTitle(rawTitle)) {
       return null;
     }
 
@@ -561,7 +907,17 @@ class YouTubeImporterService {
       }
     }
 
+    if (excludeCompilations) {
+      final secs = parsedDur.inSeconds;
+      if (durText != null && secs > 0 && (secs < 25 || secs > 600)) {
+        return null;
+      }
+    }
+
     final meta = parseYouTubeMetadata(rawTitle, rawAuthor);
+    if (excludeCompilations && isCompilationOrCountdownTitle(meta.cleanTitle)) {
+      return null;
+    }
     final thumbs = v['thumbnail']?['thumbnails'] as List?;
     var art = (thumbs != null && thumbs.isNotEmpty && thumbs.last is Map)
         ? (thumbs.last['url']?.toString() ?? 'https://i.ytimg.com/vi/$vId/hqdefault.jpg')
@@ -592,6 +948,7 @@ class YouTubeImporterService {
     Set<String> seenIds, {
     String source = 'youtube',
     int? maxItems,
+    bool excludeCompilations = false,
   }) {
     String? foundToken;
     if (node is List) {
@@ -602,6 +959,7 @@ class YouTubeImporterService {
           seenIds,
           source: source,
           maxItems: maxItems,
+          excludeCompilations: excludeCompilations,
         );
         if (t != null && t.isNotEmpty) foundToken = t;
       }
@@ -640,7 +998,11 @@ class YouTubeImporterService {
       if (maxItems == null || outSongs.length < maxItems) {
         final vId = renderer['videoId']?.toString().trim();
         if (vId != null && vId.isNotEmpty && seenIds.add(vId)) {
-          final song = _songFromInnerTubeVideoMap(renderer, source: source);
+          final song = _songFromInnerTubeVideoMap(
+            renderer,
+            source: source,
+            excludeCompilations: excludeCompilations,
+          );
           if (song != null) {
             outSongs.add(song);
           }
@@ -665,6 +1027,7 @@ class YouTubeImporterService {
         seenIds,
         source: source,
         maxItems: maxItems,
+        excludeCompilations: excludeCompilations,
       );
       if (t != null && t.isNotEmpty) foundToken = t;
     }
@@ -893,6 +1256,7 @@ class YouTubeImporterService {
               coverUrl: songs.first.artworkUrl,
               continuationToken: continuationToken,
               nextVideoId: currentVideoId,
+              isMix: true,
             );
           }
         }
@@ -944,6 +1308,7 @@ class YouTubeImporterService {
           continuationToken: continuationToken,
           nextVideoId: currentVideoId ?? songs.last.id.replaceFirst('yt_', ''),
           nextParams: currentParams,
+          isMix: true,
         );
       }
     } catch (e) {
@@ -1170,6 +1535,7 @@ class YouTubeImporterService {
     Set<String>? seenIds,
     int? maxItems,
     bool videosOnly = true,
+    bool excludeCompilations = false,
   }) async {
     final seen = seenIds ?? <String>{};
     try {
@@ -1202,6 +1568,7 @@ class YouTubeImporterService {
           seen,
           source: 'youtube',
           maxItems: maxItems,
+          excludeCompilations: excludeCompilations,
         );
 
         if (songs.isNotEmpty || continuationToken != null) {
@@ -1228,7 +1595,11 @@ class YouTubeImporterService {
       final fallbackSongs = <Song>[];
       for (final video in searchList.take(effectiveLimit)) {
         if (!seen.add(video.id.value)) continue;
+        if (excludeCompilations && isCompilationOrCountdownTitle(video.title)) continue;
+        final dur = video.duration;
+        if (excludeCompilations && dur != null && (dur.inSeconds < 25 || dur.inSeconds > 600)) continue;
         final meta = parseYouTubeMetadata(video.title, video.author);
+        if (excludeCompilations && isCompilationOrCountdownTitle(meta.cleanTitle)) continue;
         fallbackSongs.add(
           Song(
             id: 'yt_${video.id.value}',
@@ -1262,7 +1633,13 @@ class YouTubeImporterService {
           final durSecs = (item['duration'] as num?)?.toInt() ?? 210;
           final rawTitle = item['title'] as String? ?? 'YouTube Track';
           final rawAuthor = item['uploaderName'] as String? ?? 'Artist';
+          if (excludeCompilations &&
+              (isCompilationOrCountdownTitle(rawTitle) ||
+                  (durSecs > 0 && (durSecs < 25 || durSecs > 600)))) {
+            continue;
+          }
           final meta = parseYouTubeMetadata(rawTitle, rawAuthor);
+          if (excludeCompilations && isCompilationOrCountdownTitle(meta.cleanTitle)) continue;
           pipedSongs.add(
             Song(
               id: 'yt_$vid',
@@ -1295,4 +1672,39 @@ class YouTubeImporterService {
     final page = await searchYouTubePaged(query, maxItems: limit);
     return page.songs;
   }
+}
+
+class _FastInnerTubeProfile {
+  final String key;
+  final String clientId;
+  final String clientVersion;
+  final String playerUserAgent;
+  final String playbackUserAgent;
+  final Map<String, dynamic> clientContext;
+
+  const _FastInnerTubeProfile({
+    required this.key,
+    required this.clientId,
+    required this.clientVersion,
+    required this.playerUserAgent,
+    required this.playbackUserAgent,
+    required this.clientContext,
+  });
+
+  Map<String, String> get playbackHeaders => {
+        'User-Agent': playbackUserAgent,
+        'Accept': '*/*',
+        'Accept-Encoding': 'identity',
+        'Connection': 'keep-alive',
+      };
+
+  Map<String, String> playerHeaders({String? visitorData}) => {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'User-Agent': playerUserAgent,
+        'X-Youtube-Client-Name': clientId,
+        'X-Youtube-Client-Version': clientVersion,
+        'Origin': 'https://www.youtube.com',
+        if (visitorData != null && visitorData.isNotEmpty) 'X-Goog-Visitor-Id': visitorData,
+      };
 }

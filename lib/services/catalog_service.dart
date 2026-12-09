@@ -35,7 +35,7 @@ class CatalogService {
       icon: FontAwesomeIcons.headphones,
       title: 'Global Top 50',
       subtitle: 'The hottest tracks worldwide',
-      searchQuery: 'billboard hot 100 global top 50 official audio',
+      searchQuery: 'pop hits 2026 official audio single',
     ),
     MusicCategory(
       key: 'pop',
@@ -86,7 +86,7 @@ class CatalogService {
 
   static final Map<String, String> _genreSearchTerms = {
     'electric & dance': 'electronic dance edm song official audio',
-    'today\'s top hits': 'billboard hot 100 official audio song',
+    'today\'s top hits': 'trending hits 2026 official audio single',
     'pop global': 'pop hits songs official audio',
     'hip-hop & rap': 'hip hop rap songs official audio',
     'rock & alt': 'rock classics alternative songs official audio',
@@ -154,20 +154,18 @@ class CatalogService {
     return _categoryPageCache[norm] ?? _categoryPageCache[key];
   }
 
-  static bool _isValidMusicTrack(Song song) {
+  @visibleForTesting
+  static bool isValidMusicTrack(Song song) {
     final secs = song.duration.inSeconds;
-    // Allow tracks from 25s up to 720s (12 minutes) while filtering out hour-long DJ compilations
-    if (secs > 0 && (secs < 25 || secs > 720)) {
+    // Allow single tracks from 25s up to 600s (10 minutes); reject 1-hour compilations & jukeboxes.
+    if (secs > 0 && (secs < 25 || secs > 600)) {
+      return false;
+    }
+    if (YouTubeImporterService.isCompilationOrCountdownTitle(song.title)) {
       return false;
     }
     final lowerTitle = song.title.toLowerCase();
     const spamTerms = [
-      '10 hour',
-      '10-hour',
-      '1 hour',
-      '2 hour',
-      '3 hour',
-      '10 hours',
       'in-video playlist',
       'full album',
       'full playlist',
@@ -180,6 +178,8 @@ class CatalogService {
     }
     return true;
   }
+
+  static bool _isValidMusicTrack(Song song) => isValidMusicTrack(song);
 
   /// NewPipe-style paged online search supporting infinite continuation tokens.
   static Future<YouTubePageResult> searchOnlinePaged(
@@ -197,8 +197,8 @@ class CatalogService {
     final collected = <Song>[];
     String? nextToken = continuationToken;
 
-    // Fetch page (and if compilation filtering pruned heavily, eagerly pull one more page)
-    final maxAttempts = filterCompilations ? 2 : 1;
+    // Fetch page (and if compilation filtering pruned heavily, pull up to 3 pages instead of leaking junk).
+    final maxAttempts = filterCompilations ? 3 : 1;
     for (int attempt = 0; attempt < maxAttempts; attempt++) {
       if (attempt > 0 && (nextToken == null || nextToken.isEmpty)) break;
 
@@ -206,14 +206,15 @@ class CatalogService {
         cleanQ,
         continuationToken: attempt == 0 ? continuationToken : nextToken,
         seenIds: seen,
+        excludeCompilations: filterCompilations,
       );
 
       nextToken = page.continuationToken;
       if (page.songs.isEmpty) break;
 
       if (filterCompilations) {
-        final valid = page.songs.where(_isValidMusicTrack).toList();
-        collected.addAll(valid.isNotEmpty ? valid : page.songs);
+        final valid = page.songs.where(isValidMusicTrack).toList();
+        collected.addAll(valid);
       } else {
         collected.addAll(page.songs);
       }
@@ -233,10 +234,13 @@ class CatalogService {
     if (cleanQ.isEmpty) return [];
 
     try {
-      final page = await YouTubeImporterService.searchYouTubePaged(cleanQ, maxItems: limit);
-      final filtered = page.songs.where(_isValidMusicTrack).toList();
-      if (filtered.isNotEmpty) return filtered.take(limit).toList();
-      if (page.songs.isNotEmpty) return page.songs.take(limit).toList();
+      final page = await YouTubeImporterService.searchYouTubePaged(
+        cleanQ,
+        maxItems: limit,
+        excludeCompilations: true,
+      );
+      final filtered = page.songs.where(isValidMusicTrack).toList();
+      return filtered.take(limit).toList();
     } catch (e) {
       debugPrint('[CatalogService] Search error: $e');
     }
@@ -319,17 +323,18 @@ class CatalogService {
             final rawArtwork = item['artworkUrl100'] as String? ?? '';
             final hdArtwork = rawArtwork.replaceAll('100x100bb', '600x600bb');
             final durationMs = item['trackTimeMillis'] as int? ?? 0;
-            songs.add(
-              Song(
-                id: 'itunes_${trackId ?? songs.length}',
-                title: trackName,
-                artist: artistName,
-                duration: Duration(milliseconds: durationMs),
-                artworkUrl: hdArtwork,
-                streamUrl: '',
-                source: 'itunes',
-              ),
+            final cand = Song(
+              id: 'itunes_${trackId ?? songs.length}',
+              title: trackName,
+              artist: artistName,
+              duration: Duration(milliseconds: durationMs),
+              artworkUrl: hdArtwork,
+              streamUrl: '',
+              source: 'itunes',
             );
+            if (_isValidMusicTrack(cand)) {
+              songs.add(cand);
+            }
           }
           if (songs.isNotEmpty) {
             final fallbackPage = YouTubePageResult(songs: songs);

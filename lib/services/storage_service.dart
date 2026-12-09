@@ -16,6 +16,7 @@ class StorageService {
   static const String _histLegacyKey = 'ember_history_v1';
   static const String _speedKey = 'sine_playback_speed';
   static const String _speedLegacyKey = 'ember_playback_speed';
+  static const String _pitchSemitonesKey = 'sine_pitch_semitones';
   static const String _playlistsKey = 'sine_playlists_v1';
   static const String _playlistsLegacyKey = 'ember_playlists_v1';
   static const String _downloadsKey = 'sine_downloads_v1';
@@ -67,6 +68,7 @@ class StorageService {
   final List<DownloadedVideo> _memDownloadedVideos = [];
   final List<String> _memSearches = [];
   double _memSpeed = 1.0;
+  int _memPitchSemitones = 0;
 
   static String? _safeJsonEncode(Map<String, dynamic> map) {
     try {
@@ -355,7 +357,9 @@ class StorageService {
 
   Future<void> deleteDownloadedVideo(String id) async {
     final list = loadDownloadedVideos();
-    final item = list.firstWhere((v) => v.id == id, orElse: () => list.first);
+    final idx = list.indexWhere((v) => v.id == id);
+    if (idx == -1) return;
+    final item = list[idx];
     if (item.filePath.isNotEmpty) {
       try {
         final f = File(item.filePath);
@@ -364,7 +368,7 @@ class StorageService {
         }
       } catch (_) {}
     }
-    final updated = list.where((v) => v.id != id).toList();
+    final updated = List<DownloadedVideo>.from(list)..removeAt(idx);
     await saveDownloadedVideos(updated);
   }
 
@@ -391,6 +395,15 @@ class StorageService {
   Future<void> savePlaybackSpeed(double speed) async {
     _memSpeed = speed;
     await _prefs?.setDouble(_speedKey, speed);
+  }
+
+  int loadPitchSemitones() {
+    return (_prefs?.getInt(_pitchSemitonesKey) ?? _memPitchSemitones).clamp(-6, 6);
+  }
+
+  Future<void> savePitchSemitones(int semitones) async {
+    _memPitchSemitones = semitones.clamp(-6, 6);
+    await _prefs?.setInt(_pitchSemitonesKey, _memPitchSemitones);
   }
 
   String loadEqualizerPreset() {
@@ -674,6 +687,7 @@ class StorageService {
     final stringBandGains = loadBandGains().map((k, v) => MapEntry(k.toString(), v));
     return {
       'speed': loadPlaybackSpeed(),
+      'pitchSemitones': loadPitchSemitones(),
       'crossfade': loadCrossfadeSeconds(),
       'gapless': loadGaplessPlayback(),
       'clippingProtection': loadClippingProtection(),
@@ -712,7 +726,9 @@ class StorageService {
     }
 
     final speed = toDouble(settings['speed']);
-    if (speed != null) await savePlaybackSpeed(speed.clamp(0.5, 2.0));
+    if (speed != null) await savePlaybackSpeed(speed.clamp(0.25, 3.0));
+    final pitchSemitones = toInt(settings['pitchSemitones']);
+    if (pitchSemitones != null) await savePitchSemitones(pitchSemitones.clamp(-6, 6));
     final crossfade = toInt(settings['crossfade']);
     if (crossfade != null) await saveCrossfadeSeconds(crossfade.clamp(0, 12));
     final gapless = toBool(settings['gapless']);
@@ -1384,7 +1400,13 @@ class StorageService {
                   songIds.add(s.id);
                 }
               }
-              existing[idx] = existing[idx].copyWith(songs: mergedSongs);
+              existing[idx] = existing[idx].copyWith(
+                songs: mergedSongs,
+                isMix: existing[idx].isMix || p.isMix,
+                continuationToken: existing[idx].continuationToken ?? p.continuationToken,
+                nextVideoId: existing[idx].nextVideoId ?? p.nextVideoId,
+                nextParams: existing[idx].nextParams ?? p.nextParams,
+              );
             }
           }
           await savePlaylists(existing);

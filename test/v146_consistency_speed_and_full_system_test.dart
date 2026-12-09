@@ -138,26 +138,26 @@ void main() {
         .setMockMethodCallHandler(widgetChannel, null);
   });
 
-  group('v1.4.10 Release Artifacts & Version Consistency Suite', () {
-    test('All version artifacts strictly match v1.4.10+50', () {
-      expect(AppConstants.version, '1.4.10');
-      expect(AppConstants.buildNumber, 50);
-      expect(AppConstants.fullVersion, '1.4.10+50');
-      expect(AppConstants.releaseTag, 'v1.4.10');
+  group('v1.5.0 Release Artifacts & Version Consistency Suite', () {
+    test('All version artifacts strictly match v1.5.0+51', () {
+      expect(AppConstants.version, '1.5.0');
+      expect(AppConstants.buildNumber, 51);
+      expect(AppConstants.fullVersion, '1.5.0+51');
+      expect(AppConstants.releaseTag, 'v1.5.0');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.4.10+50'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.0+51'));
       expect(
         File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml').readAsStringSync(),
-        allOf(contains('CurrentVersion: 1.4.10'), contains('CurrentVersionCode: 50')),
+        allOf(contains('CurrentVersion: 1.5.0'), contains('CurrentVersionCode: 51')),
       );
-      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.4.10'"));
+      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.5.0'"));
       expect(
         File('README.md').readAsStringSync(),
-        allOf(contains('v1.4.10'), contains('Sine-v1.4.10.apk'), contains('Build%2050')),
+        allOf(contains('v1.5.0'), contains('Sine-v1.5.0.apk'), contains('Build%2051')),
       );
       expect(
         File('index.html').readAsStringSync(),
-        allOf(contains('v1.4.10'), contains('Sine-v1.4.10.apk'), contains('Build 50')),
+        allOf(contains('v1.5.0'), contains('Sine-v1.5.0.apk'), contains('Build 51')),
       );
     });
   });
@@ -521,26 +521,26 @@ void main() {
       HttpClientPool.close();
     });
 
-    test('YouTubeImporterService.getAudioStreamUrls restores v1.4.5 cascade prioritizing progressive itag 18 MP4 first', () {
+    test('YouTubeImporterService.getAudioStreamUrls uses fast pooled InnerTube Tier-0 prioritizing pure AAC/Opus audio', () {
       final ytImporterCode = File('lib/services/youtube_importer_service.dart').readAsStringSync();
-      expect(ytImporterCode, isNot(contains('_fetchAudioStreamsDirectInnerTube')));
-      expect(ytImporterCode, isNot(contains('parseDirectInnerTubeAudioFormats')));
-      expect(ytImporterCode, contains('Priority 1: Progressive Muxed MP4'));
-      expect(ytImporterCode, contains('YoutubeApiClient.androidVr'));
+      expect(ytImporterCode, contains('_resolveFastPooledInnerTube'));
+      expect(ytImporterCode, contains('Priority 1: Standalone MP4 AAC'));
       expect(ytImporterCode, contains('YoutubeApiClient.ios'));
+      expect(ytImporterCode, contains('YoutubeApiClient.android'));
       expect(ytImporterCode, contains('YoutubeApiClient.androidSdkless'));
+      expect(ytImporterCode, contains('YoutubeApiClient.androidVr'));
       expect(ytImporterCode, contains('YouTubeCipherService.unthrottleUrl'));
       expect(ytImporterCode, contains('PipedService.getAudioStream(cleanId)'));
 
-      final muxedIdx = ytImporterCode.indexOf('manifest.muxed');
       final audioIdx = ytImporterCode.indexOf('mp4Audio.withHighestBitrate()');
-      expect(muxedIdx, lessThan(audioIdx));
+      final fallbackMuxedIdx = ytImporterCode.indexOf('if (!preferProgressiveMp4 && muxedMp4.isNotEmpty)');
+      expect(audioIdx, lessThan(fallbackMuxedIdx));
     });
 
-    test('SineAudioHandler restores classic v1.4.5 playback buffer, synchronous DSP restore & microtask SponsorBlock', () {
+    test('SineAudioHandler uses fast 750ms buffer, synchronous DSP restore & microtask SponsorBlock', () {
       final audioHandlerCode = File('lib/services/audio_handler.dart').readAsStringSync().replaceAll('\r\n', '\n');
-      expect(audioHandlerCode, contains('bufferForPlaybackDuration: Duration(milliseconds: 1200)'));
-      expect(audioHandlerCode, contains('bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 2000)'));
+      expect(audioHandlerCode, contains('bufferForPlaybackDuration: Duration(milliseconds: 750)'));
+      expect(audioHandlerCode, contains('bufferForPlaybackAfterRebufferDuration: Duration(milliseconds: 1800)'));
       expect(
         audioHandlerCode,
         contains('await _restorePlaybackParameters(forceRebindEq: false);\n          _triggerPlayNonBlocking();'),

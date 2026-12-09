@@ -14,16 +14,16 @@ void main() {
   group('v1.4.2 Release & Version Integrity Suite', () {
     test('All version artifacts strictly match version >= v1.4.2+42', () {
       expect(AppConstants.buildNumber, greaterThanOrEqualTo(42));
-      expect(AppConstants.releaseTag, startsWith('v1.4.'));
+      expect(AppConstants.releaseTag, matches(RegExp(r'^v1\.\d+\.')));
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.4.'));
+      expect(File('pubspec.yaml').readAsStringSync(), matches(RegExp(r'version:\s*1\.\d+\.')));
       expect(
         File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml').readAsStringSync(),
-        allOf(contains('CurrentVersion: 1.4.'), contains('CurrentVersionCode: ')),
+        allOf(matches(RegExp(r'CurrentVersion:\s*1\.\d+\.')), contains('CurrentVersionCode: ')),
       );
-      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.4."));
-      expect(File('README.md').readAsStringSync(), allOf(contains('v1.4.'), contains('Sine-v1.4.')));
-      expect(File('index.html').readAsStringSync(), allOf(contains('v1.4.'), contains('Sine-v1.4.')));
+      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), matches(RegExp(r"'v1\.\d+\.")));
+      expect(File('README.md').readAsStringSync(), allOf(matches(RegExp(r'v1\.\d+\.')), matches(RegExp(r'Sine-v1\.\d+\.'))));
+      expect(File('index.html').readAsStringSync(), allOf(matches(RegExp(r'v1\.\d+\.')), matches(RegExp(r'Sine-v1\.\d+\.'))));
     });
   });
 
@@ -113,7 +113,7 @@ void main() {
       expect(settingsCode, contains('ListView.builder('));
 
       final themeCode = File('lib/theme/ember_theme.dart').readAsStringSync();
-      expect(themeCode, contains('_cachedGoogleTextTheme'));
+      expect(themeCode, contains('_cachedBundledTextTheme'));
       expect(themeCode, contains('CurveTween('));
     });
 

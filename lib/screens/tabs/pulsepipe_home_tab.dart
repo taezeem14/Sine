@@ -565,19 +565,15 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
                 title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: EmberColors.textPrimary,
+                style: TextStyle(
+                  color: isPlaying ? accent : EmberColors.textPrimary,
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   letterSpacing: -0.2,
                 ),
               ),
             ),
-            if (isPlaying)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FaIcon(FontAwesomeIcons.volumeHigh, size: 12, color: accent),
-              ),
+            const SizedBox(width: 8),
           ],
         ),
       ),
@@ -732,7 +728,6 @@ class _HomeTrackTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCurrent = context.select<PlayerProvider, bool>((p) => p.currentSong?.id == track.id);
-    final isPlaying = context.select<PlayerProvider, bool>((p) => p.isPlaying);
     final isFav = context.select<PlayerProvider, bool>((p) => p.isFavorite(track.id));
     final player = context.read<PlayerProvider>();
     final accent = Theme.of(context).colorScheme.primary;
@@ -747,39 +742,22 @@ class _HomeTrackTile extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
           dense: true,
           visualDensity: const VisualDensity(horizontal: -1, vertical: -2),
-          leading: Stack(
-            alignment: Alignment.center,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: CachedNetworkImage(
-                  imageUrl: track.artworkUrl,
-                  width: 44,
-                  height: 44,
-                  memCacheWidth: 150,
-                  memCacheHeight: 150,
-                  fit: BoxFit.cover,
-                  errorWidget: (context, error, stackTrace) => Container(
-                    width: 44,
-                    height: 44,
-                    color: EmberColors.surfaceContainerHigh,
-                    child: const FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted),
-                  ),
-                ),
+          leading: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: CachedNetworkImage(
+              imageUrl: track.artworkUrl,
+              width: 44,
+              height: 44,
+              memCacheWidth: 150,
+              memCacheHeight: 150,
+              fit: BoxFit.cover,
+              errorWidget: (context, error, stackTrace) => Container(
+                width: 44,
+                height: 44,
+                color: EmberColors.surfaceContainerHigh,
+                child: const FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted),
               ),
-              if (isCurrent && isPlaying)
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Center(
-                    child: FaIcon(FontAwesomeIcons.volumeHigh, size: 14, color: accent),
-                  ),
-                ),
-            ],
+            ),
           ),
           title: Text(
             track.title,

@@ -198,13 +198,16 @@ class PlayerProvider extends ChangeNotifier {
   bool _vocalSaveDirty = false;
   bool _isHandlingExternalStop = false;
   int _eqRevision = 0;
+  int _stemRequestId = 0;
   int _sleepSecondsRemaining = 0;
+  int? _sleepSelectedMinutes;
   bool _sleepAtTrackEnd = false;
   int _crossfadeSeconds = 0;
   int _pitchSemitones = 0;
   bool _volumeNormalizationEnabled = true;
 
   int get pitchSemitones => _pitchSemitones;
+  int? get sleepSelectedMinutes => _sleepSelectedMinutes;
   bool get volumeNormalizationEnabled => _volumeNormalizationEnabled;
 
   bool _loudnessNormalization = true;
@@ -366,7 +369,7 @@ class PlayerProvider extends ChangeNotifier {
   bool isPlaylistLoadingMore(String playlistId) =>
       _loadingMorePlaylistIds.contains(playlistId);
   bool canLoadMorePlaylist(Playlist pl) =>
-      pl.id.startsWith('yt_mix_') ||
+      pl.isInfiniteMix ||
       (pl.continuationToken != null && pl.continuationToken!.isNotEmpty);
 
   void setSearchEngine(String engine) {
@@ -423,7 +426,8 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   void _loadSavedSettings() {
-    _speed = _storageService.loadPlaybackSpeed();
+    _speed = _storageService.loadPlaybackSpeed().clamp(0.25, 3.0);
+    _pitchSemitones = _storageService.loadPitchSemitones().clamp(-6, 6);
     _repeatMode = _storageService.loadRepeatMode();
     _isShuffle = _storageService.loadShuffle();
     _eqPreset = _storageService.loadEqualizerPreset();
@@ -587,6 +591,7 @@ class PlayerProvider extends ChangeNotifier {
       spatializer: _spatializerLevel,
     );
     _audioHandler.setSpeed(_speed);
+    _audioHandler.setPitch(math.pow(2.0, _pitchSemitones / 12.0).toDouble());
     _audioHandler.setPlayerRepeatMode(_repeatMode);
     _audioHandler.setLoudnessNormalizationEnabled(_loudnessNormalization);
     _audioHandler.setSkipSilenceEnabled(_skipSilence);
@@ -600,9 +605,11 @@ class PlayerProvider extends ChangeNotifier {
         .map((p) => p.copyWith(songs: p.songs.where((s) => !Song.isPlaceholder(s)).toList()))
         .toList();
 
-    // On fresh app launch, start with an empty queue and unselected player so the player does not show the previous session's track
-    _queue = [];
-    _currentIndex = -1;
+    // Preserve restored session queue when recovery mode is explicitly 'always'.
+    if (_playbackRecoveryMode != 'always') {
+      _queue = [];
+      _currentIndex = -1;
+    }
 
     // Load initial trending discovery tracks
     _loadInitialDiscoveryTracks();
@@ -854,6 +861,20 @@ class PlayerProvider extends ChangeNotifier {
     if (!isAutoAdvance) {
       // User-initiated tap or explicit playlist selection: reset failure counter
       _consecutiveStreamFailures = 0;
+      final isMixContext = playingFrom != null && playingFrom.startsWith('YouTube Mix:');
+      final isRadioContext = playingFrom != null &&
+          (playingFrom.contains('Radio') || playingFrom.startsWith('Smart Autoplay:'));
+      final isPlaylistContext = playingFrom != null && playingFrom.startsWith('Playlist:');
+      if (!isMixContext && (contextQueue != null || playingFrom != null || _queue.indexWhere((s) => s.id == song.id) == -1)) {
+        _isMixActive = false;
+        _activeMixPlaylistId = null;
+      }
+      if (!isRadioContext && (contextQueue != null || playingFrom != null || _queue.indexWhere((s) => s.id == song.id) == -1)) {
+        _isRadioActive = false;
+      }
+      if (!isPlaylistContext && (contextQueue != null || playingFrom != null)) {
+        _activePaginatedPlaylistId = null;
+      }
     }
     if (playingFrom != null) {
       _playingFrom = playingFrom;
@@ -886,6 +907,7 @@ class PlayerProvider extends ChangeNotifier {
     _duration = song.duration;
     _isPlaying = true;
     _isLoadingStream = true;
+    _stemRequestId++;
     _isLoadingStem = false;
     _lyrics = LyricsResult.empty;
     _isLoadingLyrics = true;
@@ -894,6 +916,7 @@ class PlayerProvider extends ChangeNotifier {
     _stemStatusBadgeText = null;
     _isolationMode = IsolationMode.none;
     _originalStreamCache.remove(song.id);
+    unawaited(_audioHandler.clearIsolationFilter());
     notifyListeners();
 
     final thisSession = ++_playSessionId;
@@ -1047,6 +1070,7 @@ class PlayerProvider extends ChangeNotifier {
     _isRadioActive = true;
     _isMixActive = false;
     _activeMixPlaylistId = null;
+    _activePaginatedPlaylistId = null;
     _radioSeedSong = song;
     _radioIsArtist = isArtistRadio;
     _radioSeenVideoIds.clear();
@@ -1262,14 +1286,19 @@ class PlayerProvider extends ChangeNotifier {
   /// Clears UI state synchronously first so swipe-down dismissal never bounces back while
   /// native audio stops, and bumps [_playSessionId] so in-flight stream fetches cannot resurrect.
   Future<void> stopPlayback() async {
-    _isHandlingExternalStop = true;
+      _isHandlingExternalStop = true;
     try {
       await flushPendingPersistence();
       _playSessionId++;
+      _stemRequestId++;
       _queue.clear();
       _currentIndex = -1;
       _isPlaying = false;
       _isLoadingStream = false;
+      _isLoadingStem = false;
+      _isolationMode = IsolationMode.none;
+      _isStudioStemActive = false;
+      _stemStatusBadgeText = null;
       _position = Duration.zero;
       _duration = Duration.zero;
       positionNotifier.value = Duration.zero;
@@ -1280,6 +1309,7 @@ class PlayerProvider extends ChangeNotifier {
       notifyListeners();
 
       try {
+        await _audioHandler.clearIsolationFilter();
         await _audioHandler.stop();
       } catch (_) {}
       SineWidgetService.updateWidget(
@@ -1503,6 +1533,8 @@ class PlayerProvider extends ChangeNotifier {
     _consecutiveStreamFailures = 0;
     _isMixActive = false;
     _activeMixPlaylistId = null;
+    _isRadioActive = false;
+    _activePaginatedPlaylistId = null;
     _queue = List.from(validTracks);
     if (targetSong != null) {
       final targetIdx = _queue.indexWhere((s) => s.id == targetSong.id);
@@ -1859,7 +1891,7 @@ class PlayerProvider extends ChangeNotifier {
       _unshuffledQueue.add(cur);
       _currentIndex = 0;
     } else {
-      _currentIndex = 0;
+      _currentIndex = -1;
     }
     notifyListeners();
   }
@@ -1981,9 +2013,10 @@ class PlayerProvider extends ChangeNotifier {
   Future<void> playPlaylist(Playlist playlist, {int startIndex = 0, bool shuffle = false}) async {
     if (playlist.songs.isNotEmpty) {
       _consecutiveStreamFailures = 0;
-      final isMix = playlist.id.startsWith('yt_mix_');
+      final isMix = playlist.isInfiniteMix;
       if (isMix) {
         _isMixActive = true;
+        _isRadioActive = false;
         _activePaginatedPlaylistId = null;
         _activeMixPlaylistId = playlist.id.replaceFirst('yt_mix_', '');
         _mixContinuationToken = playlist.continuationToken;
@@ -1995,6 +2028,7 @@ class PlayerProvider extends ChangeNotifier {
         _playingFrom = 'YouTube Mix: ${playlist.title}';
       } else {
         _isMixActive = false;
+        _isRadioActive = false;
         _activeMixPlaylistId = null;
         _activePaginatedPlaylistId =
             (playlist.continuationToken != null && playlist.continuationToken!.isNotEmpty)
@@ -2023,7 +2057,7 @@ class PlayerProvider extends ChangeNotifier {
     if (plIdx == -1) return 0;
 
     final pl = _playlists[plIdx];
-    final isMix = pl.id.startsWith('yt_mix_');
+    final isMix = pl.isInfiniteMix;
     if (!isMix && (pl.continuationToken == null || pl.continuationToken!.isEmpty)) {
       return 0;
     }
@@ -2038,7 +2072,27 @@ class PlayerProvider extends ChangeNotifier {
         final rawMixId = pl.id.replaceFirst('yt_mix_', '');
         final lastVid = pl.nextVideoId ??
             (pl.songs.isNotEmpty ? pl.songs.last.id.replaceFirst('yt_', '') : null);
-        final batch = await YouTubeImporterService.fetchNextMixBatch(
+
+        MixContinuationResult? batch;
+        // Curated browse Mixes (RDCLAK / RDEM) carry browse continuation tokens natively.
+        if ((rawMixId.startsWith('RDCLAK') || rawMixId.startsWith('RDEM')) &&
+            pl.continuationToken != null &&
+            pl.continuationToken!.isNotEmpty) {
+          final browsePage = await YouTubeImporterService.fetchPlaylistPage(
+            rawMixId,
+            continuationToken: pl.continuationToken,
+            seenIds: seen,
+          );
+          if (browsePage != null && browsePage.songs.isNotEmpty) {
+            batch = MixContinuationResult(
+              songs: browsePage.songs,
+              continuationToken: browsePage.continuationToken,
+              nextVideoId: browsePage.songs.last.id.replaceFirst('yt_', ''),
+            );
+          }
+        }
+
+        batch ??= await YouTubeImporterService.fetchNextMixBatch(
           playlistId: rawMixId,
           continuationToken: pl.continuationToken,
           currentVideoId: lastVid,
@@ -2128,10 +2182,13 @@ class PlayerProvider extends ChangeNotifier {
       addToQueue(result.song!);
       return 'Added "${result.song!.title}" to queue';
     } else if (result.type == YouTubeImportType.playlist && result.playlist != null) {
-      for (final s in result.playlist!.songs) {
+      final pl = result.playlist!;
+      for (final s in pl.songs) {
         addToQueue(s);
       }
-      return 'Added ${result.playlist!.songs.length} tracks from "${result.playlist!.title}"';
+      return pl.isInfiniteMix
+          ? 'Added ${pl.songs.length}+ Mix tracks from "${pl.title}"'
+          : 'Added ${pl.songs.length} tracks from "${pl.title}"';
     }
     return 'Could not import track or playlist';
   }
@@ -2343,13 +2400,14 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> toggleIsolationMode(IsolationMode mode) async {
-    if (_isolationMode == mode) {
+    if (mode == IsolationMode.none || _isolationMode == mode) {
       await revertToOriginalTrack();
       return;
     }
 
     final song = currentSong;
     if (song == null) {
+      _stemRequestId++;
       _isolationMode = IsolationMode.none;
       _isLoadingStem = false;
       _stemStatusBadgeText = null;
@@ -2357,9 +2415,21 @@ class PlayerProvider extends ChangeNotifier {
       return;
     }
 
-    // Cache current original stream URL before swapping
+    final int reqId = ++_stemRequestId;
+    final bool wasStudioStem = _isStudioStemActive;
+
+    // Cache original stream URL before swapping (resolve local download path too when available).
     if (!_originalStreamCache.containsKey(song.id) && _audioHandler.activeStreamUrl != null) {
       _originalStreamCache[song.id] = _audioHandler.activeStreamUrl!;
+    }
+
+    // Check if an offline download exists so StemService can use it as local input without re-downloading.
+    Song stemInputSong = song;
+    final downloadedIdx = _downloads.indexWhere(
+      (d) => d.id == song.id || d.id.replaceFirst('yt_', '') == song.id.replaceFirst('yt_', ''),
+    );
+    if (downloadedIdx != -1 && _downloads[downloadedIdx].streamUrl.isNotEmpty) {
+      stemInputSong = _downloads[downloadedIdx];
     }
 
     _isolationMode = mode;
@@ -2375,16 +2445,17 @@ class PlayerProvider extends ChangeNotifier {
           : StemType.vocals;
 
       final stemResult = await StemService.instance.resolveStem(
-        song: song,
+        song: stemInputSong,
         type: stemType,
         targetDuration: _duration > Duration.zero ? _duration : song.duration,
       );
 
-      if (currentSong?.id != song.id || _isolationMode != mode) {
+      if (reqId != _stemRequestId || currentSong?.id != song.id || _isolationMode != mode) {
         return;
       }
 
       if (stemResult.isStudioStem && stemResult.streamUrl != null) {
+        await _audioHandler.clearIsolationFilter();
         final originalUrl = _originalStreamCache[song.id] ?? _audioHandler.activeStreamUrl;
         final bool swapped = await _audioHandler.swapAudioStream(
           stemResult.streamUrl!,
@@ -2395,56 +2466,103 @@ class PlayerProvider extends ChangeNotifier {
           originalStreamUrl: originalUrl,
         );
 
-        if (swapped && currentSong?.id == song.id && _isolationMode == mode) {
+        if (reqId != _stemRequestId || currentSong?.id != song.id || _isolationMode != mode) {
+          return;
+        }
+
+        if (swapped) {
           _isStudioStemActive = true;
           _stemStatusBadgeText = mode == IsolationMode.instrumentsOnly
               ? (stemResult.source == StemSource.aiSeparation
-                  ? 'Demucs AI Karaoke'
+                  ? 'BS-RoFormer AI Karaoke'
                   : (stemResult.isLocal ? 'Offline Karaoke' : 'Studio Karaoke'))
               : (stemResult.source == StemSource.aiSeparation
-                  ? 'Demucs AI Acapella'
+                  ? 'BS-RoFormer AI Acapella'
                   : (stemResult.isLocal ? 'Offline Acapella' : 'Studio Acapella'));
-        } else {
-          _isStudioStemActive = false;
-          _isolationMode = IsolationMode.none;
-          _stemStatusBadgeText = null;
+          return;
         }
-      } else {
+      }
+
+      // Studio stem unavailable or swap failed: if previously on a different studio stem (e.g. Karaoke -> Acapella),
+      // restore the original song stream first so the previous stem doesn't keep playing under the wrong label.
+      if (wasStudioStem) {
+        final origUrl = _originalStreamCache[song.id];
+        bool restored = false;
+        if (origUrl != null && origUrl.isNotEmpty) {
+          restored = await _audioHandler.swapAudioStream(
+            origUrl,
+            currentPosition: _position,
+            playImmediately: _isPlaying,
+          );
+        }
+        if (!restored) {
+          final fresh = await StreamResolverService.resolvePlayableStreamCandidates(stemInputSong);
+          if (fresh.isNotEmpty) {
+            await _audioHandler.swapAudioStream(
+              fresh.first,
+              fallbackUrls: fresh.length > 1 ? fresh.sublist(1) : const [],
+              currentPosition: _position,
+              playImmediately: _isPlaying,
+            );
+          }
+        }
+      }
+
+      if (reqId != _stemRequestId || currentSong?.id != song.id || _isolationMode != mode) {
+        return;
+      }
+
+      // Activate Parametric Hardware DSP Isolation Filter fallback cleanly instead of dropping silently to Off.
+      await _audioHandler.applyIsolationFilter(vocalsOnly: mode == IsolationMode.vocalsOnly);
+      _isStudioStemActive = false;
+      _isolationMode = mode;
+      _stemStatusBadgeText = mode == IsolationMode.instrumentsOnly
+          ? 'DSP Karaoke Filter'
+          : 'DSP Vocal Focus';
+    } catch (e) {
+      debugPrint('[PlayerProvider] Stem toggle error: $e');
+      if (reqId == _stemRequestId) {
         _isStudioStemActive = false;
         _isolationMode = IsolationMode.none;
         _stemStatusBadgeText = null;
+        unawaited(_audioHandler.clearIsolationFilter());
       }
-    } catch (e) {
-      debugPrint('[PlayerProvider] Stem toggle error: $e');
-      _isStudioStemActive = false;
-      _isolationMode = IsolationMode.none;
-      _stemStatusBadgeText = null;
     } finally {
-      _isLoadingStem = false;
-      notifyListeners();
+      if (reqId == _stemRequestId) {
+        _isLoadingStem = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> revertToOriginalTrack() async {
+    _stemRequestId++;
     final bool wasStudioStem = _isStudioStemActive;
     _isolationMode = IsolationMode.none;
     _isStudioStemActive = false;
     _stemStatusBadgeText = null;
     _isLoadingStem = false;
+    notifyListeners();
+
+    await _audioHandler.clearIsolationFilter();
 
     if (wasStudioStem) {
       final song = currentSong;
       if (song != null) {
+        bool swapped = false;
         final cachedOriginalUrl = _originalStreamCache[song.id];
-        if (cachedOriginalUrl != null) {
-          await _audioHandler.swapAudioStream(
+        if (cachedOriginalUrl != null && cachedOriginalUrl.isNotEmpty) {
+          swapped = await _audioHandler.swapAudioStream(
             cachedOriginalUrl,
             currentPosition: _position,
             playImmediately: _isPlaying,
           );
-        } else {
+        }
+        if (!swapped) {
+          StreamResolverService.invalidateCache(song.id);
           final candidates = await StreamResolverService.resolvePlayableStreamCandidates(song);
           if (candidates.isNotEmpty) {
+            _originalStreamCache[song.id] = candidates.first;
             await _audioHandler.swapAudioStream(
               candidates.first,
               fallbackUrls: candidates.length > 1 ? candidates.sublist(1) : const [],
@@ -2628,9 +2746,15 @@ class PlayerProvider extends ChangeNotifier {
 
     _bandGains[index] = gain;
     _eqPreset = 'Custom';
+    final bool shouldRevertStem = _isolationMode != IsolationMode.none;
     _isolationMode = IsolationMode.none;
+    _stemStatusBadgeText = null;
     _eqRevision++;
     notifyListeners();
+
+    if (shouldRevertStem) {
+      unawaited(revertToOriginalTrack());
+    }
 
     if (autoEnable) {
       unawaited(_storageService.saveEqualizerEnabled(true));
@@ -2709,10 +2833,33 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> setAcousticPreset(String preset) async {
-    _acousticPreset = 'normal';
-    await _storageService.saveAcousticPreset('normal');
-    await setPlaybackSpeed(1.0);
-    await setPitchSemitones(0);
+    final norm = preset.trim().toLowerCase();
+    double targetSpeed = 1.0;
+    int targetPitch = 0;
+    String effectivePreset = 'normal';
+
+    if (norm == 'slowed_reverb' || norm == 'slowed') {
+      effectivePreset = norm;
+      targetSpeed = 0.84;
+      targetPitch = -2;
+    } else if (norm == 'nightcore') {
+      effectivePreset = 'nightcore';
+      targetSpeed = 1.22;
+      targetPitch = 2;
+    } else if (norm == 'daycore') {
+      effectivePreset = 'daycore';
+      targetSpeed = 0.80;
+      targetPitch = -3;
+    } else if (norm == 'sped_up') {
+      effectivePreset = 'sped_up';
+      targetSpeed = 1.18;
+      targetPitch = 1;
+    }
+
+    _acousticPreset = effectivePreset;
+    await _storageService.saveAcousticPreset(effectivePreset);
+    await setPlaybackSpeed(targetSpeed);
+    await setPitchSemitones(targetPitch);
     notifyListeners();
   }
 
@@ -2938,11 +3085,14 @@ class PlayerProvider extends ChangeNotifier {
       final res = await YouTubeImporterService.importFromUrl(clean);
       if (res.playlist != null && res.playlist!.songs.isNotEmpty) {
         final pl = res.playlist!;
+        _playlists.removeWhere((e) => e.id == pl.id);
         _playlists.insert(0, pl);
         _storageService.savePlaylists(_playlists);
         await playPlaylist(pl);
         notifyListeners();
-        return 'Imported YouTube playlist "${pl.title}" (${pl.songs.length} tracks)';
+        return pl.isInfiniteMix
+            ? 'Imported YouTube Mix "${pl.title}" (${pl.songs.length}+ infinite tracks)'
+            : 'Imported YouTube playlist "${pl.title}" (${pl.songs.length} tracks)';
       } else if (res.song != null) {
         addToQueue(res.song!);
         await playSong(res.song!, playingFrom: 'YouTube: ${res.song!.title}');
@@ -2961,6 +3111,7 @@ class PlayerProvider extends ChangeNotifier {
     }
     _sleepTimer?.cancel();
     _sleepAtTrackEnd = false;
+    _sleepSelectedMinutes = minutes;
     _sleepSecondsRemaining = minutes * 60;
     sleepSecondsNotifier.value = _sleepSecondsRemaining;
     notifyListeners();
@@ -2996,6 +3147,7 @@ class PlayerProvider extends ChangeNotifier {
     _sleepTimer?.cancel();
     _sleepTimer = null;
     _sleepSecondsRemaining = 0;
+    _sleepSelectedMinutes = null;
     sleepSecondsNotifier.value = 0;
     _sleepAtTrackEnd = enable;
     notifyListeners();
@@ -3005,6 +3157,7 @@ class PlayerProvider extends ChangeNotifier {
     _sleepTimer?.cancel();
     _sleepTimer = null;
     _sleepSecondsRemaining = 0;
+    _sleepSelectedMinutes = null;
     sleepSecondsNotifier.value = 0;
     _sleepAtTrackEnd = false;
     _audioHandler.resetSleepFade();
@@ -3027,6 +3180,7 @@ class PlayerProvider extends ChangeNotifier {
 
   Future<void> setPitchSemitones(int semitones) async {
     _pitchSemitones = semitones.clamp(-6, 6);
+    await _storageService.savePitchSemitones(_pitchSemitones);
     final pitchFactor = math.pow(2.0, _pitchSemitones / 12.0).toDouble();
     await _audioHandler.setPitch(pitchFactor);
     notifyListeners();
@@ -3077,6 +3231,7 @@ class PlayerProvider extends ChangeNotifier {
   Future<void> _applyRestoredAudioParams() async {
     try {
       await _audioHandler.setSpeed(_speed);
+      await _audioHandler.setPitch(math.pow(2.0, _pitchSemitones / 12.0).toDouble());
       await _audioHandler.setPlayerRepeatMode(_repeatMode);
       await _audioHandler.setLoudnessNormalizationEnabled(_loudnessNormalization);
       await _audioHandler.setSkipSilenceEnabled(_skipSilence);

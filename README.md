@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.4.10%20(Build%2050)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.5.0%20(Build%2051)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.4.10)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.4.10.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.5.0)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.0.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.5.0](#-whats-new-in-v150)
 - [What's New in v1.4.10](#-whats-new-in-v1410)
 - [What's New in v1.4.9](#-whats-new-in-v149)
 - [What's New in v1.4.8](#-whats-new-in-v148)
@@ -74,10 +75,20 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Studio Acoustics**: Hardware 6-band graph equalizer with interactive Bezier splines and 25 genre presets.
 - **No Logins or Accounts Required**: Zero account bans, zero tracking cookies, and zero Google/Spotify credentials.
 - **Pure Local Data**: Playlists, listening history, and cached media remain 100% on your device.
-- **Resilient Multi-Client Playback**: Classic NewPipe-inspired `YoutubeExplode` client cascade prioritizing progressive MP4 (`itag 18`) ahead of DASH audio streams, with Piped/Invidious failover.
+- **Resilient Multi-Client Playback**: Ultra-fast pooled InnerTube extraction prioritizing pure AAC/Opus audio streams with sticky fastest-client selection, matched playback headers, and `YoutubeExplode`/Piped failover.
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.5.0
+
+### ⚡ Instant Stream Start, Zero-Clip Slowed/Pitch DSP & Mix Differentiation
+- **Instant Pooled InnerTube Resolution**: Added keep-alive TLS prewarming (`HttpClientPool.prewarmYouTube()`), sticky fastest-client tracking + concurrent `ANDROID`/`IOS` InnerTube race, pure AAC/Opus audio stream priority with client-matched playback headers, and `750ms` initial ExoPlayer buffer target so tracks start in milliseconds without quality loss.
+- **Studio-Clean Slowed & Pitch Shifting**: Routed time-stretch and pitch scaling through Media3 `SonicAudioProcessor` (`setEnableAudioTrackPlaybackParams(false)`), inserted a zero-allocation `PreSonicHeadroomAudioProcessor` (-3.1 dB pre-Sonic headroom) before `SonicAudioProcessor` in `DefaultAudioSink`, stabilized codec operating rate transitions near `1.0x`, bypassed brickwall `LoudnessEnhancer` limiting when pitch/speed shifted, and persisted `pitchSemitones` cleanly across app restarts and settings backups.
+- **Bundled Static App Typography**: Embedded static `Sora`, `PlusJakartaSans`, and `SpaceGrotesk` `.ttf` weights locally and enforced theme typography across dialogs, snackbars, bottom navigation, sheets, chips, and code views with zero offline system-font fallbacks.
+- **Crystal-Clear Normal Playlist vs. Infinite YouTube Mix Differentiation**: Added explicit `isMix`/`isInfiniteMix` badges (`INFINITE MIX` vs `PLAYLIST`), auto-refilling cursors across Library, Playlist Detail, Queue Discovery, Backup Merge, and QR Share/Scanner screens.
+- **Cleaner Home Screen & Strict Compilation/Top-10 Filtering**: Removed floating speaker overlays from Home tiles and Quick Access cards, banned 1-hour mixes/jukeboxes/full albums/Top-10/Top-50 videos across Home & Categories, and eliminated unfiltered search-page leaks.
+- **Acapella, Karaoke & Full-App Reliability Sweep**: Fixed live BS-RoFormer Gradio 6 SSE error/timeout handling, enabled on-device BS-RoFormer fallback in `auto` mode, retired the dead `abidlabs` 503 endpoint, implemented Parametric DSP Vocal Focus / Karaoke Notch fallback in `SineAudioHandler`, guarded stem races, and fixed 12+ bugs across crossfade volume reset, video delete, LRCLib duration matching, sleep timer checkmarks, CarMode scrubbing, and `setAcousticPreset`.
 
 ## 🌟 What's New in v1.4.10
 
@@ -468,7 +479,10 @@ Sine is proud to be built upon and inspired by the global Free and Open Source S
 | **Metrolist** | [MetrolistGroup](https://github.com/MetrolistGroup) | **GPL-3.0** | [MetrolistGroup/Metrolist](https://github.com/MetrolistGroup/Metrolist) | Modern Material YouTube Music client for Android. Inspires Sine's queue management, offline track caching pipelines, and playlist storage architecture. |
 
 ### Additional Upstream FOSS Acknowledgments
-- **[Team NewPipe](https://github.com/TeamNewPipe/NewPipe)** (GPL-3.0) — The gold standard for tracker-free, privacy-first YouTube extraction.
+- **[Team NewPipe / NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor)** (GPL-3.0) — The gold standard for tracker-free, privacy-first YouTube extraction, Mix sliding-window continuation, and `visitorData` handling.
+- **[InnerTune](https://github.com/z-huang/InnerTune)** & **[OuterTune](https://github.com/OuterTune/OuterTune)** (GPL-3.0) — InnerTube multi-client negotiation & playback hardening patterns.
+- **[Harmony-Music](https://github.com/anandnet/Harmony-Music)** & **[SimpMusic](https://github.com/maxrave-dev/SimpMusic)** (GPL-3.0) — Flutter YouTube audio architecture and metadata/lyrics ecosystem references.
+- **[YouTube.js (youtubei.js)](https://github.com/LuanRT/YouTube.js)** & **[pear-desktop](https://github.com/pear-devs/pear-desktop)** (MIT) — InnerTube client contexts and stream negotiation references.
 - **[YoutubeExplode](https://github.com/Hexer10/YoutubeExplode)** (LGPL-3.0) — High-performance Dart YouTube metadata parser and stream extraction engine.
 - **[just_audio](https://github.com/ryanheise/just_audio) & [audio_service](https://github.com/ryanheise/audio_service)** by Ryan Heise — Professional background audio playback engine for Flutter.
 - **[LRCLIB](https://lrclib.net/)** — Open crowd-sourced synchronized lyrics database.

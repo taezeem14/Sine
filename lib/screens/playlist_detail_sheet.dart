@@ -80,7 +80,7 @@ class PlaylistDetailSheet extends StatelessWidget {
       (p) => p.isPlaylistLoadingMore(currentPl.id),
     );
     final canLoadMore = player.canLoadMorePlaylist(currentPl);
-    final isMix = currentPl.id.startsWith('yt_mix_');
+    final isMix = currentPl.isInfiniteMix;
     context.select<PlayerProvider, String?>((p) => p.currentSong?.id);
     context.select<PlayerProvider, bool>((p) => p.isPlaying);
     final isSystemPlaylist = currentPl.id == 'downloaded_songs' || currentPl.id == 'liked_songs';
@@ -141,19 +141,69 @@ class PlaylistDetailSheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          currentPl.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: EmberColors.textPrimary,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                currentPl.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: EmberColors.textPrimary,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            if (!isSystemPlaylist) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: isMix
+                                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.16)
+                                      : EmberColors.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: isMix
+                                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5)
+                                        : EmberColors.outlineVariant,
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isMix ? Icons.all_inclusive_rounded : Icons.queue_music_rounded,
+                                      size: 11,
+                                      color: isMix
+                                          ? Theme.of(context).colorScheme.primary
+                                          : EmberColors.textMuted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      isMix ? 'INFINITE MIX' : 'PLAYLIST',
+                                      style: TextStyle(
+                                        color: isMix
+                                            ? Theme.of(context).colorScheme.primary
+                                            : EmberColors.textMuted,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${currentPl.songs.length}${canLoadMore ? "+" : ""} tracks • ${isMix ? "Infinite Mix • " : ""}${formatTotalDuration(currentPl)}',
+                          isMix
+                              ? '${currentPl.songs.length}+ tracks • Infinite Mix • Auto-refilling • ${formatTotalDuration(currentPl)}'
+                              : '${currentPl.songs.length}${canLoadMore ? "+" : ""} tracks • Standard Playlist • ${formatTotalDuration(currentPl)}',
                           style: const TextStyle(color: EmberColors.textMuted, fontSize: 12),
                         ),
                       ],
@@ -423,8 +473,8 @@ class PlaylistDetailSheet extends StatelessWidget {
                           final hasHttpArt = song.artworkUrl.isNotEmpty && !song.artworkUrl.startsWith('content://');
 
                           return Dismissible(
-                            key: ValueKey('pl_song_${song.id}_$index'),
-                            direction: DismissDirection.endToStart,
+                            key: ValueKey('pl_${currentPl.id}_song_${song.id}_$index'),
+                            direction: isSystemPlaylist ? DismissDirection.none : DismissDirection.endToStart,
                             background: Container(
                               margin: const EdgeInsets.symmetric(vertical: 3),
                               decoration: BoxDecoration(
