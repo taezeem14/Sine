@@ -448,7 +448,7 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                     TextField(
                       controller: controller,
                       maxLines: 4,
-                      style: const TextStyle(color: EmberColors.textPrimary, fontSize: 11.5, fontFamily: EmberTheme.monoFontFamily),
+                      style: const TextStyle(color: EmberColors.textPrimary, fontSize: 11.5, fontFamily: 'monospace'),
                       decoration: InputDecoration(
                         hintText: 'Paste {"format": "SINE_PLAYLIST", ...} or SINE_BACKUP',
                         hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 11),

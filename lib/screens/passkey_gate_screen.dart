@@ -172,7 +172,7 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 3.0,
-                            fontFamily: EmberTheme.monoFontFamily,
+                            fontFamily: 'monospace',
                           ),
                           decoration: InputDecoration(
                             hintText: 'EMBR-XXXX',

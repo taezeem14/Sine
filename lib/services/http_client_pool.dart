@@ -49,12 +49,35 @@ class HttpClientPool {
     if (_prewarmScheduled) return;
     _prewarmScheduled = true;
     try {
-      await client
-          .head(
-            Uri.parse('https://www.youtube.com/generate_204'),
-            headers: const {'User-Agent': 'com.google.android.youtube/20.10.38'},
-          )
-          .timeout(const Duration(seconds: 4));
+      await Future.wait([
+        client
+            .head(
+              Uri.parse('https://www.youtube.com/generate_204'),
+              headers: const {
+                'User-Agent': 'com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)',
+              },
+            )
+            .timeout(const Duration(seconds: 4)),
+        client
+            .head(
+              Uri.parse('https://music.youtube.com/generate_204'),
+              headers: const {
+                'User-Agent':
+                    'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+              },
+            )
+            .timeout(const Duration(seconds: 4))
+            .catchError((_) => http.Response('', 204)),
+        client
+            .head(
+              Uri.parse('https://youtubei.googleapis.com/generate_204'),
+              headers: const {
+                'User-Agent': 'com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)',
+              },
+            )
+            .timeout(const Duration(seconds: 4))
+            .catchError((_) => http.Response('', 204)),
+      ]);
     } catch (_) {
       // Best-effort warmup; offline or blocked environments fail silently.
     }

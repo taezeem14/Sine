@@ -18,7 +18,6 @@ import 'package:spotify_newpipe/services/http_client_pool.dart';
 import 'package:spotify_newpipe/services/lyrics_service.dart';
 import 'package:spotify_newpipe/services/storage_service.dart';
 import 'package:spotify_newpipe/services/youtube_importer_service.dart';
-import 'package:spotify_newpipe/theme/ember_theme.dart';
 
 int _countOccurrences(String haystack, String needle) {
   int count = 0;
@@ -49,89 +48,77 @@ void main() {
         .setMockMethodCallHandler(widgetChannel, null);
   });
 
-  group('v1.5.0 Static Bundled Typography & No-Generic-Font Checks', () {
-    test('All 14 static Sora, PlusJakartaSans, and SpaceGrotesk TTF assets exist and are registered', () {
-      const expectedFonts = [
-        'assets/fonts/Sora-Regular.ttf',
-        'assets/fonts/Sora-Medium.ttf',
-        'assets/fonts/Sora-SemiBold.ttf',
-        'assets/fonts/Sora-Bold.ttf',
-        'assets/fonts/Sora-ExtraBold.ttf',
-        'assets/fonts/PlusJakartaSans-Regular.ttf',
-        'assets/fonts/PlusJakartaSans-Medium.ttf',
-        'assets/fonts/PlusJakartaSans-SemiBold.ttf',
-        'assets/fonts/PlusJakartaSans-Bold.ttf',
-        'assets/fonts/PlusJakartaSans-ExtraBold.ttf',
-        'assets/fonts/SpaceGrotesk-Regular.ttf',
-        'assets/fonts/SpaceGrotesk-Medium.ttf',
-        'assets/fonts/SpaceGrotesk-SemiBold.ttf',
-        'assets/fonts/SpaceGrotesk-Bold.ttf',
-      ];
-      for (final path in expectedFonts) {
-        final f = File(path);
-        expect(f.existsSync(), isTrue, reason: 'Missing bundled font $path');
-        expect(f.lengthSync(), greaterThan(10000), reason: 'Invalid TTF size for $path');
-      }
-
+  group('v1.5.1 Restored v1.4.10 GoogleFonts Typography Checks', () {
+    test('Bundled TTF font directory is removed and pubspec omits static font entries', () {
+      expect(Directory('assets/fonts').existsSync(), isFalse);
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      expect(pubspec, contains('family: Sora'));
-      expect(pubspec, contains('family: PlusJakartaSans'));
-      expect(pubspec, contains('family: SpaceGrotesk'));
+      expect(pubspec, isNot(contains('assets/fonts/')));
+      expect(pubspec, isNot(contains('family: PlusJakartaSans')));
+      expect(pubspec, isNot(contains('family: SpaceGrotesk')));
     });
 
-    test('EmberTheme enforces bundled font families offline with zero monospace or GoogleFonts network fallbacks', () {
-      final theme = EmberTheme.buildTheme(
-        accentColor: EmberColors.primaryAmber,
-        isOledBlack: false,
-      );
-      expect(theme.textTheme.bodyMedium?.fontFamily, EmberTheme.bodyFontFamily);
-      expect(theme.textTheme.displayLarge?.fontFamily, EmberTheme.displayFontFamily);
-      expect(theme.dialogTheme.titleTextStyle?.fontFamily, EmberTheme.displayFontFamily);
-      expect(theme.snackBarTheme.contentTextStyle?.fontFamily, EmberTheme.bodyFontFamily);
-      expect(theme.chipTheme.labelStyle?.fontFamily, EmberTheme.monoFontFamily);
-
+    test('EmberTheme restores GoogleFonts Sora/PlusJakartaSans/SpaceGrotesk and screens use monospace', () {
       final themeSrc = File('lib/theme/ember_theme.dart').readAsStringSync();
-      expect(themeSrc, isNot(contains('package:google_fonts/')));
-      expect(themeSrc, isNot(contains('GoogleFonts.')));
+      expect(themeSrc, contains('package:google_fonts/google_fonts.dart'));
+      expect(themeSrc, contains('_cachedGoogleTextTheme'));
+      expect(themeSrc, contains('GoogleFonts.soraTextTheme'));
+      expect(themeSrc, contains('GoogleFonts.plusJakartaSansTextTheme'));
+      expect(themeSrc, contains('GoogleFonts.spaceGroteskTextTheme'));
+      expect(themeSrc, isNot(contains('_cachedBundledTextTheme')));
 
       final passkeySrc = File('lib/screens/passkey_gate_screen.dart').readAsStringSync();
       final settingsSrc = File('lib/screens/settings_screen.dart').readAsStringSync();
-      expect(passkeySrc, isNot(contains("'monospace'")));
-      expect(settingsSrc, isNot(contains("'monospace'")));
+      expect(passkeySrc, contains("fontFamily: 'monospace'"));
+      expect(settingsSrc, contains("'monospace'"));
     });
   });
 
-  group('v1.5.0 Fast Pooled InnerTube Stream Extraction & Client Headers', () {
-    test('Tier-0 pooled InnerTube prioritizes pure AAC/Opus audio ahead of muxed MP4 and attaches matched UA', () async {
+  group('v1.5.1 Metrolist/NewPipe VISIONOS Extraction, VisitorData & Chunked CDN Suite', () {
+    test('Tier-0 bootstraps visitorData, races VISIONOS 0.1 + 1.04, orders OPUS 251 -> M4A 140 -> 18, and keeps clean ExoPlayer headers', () async {
+      YouTubeImporterService.resetFastExtractorStateForTest();
       HttpClientPool.close();
+      bool sawVisitorIdCall = false;
+      String? capturedPlayerVisitorHeader;
+
       HttpClientPool.setClientForTest(
         MockClient((req) async {
-          if (req.url.toString().contains('/youtubei/v1/player')) {
+          final urlStr = req.url.toString();
+          if (urlStr.contains('/youtubei/v1/visitor_id')) {
+            sawVisitorIdCall = true;
+            return http.Response(
+              jsonEncode({
+                'responseContext': {'visitorData': 'CgtVISION_VISITOR_123'},
+              }),
+              200,
+            );
+          }
+          if (urlStr.contains('/youtubei/v1/player')) {
+            capturedPlayerVisitorHeader ??= req.headers['X-Goog-Visitor-Id'];
             return http.Response(
               jsonEncode({
                 'playabilityStatus': {'status': 'OK'},
-                'responseContext': {'visitorData': 'CgtTEST_VISITOR'},
+                'responseContext': {'visitorData': 'CgtVISION_VISITOR_123'},
                 'streamingData': {
                   'formats': [
                     {
                       'itag': 18,
                       'mimeType': 'video/mp4; codecs="avc1.42001E, mp4a.40.2"',
                       'bitrate': 500000,
-                      'url': 'https://rr1---sn.googlevideo.com/videoplayback?itag=18&c=ANDROID',
+                      'url': 'https://rr1---sn.googlevideo.com/videoplayback?itag=18&c=VISIONOS',
                     },
                   ],
                   'adaptiveFormats': [
                     {
-                      'itag': 251,
-                      'mimeType': 'audio/webm; codecs="opus"',
-                      'bitrate': 160000,
-                      'url': 'https://rr1---sn.googlevideo.com/videoplayback?itag=251&c=ANDROID',
-                    },
-                    {
                       'itag': 140,
                       'mimeType': 'audio/mp4; codecs="mp4a.40.2"',
                       'bitrate': 129000,
-                      'url': 'https://rr1---sn.googlevideo.com/videoplayback?itag=140&c=ANDROID',
+                      'url': 'https://rr1---sn.googlevideo.com/videoplayback?itag=140&c=VISIONOS',
+                    },
+                    {
+                      'itag': 251,
+                      'mimeType': 'audio/webm; codecs="opus"',
+                      'bitrate': 160000,
+                      'url': 'https://rr1---sn.googlevideo.com/videoplayback?itag=251&c=VISIONOS',
                     },
                   ],
                 },
@@ -143,18 +130,90 @@ void main() {
         }),
       );
 
-      YouTubeImporterService.invalidateCache('fastTest1234');
-      final urls = await YouTubeImporterService.getAudioStreamUrls('fastTest1234');
+      final urls = await YouTubeImporterService.getAudioStreamUrls('visionTest01');
+      expect(sawVisitorIdCall, isTrue);
+      expect(capturedPlayerVisitorHeader, 'CgtVISION_VISITOR_123');
       expect(urls.length, 3);
-      expect(urls[0], contains('itag=140'));
-      expect(urls[1], contains('itag=251'));
+      expect(urls[0], contains('itag=251'));
+      expect(urls[1], contains('itag=140'));
       expect(urls[2], contains('itag=18'));
 
       final matchedHeaders = YouTubeImporterService.headersForStreamUrl(urls.first);
       expect(matchedHeaders, isNotNull);
-      expect(matchedHeaders!['User-Agent'], anyOf(contains('YouTube'), contains('youtube')));
+      expect(matchedHeaders, isEmpty);
 
+      YouTubeImporterService.resetFastExtractorStateForTest();
       HttpClientPool.close();
+    });
+
+    test('Falls back to ANDROID_KIDS 7.36.1 when VISIONOS profiles reject a track', () async {
+      YouTubeImporterService.resetFastExtractorStateForTest();
+      HttpClientPool.close();
+      final seenClients = <String>[];
+
+      HttpClientPool.setClientForTest(
+        MockClient((req) async {
+          final urlStr = req.url.toString();
+          if (urlStr.contains('/youtubei/v1/visitor_id')) {
+            return http.Response(
+              jsonEncode({'responseContext': {'visitorData': 'CgtKIDS_VISITOR'}}),
+              200,
+            );
+          }
+          if (urlStr.contains('/youtubei/v1/player')) {
+            final payload = jsonDecode(req.body) as Map<String, dynamic>;
+            final clientName = payload['context']['client']['clientName']?.toString() ?? '';
+            seenClients.add(clientName);
+            if (clientName == 'VISIONOS') {
+              return http.Response(
+                jsonEncode({'playabilityStatus': {'status': 'UNPLAYABLE'}}),
+                200,
+              );
+            }
+            if (clientName == 'ANDROID_KIDS') {
+              return http.Response(
+                jsonEncode({
+                  'playabilityStatus': {'status': 'OK'},
+                  'streamingData': {
+                    'adaptiveFormats': [
+                      {
+                        'itag': 251,
+                        'mimeType': 'audio/webm; codecs="opus"',
+                        'bitrate': 152000,
+                        'url': 'https://rr2---sn.googlevideo.com/videoplayback?itag=251&c=ANDROID_KIDS',
+                      },
+                    ],
+                  },
+                }),
+                200,
+              );
+            }
+          }
+          return http.Response('', 404);
+        }),
+      );
+
+      final urls = await YouTubeImporterService.getAudioStreamUrls('kidsTrack99');
+      expect(seenClients, contains('VISIONOS'));
+      expect(seenClients, contains('ANDROID_KIDS'));
+      expect(urls, hasLength(1));
+      expect(urls.first, contains('itag=251'));
+      expect(YouTubeImporterService.headersForStreamUrl(urls.first), isEmpty);
+
+      YouTubeImporterService.resetFastExtractorStateForTest();
+      HttpClientPool.close();
+    });
+
+    test('AudioPlayer.java chunks googlevideo.com in 512 KiB Ranges, sets codec adapter factory, and aligns PreSonic PCM', () {
+      final javaSrc = File(
+        'packages/just_audio/android/src/main/java/com/ryanheise/just_audio/AudioPlayer.java',
+      ).readAsStringSync();
+      expect(javaSrc, contains('GoogleVideoChunkedDataSource'));
+      expect(javaSrc, contains('CHUNK_SIZE_BYTES = 512L * 1024L'));
+      expect(javaSrc, contains('HttpUtil.getDocumentSize'));
+      expect(javaSrc, contains('getCodecAdapterFactory()'));
+      expect(javaSrc, contains('alignedBytes'));
+      expect(_countOccurrences(javaSrc, '{'), equals(_countOccurrences(javaSrc, '}')));
     });
   });
 
@@ -326,8 +385,8 @@ void main() {
       expect(player.queue, isEmpty);
       expect(player.currentIndex, -1);
 
-      expect(AppConstants.version, '1.5.0');
-      expect(AppConstants.buildNumber, 51);
+      expect(AppConstants.version, '1.5.1');
+      expect(AppConstants.buildNumber, 52);
       player.dispose();
     });
   });

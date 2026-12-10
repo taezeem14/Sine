@@ -64,8 +64,12 @@ import androidx.media3.exoplayer.dash.DashMediaSource; // Deprecated
 import androidx.media3.exoplayer.hls.HlsMediaSource; // Deprecated
 import androidx.media3.exoplayer.trackselection.TrackSelectionArray;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.HttpUtil;
+import androidx.media3.datasource.TransferListener;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.util.Util;
 import io.flutter.Log;
@@ -88,6 +92,8 @@ import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class AudioPlayer implements MethodCallHandler, Player.Listener, MetadataOutput {
     public static final int ERROR_ABORT = 10000000;
@@ -1328,7 +1334,8 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         if (stringHeaders != null && stringHeaders.size() > 0) {
             httpDataSourceFactory.setDefaultRequestProperties(stringHeaders);
         }
-        return new DefaultDataSource.Factory(context, httpDataSourceFactory);
+        DataSource.Factory chunkedHttpFactory = new GoogleVideoChunkedDataSource.Factory(httpDataSourceFactory);
+        return new DefaultDataSource.Factory(context, chunkedHttpFactory);
     }
 
     private void load(final List<MediaSource> mediaSources, ShuffleOrder shuffleOrder, final long initialPosition, final Integer initialIndex, final Result result) {
@@ -1389,6 +1396,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                             if (out.get(i) instanceof MediaCodecAudioRenderer) {
                                 out.set(i, new MediaCodecAudioRenderer(
                                     ctx,
+                                    getCodecAdapterFactory(),
                                     mediaCodecSelector,
                                     enableDecoderFallback,
                                     evtHandler,
@@ -2018,15 +2026,31 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             }
             final float gain = targetLinearGain;
             final int remaining = inputBuffer.remaining();
-            final ByteBuffer output = replaceOutputBuffer(remaining);
-            if (Math.abs(gain - 1.0f) < 0.001f) {
+            if (bytesPerSample <= 0) {
+                final ByteBuffer output = replaceOutputBuffer(remaining);
                 output.put(inputBuffer);
+                output.flip();
+                return;
+            }
+            final int sampleCount = remaining / bytesPerSample;
+            final int alignedBytes = sampleCount * bytesPerSample;
+            if (alignedBytes <= 0) {
+                return;
+            }
+            final ByteBuffer output = replaceOutputBuffer(alignedBytes);
+            if (Math.abs(gain - 1.0f) < 0.001f) {
+                if (alignedBytes == remaining) {
+                    output.put(inputBuffer);
+                } else {
+                    for (int i = 0; i < alignedBytes; i++) {
+                        output.put(inputBuffer.get());
+                    }
+                }
                 output.flip();
                 return;
             }
             inputBuffer.order(ByteOrder.LITTLE_ENDIAN);
             output.order(ByteOrder.LITTLE_ENDIAN);
-            final int sampleCount = remaining / bytesPerSample;
             switch (encoding) {
             case C.ENCODING_PCM_16BIT:
                 for (int i = 0; i < sampleCount; i++) {
@@ -2066,6 +2090,271 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 break;
             }
             output.flip();
+        }
+    }
+
+    /**
+     * Wraps DefaultHttpDataSource to fetch unbounded *.googlevideo.com requests in
+     * bounded 512 KiB HTTP Range chunks (Metrolist / InnerTune anti-throttle pattern),
+     * avoiding YouTube's ~28 KiB/s unbounded stream throttling while staying transparent
+     * to ExoPlayer seeks and non-GoogleVideo URLs.
+     */
+    private static final class GoogleVideoChunkedDataSource implements DataSource {
+        static final long CHUNK_SIZE_BYTES = 512L * 1024L;
+        private static final Pattern CONTENT_RANGE_SPAN_PATTERN =
+            Pattern.compile("bytes\\s+(\\d+)-(\\d+)/(?:\\d+|\\*)");
+
+        static final class Factory implements DataSource.Factory {
+            private final DataSource.Factory upstreamFactory;
+
+            Factory(DataSource.Factory upstreamFactory) {
+                this.upstreamFactory = upstreamFactory;
+            }
+
+            @Override
+            public DataSource createDataSource() {
+                return new GoogleVideoChunkedDataSource(upstreamFactory.createDataSource());
+            }
+        }
+
+        private final DataSource upstream;
+        private DataSpec baseDataSpec;
+        private long currentPosition = 0L;
+        private long totalResourceLength = C.LENGTH_UNSET;
+        private long chunkBytesRemaining = 0L;
+        private boolean bypassChunking = false;
+
+        GoogleVideoChunkedDataSource(DataSource upstream) {
+            this.upstream = upstream;
+        }
+
+        private static boolean shouldChunk(DataSpec dataSpec) {
+            if (dataSpec == null || dataSpec.uri == null) return false;
+            if (dataSpec.httpMethod != DataSpec.HTTP_METHOD_GET) return false;
+            if (dataSpec.length != C.LENGTH_UNSET) return false;
+            final String scheme = dataSpec.uri.getScheme();
+            if (scheme == null) return false;
+            if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
+                return false;
+            }
+            final String host = dataSpec.uri.getHost();
+            if (host == null) return false;
+            final String lowerHost = host.toLowerCase();
+            return "googlevideo.com".equals(lowerHost) || lowerHost.endsWith(".googlevideo.com");
+        }
+
+        private static String getHeaderIgnoreCase(Map<String, List<String>> headers, String target) {
+            if (headers == null || target == null) return null;
+            List<String> direct = headers.get(target);
+            if (direct != null && !direct.isEmpty()) {
+                return direct.get(0);
+            }
+            for (Map.Entry<String, List<String>> entry : headers.entrySet()) {
+                final String k = entry.getKey();
+                if (k != null && k.equalsIgnoreCase(target)) {
+                    final List<String> vals = entry.getValue();
+                    if (vals != null && !vals.isEmpty()) {
+                        return vals.get(0);
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static long parseChunkLength(Map<String, List<String>> headers, String contentRange) {
+            if (contentRange != null) {
+                final Matcher m = CONTENT_RANGE_SPAN_PATTERN.matcher(contentRange.trim());
+                if (m.find()) {
+                    try {
+                        final long start = Long.parseLong(m.group(1));
+                        final long end = Long.parseLong(m.group(2));
+                        if (end >= start) {
+                            return (end - start) + 1L;
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+            final String contentLen = getHeaderIgnoreCase(headers, "Content-Length");
+            if (contentLen != null) {
+                try {
+                    return Long.parseLong(contentLen.trim());
+                } catch (NumberFormatException ignored) {}
+            }
+            return C.LENGTH_UNSET;
+        }
+
+        @Override
+        public void addTransferListener(TransferListener transferListener) {
+            upstream.addTransferListener(transferListener);
+        }
+
+        @Override
+        public long open(DataSpec dataSpec) throws IOException {
+            baseDataSpec = null;
+            currentPosition = 0L;
+            totalResourceLength = C.LENGTH_UNSET;
+            chunkBytesRemaining = 0L;
+            bypassChunking = false;
+
+            if (!shouldChunk(dataSpec)) {
+                bypassChunking = true;
+                return upstream.open(dataSpec);
+            }
+
+            baseDataSpec = dataSpec;
+            currentPosition = dataSpec.position;
+            final DataSpec firstChunkSpec = dataSpec.buildUpon()
+                .setPosition(currentPosition)
+                .setLength(CHUNK_SIZE_BYTES)
+                .build();
+
+            final long openedLen = upstream.open(firstChunkSpec);
+            final Map<String, List<String>> headers = upstream.getResponseHeaders();
+            final String contentRange = getHeaderIgnoreCase(headers, "Content-Range");
+            if (contentRange == null) {
+                // Server ignored Range header (returned 200 full body); reopen unbounded so full track plays.
+                try {
+                    upstream.close();
+                } catch (IOException ignored) {}
+                bypassChunking = true;
+                baseDataSpec = null;
+                return upstream.open(dataSpec);
+            }
+
+            final long docSize = HttpUtil.getDocumentSize(contentRange);
+            totalResourceLength = docSize;
+            final long parsedSpan = parseChunkLength(headers, contentRange);
+            if (openedLen == 0) {
+                chunkBytesRemaining = 0L;
+            } else if (parsedSpan > 0) {
+                chunkBytesRemaining = parsedSpan;
+            } else if (totalResourceLength != C.LENGTH_UNSET) {
+                chunkBytesRemaining = Math.min(CHUNK_SIZE_BYTES, Math.max(0L, totalResourceLength - currentPosition));
+            } else {
+                chunkBytesRemaining = openedLen;
+            }
+
+            return totalResourceLength != C.LENGTH_UNSET
+                ? Math.max(0L, totalResourceLength - currentPosition)
+                : C.LENGTH_UNSET;
+        }
+
+        private boolean openNextChunk() throws IOException {
+            try {
+                upstream.close();
+            } catch (IOException ignored) {}
+            if (baseDataSpec == null) {
+                return false;
+            }
+            if (totalResourceLength != C.LENGTH_UNSET && currentPosition >= totalResourceLength) {
+                return false;
+            }
+            long nextLen = CHUNK_SIZE_BYTES;
+            if (totalResourceLength != C.LENGTH_UNSET) {
+                nextLen = Math.min(CHUNK_SIZE_BYTES, totalResourceLength - currentPosition);
+                if (nextLen <= 0L) {
+                    return false;
+                }
+            }
+            final DataSpec nextSpec = baseDataSpec.buildUpon()
+                .setPosition(currentPosition)
+                .setLength(nextLen)
+                .build();
+            final long openedLen;
+            try {
+                openedLen = upstream.open(nextSpec);
+            } catch (HttpDataSource.InvalidResponseCodeException e) {
+                if (e.responseCode == 416) {
+                    chunkBytesRemaining = 0L;
+                    return false;
+                }
+                throw e;
+            }
+
+            final Map<String, List<String>> headers = upstream.getResponseHeaders();
+            final String contentRange = getHeaderIgnoreCase(headers, "Content-Range");
+            final long docSize = HttpUtil.getDocumentSize(contentRange);
+            if (docSize != C.LENGTH_UNSET) {
+                totalResourceLength = docSize;
+            }
+            final long parsedSpan = parseChunkLength(headers, contentRange);
+            if (openedLen == 0) {
+                chunkBytesRemaining = 0L;
+                return false;
+            } else if (parsedSpan > 0) {
+                chunkBytesRemaining = parsedSpan;
+            } else if (totalResourceLength != C.LENGTH_UNSET) {
+                chunkBytesRemaining = Math.min(nextLen, Math.max(0L, totalResourceLength - currentPosition));
+            } else {
+                chunkBytesRemaining = openedLen;
+            }
+            return chunkBytesRemaining != 0L;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            if (bypassChunking) {
+                return upstream.read(buffer, offset, length);
+            }
+            if (length == 0) {
+                return 0;
+            }
+            while (true) {
+                if (totalResourceLength != C.LENGTH_UNSET && currentPosition >= totalResourceLength) {
+                    return C.RESULT_END_OF_INPUT;
+                }
+                if (chunkBytesRemaining == 0L) {
+                    if (!openNextChunk()) {
+                        return C.RESULT_END_OF_INPUT;
+                    }
+                }
+                final int toRead = (chunkBytesRemaining > 0L && chunkBytesRemaining < length)
+                    ? (int) chunkBytesRemaining
+                    : length;
+                final int readBytes = upstream.read(buffer, offset, toRead);
+                if (readBytes == C.RESULT_END_OF_INPUT) {
+                    if (totalResourceLength != C.LENGTH_UNSET && currentPosition >= totalResourceLength) {
+                        return C.RESULT_END_OF_INPUT;
+                    }
+                    if (chunkBytesRemaining > 0L) {
+                        // Upstream terminated prematurely within bounded slice -> end of input
+                        return C.RESULT_END_OF_INPUT;
+                    }
+                    if (!openNextChunk()) {
+                        return C.RESULT_END_OF_INPUT;
+                    }
+                    continue;
+                }
+                if (readBytes > 0) {
+                    currentPosition += readBytes;
+                    if (chunkBytesRemaining > 0L) {
+                        chunkBytesRemaining -= readBytes;
+                    }
+                }
+                return readBytes;
+            }
+        }
+
+        @Override
+        public Uri getUri() {
+            final Uri upstreamUri = upstream.getUri();
+            if (upstreamUri != null) return upstreamUri;
+            return baseDataSpec != null ? baseDataSpec.uri : null;
+        }
+
+        @Override
+        public Map<String, List<String>> getResponseHeaders() {
+            return upstream.getResponseHeaders();
+        }
+
+        @Override
+        public void close() throws IOException {
+            baseDataSpec = null;
+            currentPosition = 0L;
+            totalResourceLength = C.LENGTH_UNSET;
+            chunkBytesRemaining = 0L;
+            bypassChunking = false;
+            upstream.close();
         }
     }
 }

@@ -367,7 +367,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                                         color: color,
                                         fontSize: 9.5,
                                         fontWeight: FontWeight.bold,
-                                        fontFamily: EmberTheme.monoFontFamily,
+                                        fontFamily: 'monospace',
                                       ),
                                     ),
                                   ),
@@ -377,7 +377,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                                     style: const TextStyle(
                                       color: EmberColors.textMuted,
                                       fontSize: 10,
-                                      fontFamily: EmberTheme.monoFontFamily,
+                                      fontFamily: 'monospace',
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -400,7 +400,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                                 style: TextStyle(
                                   color: entry.level == LogLevel.error ? const Color(0xFFFF8A80) : EmberColors.textPrimary,
                                   fontSize: 11.5,
-                                  fontFamily: EmberTheme.monoFontFamily,
+                                  fontFamily: 'monospace',
                                 ),
                               ),
                               if (entry.error != null) ...[
@@ -417,7 +417,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                                     style: const TextStyle(
                                       color: Color(0xFFFF5252),
                                       fontSize: 10.5,
-                                      fontFamily: EmberTheme.monoFontFamily,
+                                      fontFamily: 'monospace',
                                     ),
                                   ),
                                 ),
@@ -566,7 +566,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                               style: const TextStyle(
                                 color: EmberColors.textMuted,
                                 fontSize: 10,
-                                fontFamily: EmberTheme.monoFontFamily,
+                                fontFamily: 'monospace',
                               ),
                             ),
                           ],
@@ -594,7 +594,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                       style: const TextStyle(
                         color: Color(0xFFFF5252),
                         fontSize: 11.5,
-                        fontFamily: EmberTheme.monoFontFamily,
+                        fontFamily: 'monospace',
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -614,7 +614,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                         style: const TextStyle(
                           color: EmberColors.textMuted,
                           fontSize: 10,
-                          fontFamily: EmberTheme.monoFontFamily,
+                          fontFamily: 'monospace',
                         ),
                       ),
                     ),
@@ -683,7 +683,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                   Expanded(
                     child: TextField(
                       controller: _testQueryController,
-                      style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontFamily: EmberTheme.monoFontFamily),
+                      style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontFamily: 'monospace'),
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: EmberColors.surfaceContainerHigh,
@@ -762,7 +762,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                         color: EmberColors.primaryAmber,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        fontFamily: EmberTheme.monoFontFamily,
+                        fontFamily: 'monospace',
                       ),
                     ),
                   ],
@@ -782,7 +782,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                             ? const Color(0xFFFF5252)
                             : (isSuccess ? const Color(0xFF69F0AE) : EmberColors.textPrimary),
                         fontSize: 11,
-                        fontFamily: EmberTheme.monoFontFamily,
+                        fontFamily: 'monospace',
                       ),
                     ),
                   );
@@ -1039,7 +1039,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(step.stage, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold)),
-                                Text('${step.latency.inMilliseconds}ms', style: TextStyle(color: EmberColors.textMuted, fontSize: 10, fontFamily: EmberTheme.monoFontFamily)),
+                                Text('${step.latency.inMilliseconds}ms', style: TextStyle(color: EmberColors.textMuted, fontSize: 10, fontFamily: 'monospace')),
                               ],
                             ),
                             const SizedBox(height: 3),
@@ -1121,7 +1121,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                           color: fpsColor,
                           fontSize: 48,
                           fontWeight: FontWeight.w900,
-                          fontFamily: EmberTheme.monoFontFamily,
+                          fontFamily: 'monospace',
                         ),
                       ),
                       const SizedBox(width: 8),

@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.5.0%20(Build%2051)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.5.1%20(Build%2052)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.5.0)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.0.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.5.1)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.1.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.5.1](#-whats-new-in-v151)
 - [What's New in v1.5.0](#-whats-new-in-v150)
 - [What's New in v1.4.10](#-whats-new-in-v1410)
 - [What's New in v1.4.9](#-whats-new-in-v149)
@@ -79,6 +80,14 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.5.1
+
+### ⚡ Instant Metrolist + NewPipe VISIONOS Audio Engine, 512 KiB Anti-Throttle Chunking & Restored Typography
+- **Restored Reliable Playback + Fastest Sound Source (`Metrolist` + `NewPipeExtractor`)**: Switched Tier-0 fast InnerTube extraction from blocked/403-limited `ANDROID`/`IOS`/`ANDROID_VR` profiles to concurrent **`VISIONOS 0.1`** (`music.youtube.com`, backed by `/youtubei/v1/visitor_id` + `/sw.js_data` `visitorData` bootstrap) and **`VISIONOS 1.04`** (`youtubei.googleapis.com`), with **`ANDROID_KIDS 7.36.1`** fallback for kids tracks and peak **OPUS `itag 251` (48 kHz)** -> **AAC `itag 140` (44.1 kHz)** audio quality without PoToken or 1-MiB HTTP 403 drops.
+- **512 KiB HTTP Range Anti-Throttle Streaming & Downloads**: Wrapped Media3 `DefaultHttpDataSource` in `GoogleVideoChunkedDataSource` inside `AudioPlayer.java` (`512 KiB` bounded HTTP `Range` chunks for `*.googlevideo.com`, matching `Metrolist`/`InnerTune`) and upgraded `DownloadService` to chunked `.googlevideo.com` Range downloads + `.webm`/`.m4a` container mapping — lifting buffering & download throughput from ~28 KiB/s to 300–550+ KiB/s.
+- **Reverted App Typography Back to v1.4.10**: Removed the bundled static `.ttf` font assets (`assets/fonts/`) and restored `EmberTheme`'s original `GoogleFonts` (`Sora`, `PlusJakartaSans`, `SpaceGrotesk`) + `'monospace'` styling verbatim from `v1.4.10`.
+- **Clean Header Isolation & Audio Processor Alignment**: Stopped injecting mismatched Chrome/Android headers onto `VISIONOS` / `ANDROID_KIDS` / `ANDROID_VR` CDN streams across `SineAudioHandler`, `DownloadService`, and `StemService`, passed `getCodecAdapterFactory()` into `MediaCodecAudioRenderer`, and added sample-alignment guarding in `PreSonicHeadroomAudioProcessor`.
 
 ## 🌟 What's New in v1.5.0
 

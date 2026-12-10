@@ -138,26 +138,26 @@ void main() {
         .setMockMethodCallHandler(widgetChannel, null);
   });
 
-  group('v1.5.0 Release Artifacts & Version Consistency Suite', () {
-    test('All version artifacts strictly match v1.5.0+51', () {
-      expect(AppConstants.version, '1.5.0');
-      expect(AppConstants.buildNumber, 51);
-      expect(AppConstants.fullVersion, '1.5.0+51');
-      expect(AppConstants.releaseTag, 'v1.5.0');
+  group('v1.5.1 Release Artifacts & Version Consistency Suite', () {
+    test('All version artifacts strictly match v1.5.1+52', () {
+      expect(AppConstants.version, '1.5.1');
+      expect(AppConstants.buildNumber, 52);
+      expect(AppConstants.fullVersion, '1.5.1+52');
+      expect(AppConstants.releaseTag, 'v1.5.1');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.0+51'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.1+52'));
       expect(
         File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml').readAsStringSync(),
-        allOf(contains('CurrentVersion: 1.5.0'), contains('CurrentVersionCode: 51')),
+        allOf(contains('CurrentVersion: 1.5.1'), contains('CurrentVersionCode: 52')),
       );
-      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.5.0'"));
+      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.5.1'"));
       expect(
         File('README.md').readAsStringSync(),
-        allOf(contains('v1.5.0'), contains('Sine-v1.5.0.apk'), contains('Build%2051')),
+        allOf(contains('v1.5.1'), contains('Sine-v1.5.1.apk'), contains('Build%2052')),
       );
       expect(
         File('index.html').readAsStringSync(),
-        allOf(contains('v1.5.0'), contains('Sine-v1.5.0.apk'), contains('Build 51')),
+        allOf(contains('v1.5.1'), contains('Sine-v1.5.1.apk'), contains('Build 52')),
       );
     });
   });
@@ -521,10 +521,11 @@ void main() {
       HttpClientPool.close();
     });
 
-    test('YouTubeImporterService.getAudioStreamUrls uses fast pooled InnerTube Tier-0 prioritizing pure AAC/Opus audio', () {
+    test('YouTubeImporterService.getAudioStreamUrls uses Metrolist/NewPipe VISIONOS Tier-0 prioritizing pure Opus/AAC audio', () {
       final ytImporterCode = File('lib/services/youtube_importer_service.dart').readAsStringSync();
       expect(ytImporterCode, contains('_resolveFastPooledInnerTube'));
-      expect(ytImporterCode, contains('Priority 1: Standalone MP4 AAC'));
+      expect(ytImporterCode, contains('VISIONOS_0_1'));
+      expect(ytImporterCode, contains('ANDROID_KIDS'));
       expect(ytImporterCode, contains('YoutubeApiClient.ios'));
       expect(ytImporterCode, contains('YoutubeApiClient.android'));
       expect(ytImporterCode, contains('YoutubeApiClient.androidSdkless'));
@@ -532,7 +533,7 @@ void main() {
       expect(ytImporterCode, contains('YouTubeCipherService.unthrottleUrl'));
       expect(ytImporterCode, contains('PipedService.getAudioStream(cleanId)'));
 
-      final audioIdx = ytImporterCode.indexOf('mp4Audio.withHighestBitrate()');
+      final audioIdx = ytImporterCode.indexOf('webmAudio.withHighestBitrate()');
       final fallbackMuxedIdx = ytImporterCode.indexOf('if (!preferProgressiveMp4 && muxedMp4.isNotEmpty)');
       expect(audioIdx, lessThan(fallbackMuxedIdx));
     });

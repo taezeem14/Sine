@@ -47,7 +47,7 @@ def download_file(opener, url, dest, headers=None):
 
 
 def main():
-    tag = sys.argv[1] if len(sys.argv) > 1 else 'v1.5.0'
+    tag = sys.argv[1] if len(sys.argv) > 1 else 'v1.5.1'
     if not tag.startswith('v'):
         tag = 'v' + tag
 

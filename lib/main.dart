@@ -6,11 +6,13 @@ import 'screens/pulsepipe_shell_screen.dart';
 import 'services/audio_handler.dart';
 import 'services/http_client_pool.dart';
 import 'services/storage_service.dart';
+import 'services/youtube_importer_service.dart';
 import 'widgets/performance_hud_overlay.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   HttpClientPool.prewarmYouTube().ignore();
+  YouTubeImporterService.prewarmVisitorData().ignore();
 
   // Set system navigation & status bar transparent for uniform Android 11–16 edge-to-edge obsidian immersion
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

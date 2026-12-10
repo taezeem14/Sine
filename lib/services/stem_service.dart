@@ -845,7 +845,9 @@ class StemService {
           final matchedHeaders = YouTubeImporterService.headersForStreamUrl(downloadUrl);
           if (matchedHeaders != null) {
             req.headers.addAll(matchedHeaders);
-          } else {
+          } else if (!downloadUrl.contains('c=VISIONOS') &&
+              !downloadUrl.contains('c=ANDROID_KIDS') &&
+              !downloadUrl.contains('c=ANDROID_VR')) {
             req.headers['User-Agent'] = 'com.google.android.youtube/20.10.38 (Linux; U; Android 11)';
           }
           req.headers['Accept'] = '*/*';

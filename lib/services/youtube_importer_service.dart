@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart' hide Playlist;
@@ -134,6 +135,19 @@ class YouTubeImporterService {
   /// Clears all stream caches across the application
   static void clearAllCaches() {
     _streamCache.clear();
+    _streamPlaybackHeaders.clear();
+    _stickyFastClientKey = null;
+  }
+
+  /// Resets fast InnerTube state including cached visitorData (used in tests).
+  @visibleForTesting
+  static void resetFastExtractorStateForTest() {
+    _streamCache.clear();
+    _streamPlaybackHeaders.clear();
+    _cachedVisitorData = null;
+    _visitorDataFetchedAt = null;
+    _stickyFastClientKey = null;
+    _visitorDataInFlight = null;
   }
 
   /// Safely extracts text from InnerTube runs or simpleText maps
@@ -346,63 +360,217 @@ class YouTubeImporterService {
   static const Duration _streamCacheTtl = Duration(minutes: 30);
 
   static const int _maxPlaybackHeaderEntries = 200;
+  static const Duration _visitorDataTtl = Duration(minutes: 30);
+  static const Duration _fastPlayerTimeout = Duration(milliseconds: 5000);
   static final Map<String, Map<String, String>> _streamPlaybackHeaders = {};
+  static final Random _cpnRandom = Random();
   static String? _cachedVisitorData;
+  static DateTime? _visitorDataFetchedAt;
+  static Future<String?>? _visitorDataInFlight;
   static String? _stickyFastClientKey;
 
+  static String _generateCpn(int length) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    return List<String>.generate(length, (_) => chars[_cpnRandom.nextInt(chars.length)]).join();
+  }
+
+  /// Fast InnerTube client profiles verified across Metrolist (VISIONOS 0.1 +
+  /// ANDROID_KIDS 7.36.1) and NewPipeExtractor (VISIONOS 1.04) with live end-to-end
+  /// CDN checks: unthrottled (n=False), HTTP 206 across full song seek offsets,
+  /// and peak OPUS 251 (48kHz) + M4A 140 (44.1kHz) quality without PoToken/403.
   static const List<_FastInnerTubeProfile> _fastPlayerProfiles = [
     _FastInnerTubeProfile(
-      key: 'ANDROID',
-      clientId: '3',
-      clientVersion: '20.10.38',
-      playerUserAgent: 'com.google.android.youtube/20.10.38 (Linux; U; Android 14; Pixel 8) gzip',
-      playbackUserAgent: 'com.google.android.youtube/20.10.38 (Linux; U; Android 11)',
-      clientContext: {
-        'clientName': 'ANDROID',
-        'clientVersion': '20.10.38',
-        'androidSdkVersion': 34,
-        'osName': 'Android',
-        'osVersion': '14',
-        'hl': 'en',
-        'gl': 'US',
-      },
-    ),
-    _FastInnerTubeProfile(
-      key: 'IOS',
-      clientId: '5',
-      clientVersion: '20.11.6',
-      playerUserAgent: 'com.google.ios.youtube/20.11.6 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)',
-      playbackUserAgent: 'com.google.ios.youtube/20.11.6 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)',
-      clientContext: {
-        'clientName': 'IOS',
-        'clientVersion': '20.11.6',
-        'deviceMake': 'Apple',
-        'deviceModel': 'iPhone16,2',
-        'osName': 'iPhone',
-        'osVersion': '18.3.2.22D82',
-        'hl': 'en',
-        'gl': 'US',
-      },
-    ),
-    _FastInnerTubeProfile(
-      key: 'ANDROID_VR',
-      clientId: '28',
-      clientVersion: '1.62.27',
+      key: 'VISIONOS_0_1',
+      clientId: '101',
+      clientVersion: '0.1',
+      endpointUrl: 'https://music.youtube.com/youtubei/v1/player?prettyPrint=false',
       playerUserAgent:
-          'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
-      playbackUserAgent:
-          'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+      originHeader: 'https://music.youtube.com',
+      refererHeader: 'https://music.youtube.com/',
+      apiFormatVersion: '1',
       clientContext: {
-        'clientName': 'ANDROID_VR',
-        'clientVersion': '1.62.27',
-        'androidSdkVersion': 32,
+        'clientName': 'VISIONOS',
+        'clientVersion': '0.1',
+        'osName': 'VISION_OS',
+        'osVersion': '1.3',
+        'deviceMake': 'Apple',
+        'deviceModel': 'RealityDevice14,1',
+        'platform': 'MOBILE',
+        'hl': 'en',
+        'gl': 'US',
+      },
+    ),
+    _FastInnerTubeProfile(
+      key: 'VISIONOS',
+      clientId: '101',
+      clientVersion: '1.04',
+      endpointUrl: 'https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false',
+      playerUserAgent: 'com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)',
+      apiFormatVersion: '2',
+      includeCpnInUrlAndBody: true,
+      clientContext: {
+        'clientName': 'VISIONOS',
+        'clientVersion': '1.04',
+        'deviceMake': 'Apple',
+        'deviceModel': 'RealityDevice17,1',
+        'osName': 'visionOS',
+        'osVersion': '26.6.0.23O770',
+        'hl': 'en',
+        'gl': 'US',
+      },
+    ),
+    _FastInnerTubeProfile(
+      key: 'ANDROID_KIDS',
+      clientId: '18',
+      clientVersion: '7.36.1',
+      endpointUrl: 'https://music.youtube.com/youtubei/v1/player?prettyPrint=false',
+      playerUserAgent: 'com.google.android.apps.youtube.kids/7.36.1 (Linux; U; Android 11) gzip',
+      originHeader: 'https://music.youtube.com',
+      refererHeader: 'https://music.youtube.com/',
+      apiFormatVersion: '1',
+      clientContext: {
+        'clientName': 'ANDROID_KIDS',
+        'clientVersion': '7.36.1',
+        'androidSdkVersion': 30,
         'osName': 'Android',
-        'osVersion': '12L',
+        'osVersion': '11',
         'hl': 'en',
         'gl': 'US',
       },
     ),
   ];
+
+  /// Fetches and caches YouTube visitorData required by Metrolist VISIONOS_0_1
+  /// to eliminate guest throttling and client-rejected streams.
+  static Future<String?> ensureVisitorData() async {
+    final existing = _cachedVisitorData;
+    final fetchedAt = _visitorDataFetchedAt;
+    if (existing != null &&
+        existing.isNotEmpty &&
+        fetchedAt != null &&
+        DateTime.now().difference(fetchedAt) < _visitorDataTtl) {
+      return existing;
+    }
+
+    final inflight = _visitorDataInFlight;
+    if (inflight != null) {
+      return inflight;
+    }
+
+    final future = _fetchVisitorDataInternal();
+    _visitorDataInFlight = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_visitorDataInFlight, future)) {
+        _visitorDataInFlight = null;
+      }
+    }
+  }
+
+  /// Warms visitorData in the background on app launch without blocking startup.
+  static Future<void> prewarmVisitorData() async {
+    try {
+      await ensureVisitorData();
+    } catch (_) {}
+  }
+
+  static Future<String?> _fetchVisitorDataInternal() async {
+    // Primary: YouTube InnerTube visitor_id endpoint (VISIONOS 1.04)
+    try {
+      final resp = await HttpClientPool.client
+          .post(
+            Uri.parse('https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false'),
+            headers: const {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'User-Agent': 'com.google.visionos.youtube/1.04(RealityDevice17,1; U; CPU visionOS 26_6_0 like Mac OS X; US)',
+              'X-Goog-Api-Format-Version': '2',
+            },
+            body: jsonEncode({
+              'context': {
+                'client': {
+                  'clientName': 'VISIONOS',
+                  'clientVersion': '1.04',
+                  'deviceMake': 'Apple',
+                  'deviceModel': 'RealityDevice17,1',
+                  'osName': 'visionOS',
+                  'osVersion': '26.6.0.23O770',
+                  'hl': 'en',
+                  'gl': 'US',
+                },
+              },
+            }),
+          )
+          .timeout(const Duration(milliseconds: 3000));
+
+      if (resp.statusCode == 200 && resp.body.isNotEmpty) {
+        final decoded = jsonDecode(resp.body);
+        final rc = decoded is Map ? decoded['responseContext'] : null;
+        final vd = rc is Map ? rc['visitorData']?.toString() : null;
+        if (vd != null && vd.isNotEmpty) {
+          _cachedVisitorData = vd;
+          _visitorDataFetchedAt = DateTime.now();
+          return vd;
+        }
+      }
+    } catch (_) {}
+
+    // Fallback: Metrolist's /sw.js_data visitorData bootstrap
+    try {
+      final resp = await HttpClientPool.client
+          .get(
+            Uri.parse('https://www.youtube.com/sw.js_data'),
+            headers: const {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0',
+              'Accept': 'application/json,text/plain,*/*',
+            },
+          )
+          .timeout(const Duration(milliseconds: 3000));
+
+      if (resp.statusCode == 200 && resp.body.isNotEmpty) {
+        var txt = resp.body;
+        if (txt.startsWith(")]}'")) {
+          final nl = txt.indexOf('\n');
+          if (nl >= 0) txt = txt.substring(nl + 1);
+        }
+        try {
+          final decoded = jsonDecode(txt);
+          if (decoded is List && decoded.isNotEmpty) {
+            final row = decoded[0];
+            if (row is List && row.length > 2) {
+              final nested = row[2];
+              if (nested is List && nested.isNotEmpty) {
+                final inner = nested[0];
+                if (inner is List && inner.isNotEmpty) {
+                  final leaf = inner[0];
+                  if (leaf is List && leaf.length > 13 && leaf[13] is String) {
+                    final vd = (leaf[13] as String).trim();
+                    if (vd.isNotEmpty) {
+                      _cachedVisitorData = vd;
+                      _visitorDataFetchedAt = DateTime.now();
+                      return vd;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        } catch (_) {}
+
+        final match = RegExp(r'"(?:VISITOR_DATA|visitorData)"\s*:\s*"([^"]+)"').firstMatch(txt);
+        final vd = match?.group(1);
+        if (vd != null && vd.isNotEmpty) {
+          _cachedVisitorData = vd;
+          _visitorDataFetchedAt = DateTime.now();
+          return vd;
+        }
+      }
+    } catch (_) {}
+
+    return _cachedVisitorData;
+  }
 
   static void _registerPlaybackHeaders(String url, Map<String, String> headers) {
     if (url.isEmpty) return;
@@ -414,12 +582,18 @@ class YouTubeImporterService {
   }
 
   /// Returns client-matched HTTP playback headers for a resolved YouTube CDN URL.
+  /// Returns an empty map (`const {}`) when the client (e.g. VISIONOS, ANDROID_KIDS,
+  /// ANDROID_VR) requires zero custom Origin/legacy-UA headers so callers preserve
+  /// clean ExoPlayer / default transport headers.
   static Map<String, String>? headersForStreamUrl(String url) {
     final exact = _streamPlaybackHeaders[url];
     if (exact != null) return exact;
     final uri = Uri.tryParse(url);
     final clientParam = uri?.queryParameters['c']?.toUpperCase();
     if (clientParam != null) {
+      if (clientParam == 'VISIONOS' || clientParam == 'ANDROID_KIDS' || clientParam == 'ANDROID_VR') {
+        return const <String, String>{};
+      }
       for (final profile in _fastPlayerProfiles) {
         if (profile.key == clientParam) {
           return profile.playbackHeaders;
@@ -435,9 +609,14 @@ class YouTubeImporterService {
     required bool preferProgressiveMp4,
   }) async {
     try {
+      final cpn = profile.includeCpnInUrlAndBody ? _generateCpn(16) : null;
+      final endpointUri = profile.includeCpnInUrlAndBody
+          ? Uri.parse('${profile.endpointUrl}&t=${_generateCpn(12)}&id=$cleanId')
+          : Uri.parse(profile.endpointUrl);
+
       final resp = await HttpClientPool.client
           .post(
-            Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false'),
+            endpointUri,
             headers: profile.playerHeaders(visitorData: _cachedVisitorData),
             body: jsonEncode({
               'context': {
@@ -448,19 +627,23 @@ class YouTubeImporterService {
                 },
               },
               'videoId': cleanId,
+              if (cpn != null) 'cpn': cpn,
               'contentCheckOk': true,
               'racyCheckOk': true,
             }),
           )
-          .timeout(const Duration(milliseconds: 2200));
+          .timeout(_fastPlayerTimeout);
 
       if (resp.statusCode != 200) return const [];
       final decoded = jsonDecode(resp.body);
       if (decoded is! Map) return const [];
 
       final respVisitor = decoded['responseContext']?['visitorData']?.toString();
-      if (respVisitor != null && respVisitor.isNotEmpty) {
+      if (respVisitor != null &&
+          respVisitor.isNotEmpty &&
+          (_cachedVisitorData == null || _cachedVisitorData!.isEmpty)) {
         _cachedVisitorData = respVisitor;
+        _visitorDataFetchedAt = DateTime.now();
       }
 
       final status = decoded['playabilityStatus']?['status']?.toString();
@@ -478,8 +661,8 @@ class YouTubeImporterService {
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
 
-      final mp4Audio = <Map<String, dynamic>>[];
       final webmAudio = <Map<String, dynamic>>[];
+      final mp4Audio = <Map<String, dynamic>>[];
       final otherAudio = <Map<String, dynamic>>[];
 
       for (final fmt in adaptive) {
@@ -487,10 +670,10 @@ class YouTubeImporterService {
         if (rawUrl.isEmpty) continue;
         final mime = (fmt['mimeType']?.toString() ?? '').toLowerCase();
         if (!mime.startsWith('audio/')) continue;
-        if (mime.contains('mp4') || mime.contains('m4a')) {
-          mp4Audio.add(fmt);
-        } else if (mime.contains('webm') || mime.contains('opus')) {
+        if (mime.contains('webm') || mime.contains('opus')) {
           webmAudio.add(fmt);
+        } else if (mime.contains('mp4') || mime.contains('m4a')) {
+          mp4Audio.add(fmt);
         } else {
           otherAudio.add(fmt);
         }
@@ -499,8 +682,8 @@ class YouTubeImporterService {
       int byBitrateDesc(Map<String, dynamic> a, Map<String, dynamic> b) =>
           ((b['bitrate'] as num?) ?? 0).compareTo((a['bitrate'] as num?) ?? 0);
 
-      mp4Audio.sort(byBitrateDesc);
       webmAudio.sort(byBitrateDesc);
+      mp4Audio.sort(byBitrateDesc);
       otherAudio.sort(byBitrateDesc);
 
       final muxedMp4 = muxed.where((fmt) {
@@ -521,13 +704,15 @@ class YouTubeImporterService {
         }
       }
 
+      // Highest quality pure audio first (matching Metrolist & InnerTune):
+      // OPUS (itag 251, 48kHz ~160kbps) -> AAC-LC (itag 140, 44.1kHz ~128kbps) -> fallback muxed MP4
       if (preferProgressiveMp4) {
         addUrls(muxedMp4, limit: 2);
         addUrls(mp4Audio, limit: 2);
         addUrls(webmAudio, limit: 2);
       } else {
-        addUrls(mp4Audio, limit: 2);
         addUrls(webmAudio, limit: 2);
+        addUrls(mp4Audio, limit: 2);
         addUrls(otherAudio, limit: 1);
         addUrls(muxedMp4, limit: 1);
       }
@@ -554,6 +739,8 @@ class YouTubeImporterService {
     String cleanId, {
     required bool preferProgressiveMp4,
   }) async {
+    await ensureVisitorData();
+
     final profilesByKey = {for (final p in _fastPlayerProfiles) p.key: p};
     final stickyKey = _stickyFastClientKey;
 
@@ -573,9 +760,9 @@ class YouTubeImporterService {
       _stickyFastClientKey = null;
     }
 
-    // Race IOS + ANDROID concurrently over pooled keep-alive TLS sockets (~280-430 ms p50).
+    // Race Metrolist VISIONOS_0_1 + NewPipe VISIONOS 1.04 concurrently over pooled TLS sockets.
     final primaryProfiles = _fastPlayerProfiles
-        .where((p) => p.key == 'ANDROID' || p.key == 'IOS')
+        .where((p) => p.key == 'VISIONOS_0_1' || p.key == 'VISIONOS')
         .where((p) => p.key != stickyKey)
         .toList();
 
@@ -616,17 +803,17 @@ class YouTubeImporterService {
       if (raceResult.isNotEmpty) return raceResult;
     }
 
-    // Final pooled InnerTube fallback: ANDROID_VR (passing visitorData if captured).
-    final vrProfile = profilesByKey['ANDROID_VR'];
-    if (vrProfile != null && vrProfile.key != stickyKey) {
-      final vrUrls = await _fetchFastProfile(
+    // Made-for-kids fallback: ANDROID_KIDS 7.36.1 (when VISIONOS returns UNPLAYABLE)
+    final kidsProfile = profilesByKey['ANDROID_KIDS'];
+    if (kidsProfile != null && kidsProfile.key != stickyKey) {
+      final kidsUrls = await _fetchFastProfile(
         cleanId,
-        vrProfile,
+        kidsProfile,
         preferProgressiveMp4: preferProgressiveMp4,
       );
-      if (vrUrls.isNotEmpty) {
-        _stickyFastClientKey = vrProfile.key;
-        return vrUrls;
+      if (kidsUrls.isNotEmpty) {
+        _stickyFastClientKey = kidsProfile.key;
+        return kidsUrls;
       }
     }
 
@@ -663,10 +850,10 @@ class YouTubeImporterService {
     // 3. androidVr: Meta Quest 3 endpoint, often bypasses regular mobile rate-limits
     // 4. androidMusic: YouTube Music endpoint, dedicated audio streams
     final clientProfiles = [
-      [YoutubeApiClient.ios],
-      [YoutubeApiClient.android],
-      [YoutubeApiClient.androidSdkless],
       [YoutubeApiClient.androidVr],
+      [YoutubeApiClient.ios],
+      [YoutubeApiClient.androidSdkless],
+      [YoutubeApiClient.android],
     ];
 
     for (final clients in clientProfiles) {
@@ -678,7 +865,7 @@ class YouTubeImporterService {
           cleanId,
           ytClients: clients,
           requireWatchPage: false,
-        ).timeout(const Duration(seconds: 4));
+        ).timeout(const Duration(seconds: 5));
 
         final candidates = <String>[];
 
@@ -686,10 +873,9 @@ class YouTubeImporterService {
         final mp4Audio = manifest.audioOnly.where((s) => s.container.name.toLowerCase() == 'mp4').toList();
         final webmAudio = manifest.audioOnly.where((s) => s.container.name.toLowerCase() == 'webm').toList();
 
-        // Quality & Instant-Start Ordering:
-        // Priority 1: Standalone MP4 AAC (itag 140, ~128 kbps pure audio, hardware MediaCodec)
-        // Priority 2: Standalone WebM Opus (itag 251, ~160 kbps pure audio)
-        // Priority 3: Progressive Muxed MP4 (itag 18, 360p fallback; promoted only when preferProgressiveMp4 is set)
+        // Quality & Reliability Ordering for YoutubeExplode fallback:
+        // Un-tokenized ANDROID/IOS/ANDROID_VR adaptive formats can 403 past 1 MiB,
+        // so progressive muxed MP4 (itag 18) is prioritized when Tier-0 VISIONOS misses.
         if (preferProgressiveMp4 && muxedMp4.isNotEmpty) {
           final itag18 = muxedMp4.firstWhere(
             (s) => s.tag == 18,
@@ -698,12 +884,12 @@ class YouTubeImporterService {
           candidates.add(itag18.url.toString());
         }
 
-        if (mp4Audio.isNotEmpty) {
-          candidates.add(mp4Audio.withHighestBitrate().url.toString());
-        }
-
         if (webmAudio.isNotEmpty) {
           candidates.add(webmAudio.withHighestBitrate().url.toString());
+        }
+
+        if (mp4Audio.isNotEmpty) {
+          candidates.add(mp4Audio.withHighestBitrate().url.toString());
         }
 
         if (!preferProgressiveMp4 && muxedMp4.isNotEmpty) {
@@ -726,9 +912,8 @@ class YouTubeImporterService {
           );
           final matchedUa = clientName.toString().toUpperCase();
           for (final u in unthrottled) {
-            final matchProfile = _fastPlayerProfiles.where((p) => p.key == matchedUa).firstOrNull;
-            if (matchProfile != null) {
-              _registerPlaybackHeaders(u, matchProfile.playbackHeaders);
+            if (matchedUa == 'ANDROID_VR' || matchedUa == 'VISIONOS' || matchedUa == 'ANDROID_KIDS') {
+              _registerPlaybackHeaders(u, const <String, String>{});
             }
           }
           LogService.stream('YouTubeEngine', 'InnerTube resolved ${unthrottled.length} candidate(s) via $clientName for $cleanId');
@@ -1678,33 +1863,40 @@ class _FastInnerTubeProfile {
   final String key;
   final String clientId;
   final String clientVersion;
+  final String endpointUrl;
   final String playerUserAgent;
-  final String playbackUserAgent;
+  final String? originHeader;
+  final String? refererHeader;
+  final String apiFormatVersion;
+  final bool includeCpnInUrlAndBody;
   final Map<String, dynamic> clientContext;
 
   const _FastInnerTubeProfile({
     required this.key,
     required this.clientId,
     required this.clientVersion,
+    required this.endpointUrl,
     required this.playerUserAgent,
-    required this.playbackUserAgent,
     required this.clientContext,
+    this.originHeader,
+    this.refererHeader,
+    this.apiFormatVersion = '1',
+    this.includeCpnInUrlAndBody = false,
   });
 
-  Map<String, String> get playbackHeaders => {
-        'User-Agent': playbackUserAgent,
-        'Accept': '*/*',
-        'Accept-Encoding': 'identity',
-        'Connection': 'keep-alive',
-      };
+  Map<String, String> get playbackHeaders => const <String, String>{};
 
   Map<String, String> playerHeaders({String? visitorData}) => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'User-Agent': playerUserAgent,
-        'X-Youtube-Client-Name': clientId,
-        'X-Youtube-Client-Version': clientVersion,
-        'Origin': 'https://www.youtube.com',
+        'X-Goog-Api-Format-Version': apiFormatVersion,
+        if (originHeader != null) ...{
+          'X-Youtube-Client-Name': clientId,
+          'X-Youtube-Client-Version': clientVersion,
+          'Origin': originHeader!,
+          if (refererHeader != null) 'Referer': refererHeader!,
+        },
         if (visitorData != null && visitorData.isNotEmpty) 'X-Goog-Visitor-Id': visitorData,
       };
 }

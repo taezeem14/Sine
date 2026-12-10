@@ -46,20 +46,25 @@ void main() {
     });
   });
 
-  group('v1.3.9 / v1.5.0 Fast Audio Playback Architecture Suite', () {
-    test('youtube_importer_service.dart prioritizes fast pooled InnerTube and ios ahead of androidVr fallback', () {
+  group('v1.3.9 / v1.5.1 Fast Audio Playback Architecture Suite', () {
+    test('youtube_importer_service.dart prioritizes VISIONOS Tier-0 ahead of YoutubeExplode fallback', () {
       final code = File('lib/services/youtube_importer_service.dart').readAsStringSync();
       expect(code, contains('_resolveFastPooledInnerTube'));
-      final iosIdx = code.indexOf('YoutubeApiClient.ios');
+      expect(code, contains("key: 'VISIONOS_0_1'"));
+      expect(code, contains("key: 'VISIONOS'"));
+      expect(code, contains("key: 'ANDROID_KIDS'"));
+      final fastIdx = code.indexOf('_resolveFastPooledInnerTube(');
       final vrIdx = code.indexOf('YoutubeApiClient.androidVr');
-      expect(iosIdx, lessThan(vrIdx));
+      final iosIdx = code.indexOf('YoutubeApiClient.ios');
+      expect(fastIdx, lessThan(vrIdx));
+      expect(fastIdx, lessThan(iosIdx));
     });
 
-    test('youtube_importer_service.dart prioritizes pure MP4 AAC/Opus audio ahead of muxed MP4 fallback', () {
+    test('youtube_importer_service.dart prioritizes pure Opus/AAC audio ahead of muxed MP4 fallback', () {
       final code = File('lib/services/youtube_importer_service.dart').readAsStringSync();
-      expect(code, contains('Priority 1: Standalone MP4 AAC'));
+      expect(code, contains('webmAudio.withHighestBitrate()'));
       expect(code, contains('mp4Audio.withHighestBitrate()'));
-      final audioIdx = code.indexOf('mp4Audio.withHighestBitrate()');
+      final audioIdx = code.indexOf('webmAudio.withHighestBitrate()');
       final fallbackMuxedIdx = code.indexOf('if (!preferProgressiveMp4 && muxedMp4.isNotEmpty)');
       expect(audioIdx, lessThan(fallbackMuxedIdx));
     });

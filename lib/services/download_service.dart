@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -9,6 +10,7 @@ import '../models/song.dart';
 import 'storage_service.dart';
 import 'youtube_importer_service.dart';
 import 'stream_resolver_service.dart';
+import 'http_client_pool.dart';
 import 'piped_service.dart';
 import 'app_lock_service.dart';
 import 'native_storage_bridge.dart';
@@ -268,37 +270,33 @@ class DownloadService {
   }) async {
     final partFile = File('${targetFile.path}.part');
     IOSink? output;
-    http.Client? client;
     try {
-      client = http.Client();
       final uri = Uri.parse(url);
-      final req = http.Request('GET', uri);
+      final client = HttpClientPool.client;
 
       final isYouTubeCdn = uri.host.contains('googlevideo.com') || uri.host.contains('youtube.com');
-      if (headers != null) {
-        req.headers.addAll(headers);
+      final resolvedHeaders = headers ??
+          (isYouTubeCdn ? YouTubeImporterService.headersForStreamUrl(url) : null);
+      final baseHeaders = <String, String>{};
+      if (resolvedHeaders != null) {
+        baseHeaders.addAll(resolvedHeaders);
       } else if (isYouTubeCdn) {
-        // Android InnerTube ExoPlayer headers to prevent HTTP 403 Forbidden
-        req.headers['User-Agent'] = 'com.google.android.youtube/20.10.38 (Linux; U; Android 11)';
-        req.headers['Accept'] = '*/*';
+        final clientParam = uri.queryParameters['c']?.toUpperCase();
+        if (clientParam != 'VISIONOS' && clientParam != 'ANDROID_KIDS' && clientParam != 'ANDROID_VR') {
+          baseHeaders['User-Agent'] = 'com.google.android.youtube/20.10.38 (Linux; U; Android 11)';
+          baseHeaders['Accept'] = '*/*';
+        }
       } else {
-        req.headers['User-Agent'] = 'Sine/1.0 (Android; Linux)';
-        req.headers['Accept'] = '*/*';
-      }
-
-      final response = await client.send(req).timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200 && response.statusCode != 206) {
-        throw Exception('Server returned HTTP ${response.statusCode}');
+        baseHeaders['User-Agent'] = 'Sine/1.0 (Android; Linux)';
+        baseHeaders['Accept'] = '*/*';
       }
 
       output = partFile.openWrite();
       var received = 0;
-      final total = response.contentLength ?? 0;
+      int total = 0;
       double lastProgress = 0.0;
 
-      await for (final chunk in response.stream.timeout(const Duration(seconds: 35))) {
-        output.add(chunk);
-        received += chunk.length;
+      void reportProgress() {
         final prog = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.5;
         if ((prog - lastProgress).abs() >= 0.01 || prog == 1.0) {
           lastProgress = prog;
@@ -308,6 +306,66 @@ class DownloadService {
             isVideo: isVideo,
           );
           _progressController.add(_activeDownloads[downloadKey]!);
+        }
+      }
+
+      final hasExplicitRange = baseHeaders.keys.any((k) => k.toLowerCase() == 'range');
+      final useChunkedRange = uri.host.endsWith('.googlevideo.com') && !hasExplicitRange;
+      const int chunkSize = 512 * 1024; // 512 KiB chunks bypass YouTube's unbounded throttle (Metrolist/InnerTune)
+
+      if (!useChunkedRange) {
+        final req = http.Request('GET', uri)..headers.addAll(baseHeaders);
+        final response = await client.send(req).timeout(const Duration(seconds: 15));
+        if (response.statusCode != 200 && response.statusCode != 206) {
+          throw Exception('Server returned HTTP ${response.statusCode}');
+        }
+        total = response.contentLength ?? 0;
+        await for (final chunk in response.stream.timeout(const Duration(seconds: 35))) {
+          output.add(chunk);
+          received += chunk.length;
+          reportProgress();
+        }
+      } else {
+        while (true) {
+          final end = total > 0 ? min(received + chunkSize - 1, total - 1) : (received + chunkSize - 1);
+          final req = http.Request('GET', uri)..headers.addAll(baseHeaders);
+          req.headers['Range'] = 'bytes=$received-$end';
+
+          final response = await client.send(req).timeout(const Duration(seconds: 15));
+          if (response.statusCode == 416 && received > 0) {
+            break;
+          }
+          if (response.statusCode == 200 && received == 0) {
+            // Proxy/server ignored Range; stream whole response seamlessly in one pass.
+            total = response.contentLength ?? 0;
+            await for (final chunk in response.stream.timeout(const Duration(seconds: 35))) {
+              output.add(chunk);
+              received += chunk.length;
+              reportProgress();
+            }
+            break;
+          }
+          if (response.statusCode != 206 && response.statusCode != 200) {
+            throw Exception('Server returned HTTP ${response.statusCode}');
+          }
+
+          final contentRange = response.headers['content-range'] ?? '';
+          final rangeMatch = RegExp(r'bytes\s+\d+-\d+/(\d+|\*)').firstMatch(contentRange);
+          if (rangeMatch != null && rangeMatch.group(1) != '*') {
+            total = int.tryParse(rangeMatch.group(1)!) ?? total;
+          }
+
+          var chunkReceived = 0;
+          await for (final chunk in response.stream.timeout(const Duration(seconds: 35))) {
+            output.add(chunk);
+            chunkReceived += chunk.length;
+            received += chunk.length;
+            reportProgress();
+          }
+
+          if (chunkReceived == 0) break;
+          if (total > 0 && received >= total) break;
+          if (total == 0 && chunkReceived < chunkSize) break;
         }
       }
 
@@ -331,8 +389,6 @@ class DownloadService {
         try { await partFile.delete(); } catch (_) {}
       }
       rethrow;
-    } finally {
-      client?.close();
     }
   }
 
@@ -409,7 +465,11 @@ class DownloadService {
         final candUrl = candidates[i];
         if (candUrl.isEmpty || candUrl.contains('youtube.com/watch') || candUrl.contains('youtu.be/')) continue;
 
-        final isWebm = candUrl.contains('webm') || candUrl.contains('itag=251');
+        final isWebm = candUrl.contains('webm') ||
+            candUrl.contains('itag=251') ||
+            candUrl.contains('itag=250') ||
+            candUrl.contains('itag=249') ||
+            candUrl.contains('mime=audio%2Fwebm');
         final ext = isWebm ? 'webm' : 'm4a';
         final file = File('${dir.path}/${safeBase}_$safeId.$ext');
 
@@ -420,6 +480,7 @@ class DownloadService {
             targetFile: file,
             downloadKey: songId,
             isVideo: false,
+            headers: YouTubeImporterService.headersForStreamUrl(candUrl),
           );
           if (ok && await file.exists() && await file.length() > 0) {
             completedFile = file;

@@ -113,7 +113,7 @@ void main() {
       expect(settingsCode, contains('ListView.builder('));
 
       final themeCode = File('lib/theme/ember_theme.dart').readAsStringSync();
-      expect(themeCode, contains('_cachedBundledTextTheme'));
+      expect(themeCode, contains('_cachedGoogleTextTheme'));
       expect(themeCode, contains('CurveTween('));
     });
 

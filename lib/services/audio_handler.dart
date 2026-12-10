@@ -145,7 +145,14 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   static Map<String, String>? _headersForPlaybackUrl(String url, bool isYouTubeStream) {
     final matched = YouTubeImporterService.headersForStreamUrl(url);
-    if (matched != null) return matched;
+    if (matched != null) {
+      return matched.isEmpty ? null : matched;
+    }
+    final uri = Uri.tryParse(url);
+    final clientParam = uri?.queryParameters['c']?.toUpperCase();
+    if (clientParam == 'VISIONOS' || clientParam == 'ANDROID_KIDS' || clientParam == 'ANDROID_VR') {
+      return null;
+    }
     return isYouTubeStream ? _youtubeHeaders : null;
   }
 
@@ -550,7 +557,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         try {
           await _player.setUrl(
             url,
-            headers: isYouTubeStream ? _youtubeHeaders : null,
+            headers: _headersForPlaybackUrl(url, isYouTubeStream),
             initialPosition: resumePos,
             preload: true,
           ).timeout(const Duration(seconds: 12));
@@ -1495,8 +1502,9 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
         final isYouTubeStream = candidateUrl.contains('googlevideo.com') ||
             candidateUrl.contains('youtube.com');
-        final headers = _headersForPlaybackUrl(candidateUrl, isYouTubeStream) ??
-            (isLocalFile ? null : _proxyHeaders);
+        final headers = (isLocalFile || isYouTubeStream)
+            ? _headersForPlaybackUrl(candidateUrl, isYouTubeStream)
+            : _proxyHeaders;
 
         // 3. Switch audio source directly without calling _player.stop()
         if (isLocalFile) {
@@ -1588,7 +1596,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
           ).timeout(const Duration(seconds: 8));
         } else {
           final isRecYt = recoveryUrl.contains('googlevideo.com') || recoveryUrl.contains('youtube.com');
-          final recHeaders = _headersForPlaybackUrl(recoveryUrl, isRecYt) ?? _proxyHeaders;
+          final recHeaders = isRecYt ? _headersForPlaybackUrl(recoveryUrl, true) : _proxyHeaders;
           await _player.setUrl(
             recoveryUrl,
             headers: recHeaders,
