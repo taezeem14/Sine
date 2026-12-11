@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,6 +34,7 @@ int _countOccurrences(String haystack, String needle) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
 
   const MethodChannel widgetChannel = MethodChannel('com.taezeem.spotify_newpipe/widget');
 
@@ -385,8 +387,8 @@ void main() {
       expect(player.queue, isEmpty);
       expect(player.currentIndex, -1);
 
-      expect(AppConstants.version, '1.5.2');
-      expect(AppConstants.buildNumber, 53);
+      expect(AppConstants.version, '1.5.3');
+      expect(AppConstants.buildNumber, 54);
       player.dispose();
     });
   });

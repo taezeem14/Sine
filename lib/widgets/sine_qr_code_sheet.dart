@@ -22,6 +22,7 @@ class SineQrCodeSheet extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => SineQrCodeSheet(song: song),
     );
@@ -31,6 +32,7 @@ class SineQrCodeSheet extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => SineQrCodeSheet(playlist: playlist),
     );
@@ -42,17 +44,25 @@ class SineQrCodeSheet extends StatelessWidget {
       final encodedTitle = Uri.encodeComponent(p.title);
       final isYt = p.id.startsWith('PL') || p.id.startsWith('yt_') || p.id.startsWith('RD');
       final ytId = isYt ? p.id.replaceFirst('yt_pl_', '').replaceFirst('yt_mix_', '') : '';
+      final prefix = 'sine://playlist?id=${p.id}&title=$encodedTitle&ytId=$ytId&mix=${p.isInfiniteMix ? '1' : '0'}&tracks=';
 
-      // Compact encoding of tracks: id*artist*title separated by ~ (first 25 tracks)
-      final compactTracks = p.songs.take(25).map((s) {
+      // Stay safely under QR Version 40-L binary capacity (~2,953 bytes)
+      final trackBuf = StringBuffer();
+      const maxTotalLength = 2500;
+      for (final s in p.songs.take(25)) {
         final safeId = s.id.replaceAll('*', '').replaceAll('~', '');
         final safeArtist = s.artist.replaceAll('*', '').replaceAll('~', '');
         final safeTitle = s.title.replaceAll('*', '').replaceAll('~', '');
-        return '$safeId*$safeArtist*$safeTitle';
-      }).join('~');
+        final candidate = trackBuf.isEmpty ? '$safeId*$safeArtist*$safeTitle' : '${trackBuf.toString()}~$safeId*$safeArtist*$safeTitle';
+        final encodedCand = Uri.encodeComponent(candidate);
+        if (prefix.length + encodedCand.length > maxTotalLength) {
+          break;
+        }
+        if (trackBuf.isNotEmpty) trackBuf.write('~');
+        trackBuf.write('$safeId*$safeArtist*$safeTitle');
+      }
 
-      final encodedTracks = Uri.encodeComponent(compactTracks);
-      return 'sine://playlist?id=${p.id}&title=$encodedTitle&ytId=$ytId&mix=${p.isInfiniteMix ? '1' : '0'}&tracks=$encodedTracks';
+      return '$prefix${Uri.encodeComponent(trackBuf.toString())}';
     }
 
     final s = song!;
@@ -83,16 +93,22 @@ class SineQrCodeSheet extends StatelessWidget {
     final isOled = EmberTheme.isOled(context);
     final cardSurface = EmberColors.cardSurface(isOled);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-      decoration: BoxDecoration(
-        color: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45), width: 1.0),
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.90,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: Container(
+        padding: EdgeInsets.fromLTRB(24, 16, 24, 24 + MediaQuery.paddingOf(context).bottom),
+        decoration: BoxDecoration(
+          color: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.45), width: 1.0),
+        ),
+        child: SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
           // Drag handle
           Container(
             width: 38,
@@ -241,6 +257,17 @@ class SineQrCodeSheet extends StatelessWidget {
                       dataModuleShape: QrDataModuleShape.square,
                       color: Color(0xFF121212),
                     ),
+                    errorStateBuilder: (context, error) => const SizedBox(
+                      width: 200,
+                      height: 200,
+                      child: Center(
+                        child: Text(
+                          'QR too large — copy link below',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFF121212), fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
 
@@ -317,6 +344,8 @@ class SineQrCodeSheet extends StatelessWidget {
             ],
           ),
         ],
+      ),
+      ),
       ),
     );
   }

@@ -57,9 +57,10 @@ void main() {
       expect(SineAudioHandler.interpolateSixBandGain(15000.0, curve), closeTo(8.0, 0.01));
     });
 
-    test('SpotifyGraphEqualizer separates pointerDown double-tap from pointerMove drag & removes MaskFilter.blur', () {
+    test('SpotifyGraphEqualizer separates GestureArena tap/double-tap from vertical drag & removes MaskFilter.blur', () {
       final eqCode = File('lib/widgets/spotify_graph_equalizer.dart').readAsStringSync();
-      expect(eqCode, contains('_handlePointerDown'));
+      expect(eqCode, contains('_handleTapCommit'));
+      expect(eqCode, contains('_handleDragStart'));
       expect(eqCode, contains('_handlePointerMove'));
       expect(eqCode, contains('_handlePointerRelease'));
       expect(eqCode, isNot(contains('context.watch<PlayerProvider>()')));

@@ -16,6 +16,7 @@ import '../settings_screen.dart';
 import '../../widgets/sine_qr_code_sheet.dart';
 import '../../widgets/sine_toast.dart';
 import '../../widgets/aesthetic_playlist_cover.dart';
+import '../../widgets/text_controller_builder.dart';
 
 typedef SineLibraryTab = PulsePipeLibraryTab;
 
@@ -40,175 +41,176 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
   ];
 
   void _showCreatePlaylistDialog(BuildContext context, PlayerProvider player) {
-    final controller = TextEditingController();
     final accent = Theme.of(context).colorScheme.primary;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: EmberColors.dialogSurface(isOled),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: EmberColors.outlineVariant),
-        ),
-        title: const Text(
-          'Create playlist',
-          style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(color: EmberColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: 'Playlist name',
-            hintStyle: const TextStyle(color: EmberColors.textMuted),
-            filled: true,
-            fillColor: EmberColors.elevatedSurface(isOled),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: accent, width: 1.5),
+      builder: (ctx) => TextControllerBuilder(
+        builder: (dialogCtx, controller) => AlertDialog(
+          backgroundColor: EmberColors.dialogSurface(isOled),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: EmberColors.outlineVariant),
+          ),
+          title: const Text(
+            'Create playlist',
+            style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
+          ),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            style: const TextStyle(color: EmberColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'Playlist name',
+              hintStyle: const TextStyle(color: EmberColors.textMuted),
+              filled: true,
+              fillColor: EmberColors.elevatedSurface(isOled),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: accent, width: 1.5),
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: accent,
-              foregroundColor: onAccent,
-              shape: const StadiumBorder(),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
             ),
-            onPressed: () {
-              final name = controller.text.trim();
-              if (name.isNotEmpty) {
-                player.createPlaylist(name);
-                Navigator.pop(ctx);
-              }
-            },
-            child: const Text('Create'),
-          ),
-        ],
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+                shape: const StadiumBorder(),
+              ),
+              onPressed: () {
+                final name = controller.text.trim();
+                if (name.isNotEmpty) {
+                  player.createPlaylist(name);
+                  Navigator.pop(dialogCtx);
+                }
+              },
+              child: const Text('Create'),
+            ),
+          ],
+        ),
       ),
-    ).then((_) => controller.dispose());
+    );
   }
 
   void _showImportUrlDialog(BuildContext context, PlayerProvider player) {
-    final controller = TextEditingController();
     final accent = Theme.of(context).colorScheme.primary;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
     final toastHost = SineToast.capture(context);
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: EmberColors.dialogSurface(isOled),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: EmberColors.outlineVariant),
-        ),
-        title: Row(
-          children: [
-            FaIcon(FontAwesomeIcons.link, size: 18, color: accent),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text(
-                'Import Link',
-                style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Paste any YouTube, Spotify, or Apple Music link:',
-              style: TextStyle(color: EmberColors.textSecondary, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13),
-              decoration: InputDecoration(
-                hintText: 'Spotify / Apple Music / YouTube URL',
-                hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 12),
-                filled: true,
-                fillColor: EmberColors.elevatedSurface(isOled),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: accent, width: 1.5),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+      builder: (ctx) => TextControllerBuilder(
+        builder: (dialogCtx, controller) => AlertDialog(
+          backgroundColor: EmberColors.dialogSurface(isOled),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: EmberColors.outlineVariant),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: accent,
-              foregroundColor: onAccent,
-              shape: const StadiumBorder(),
+          title: Row(
+            children: [
+              FaIcon(FontAwesomeIcons.link, size: 18, color: accent),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Import Link',
+                  style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Paste any YouTube, Spotify, or Apple Music link:',
+                style: TextStyle(color: EmberColors.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: 'Spotify / Apple Music / YouTube URL',
+                  hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 12),
+                  filled: true,
+                  fillColor: EmberColors.elevatedSurface(isOled),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: accent, width: 1.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
             ),
-            onPressed: () async {
-              final url = controller.text.trim();
-              if (url.isNotEmpty) {
-                Navigator.pop(ctx);
-                final isExternal = url.contains('spotify.com') || url.contains('music.apple.com');
-                toastHost.show(
-                  message: isExternal ? 'Importing playlist & matching tracks...' : 'Importing stream metadata...',
-                  backgroundColor: EmberColors.elevatedSurface(isOled),
-                  duration: const Duration(seconds: 2),
-                );
-                if (isExternal) {
-                  final res = await player.importExternalPlaylist(url);
-                  if (context.mounted) {
-                    toastHost.show(
-                      message: res.error != null
-                          ? 'Import error: ${res.error}'
-                          : 'Imported "${res.title}" (${res.resolvedSongs.length} tracks resolved)',
-                      isError: res.error != null,
-                      backgroundColor: res.error != null ? EmberColors.error : EmberColors.elevatedSurface(isOled),
-                    );
-                  }
-                } else {
-                  final res = await player.importMediaUrl(url);
-                  if (context.mounted) {
-                    toastHost.show(
-                      message: res ?? 'Import complete',
-                      backgroundColor: EmberColors.elevatedSurface(isOled),
-                    );
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+                shape: const StadiumBorder(),
+              ),
+              onPressed: () async {
+                final url = controller.text.trim();
+                if (url.isNotEmpty) {
+                  Navigator.pop(dialogCtx);
+                  final isExternal = url.contains('spotify.com') || url.contains('music.apple.com');
+                  toastHost.show(
+                    message: isExternal ? 'Importing playlist & matching tracks...' : 'Importing stream metadata...',
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    duration: const Duration(seconds: 2),
+                  );
+                  if (isExternal) {
+                    final res = await player.importExternalPlaylist(url);
+                    if (context.mounted) {
+                      toastHost.show(
+                        message: res.error != null
+                            ? 'Import error: ${res.error}'
+                            : 'Imported "${res.title}" (${res.resolvedSongs.length} tracks resolved)',
+                        isError: res.error != null,
+                        backgroundColor: res.error != null ? EmberColors.error : EmberColors.elevatedSurface(isOled),
+                      );
+                    }
+                  } else {
+                    final res = await player.importMediaUrl(url);
+                    if (context.mounted) {
+                      toastHost.show(
+                        message: res ?? 'Import complete',
+                        backgroundColor: EmberColors.elevatedSurface(isOled),
+                      );
+                    }
                   }
                 }
-              }
-            },
-            child: const Text('Import'),
-          ),
-        ],
+              },
+              child: const Text('Import'),
+            ),
+          ],
+        ),
       ),
-    ).then((_) => controller.dispose());
+    );
   }
 
   void _showImportPlaylistJsonDialog(BuildContext context, PlayerProvider player) {
-    final controller = TextEditingController();
     bool isImporting = false;
     bool isScanning = true;
     bool scanStarted = false;
@@ -217,8 +219,9 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
 
     showDialog(
       context: context,
-      builder: (dCtx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) {
+      builder: (dCtx) => TextControllerBuilder(
+        builder: (controllerCtx, controller) => StatefulBuilder(
+          builder: (dialogCtx, setDialogState) {
           if (isScanning && !scanStarted) {
             scanStarted = true;
             player.getAvailableBackupFiles().then((files) {
@@ -451,7 +454,6 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                         final pl = await player.importPlaylistFromJson(raw);
                         if (pl != null) {
                           if (dCtx.mounted) {
-                            setDialogState(() => isImporting = false);
                             Navigator.of(dCtx).pop();
                           }
                           toastHost.show(
@@ -463,7 +465,6 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
 
                         final backupRes = await player.importLibraryBackup(raw, merge: true);
                         if (dCtx.mounted) {
-                          setDialogState(() => isImporting = false);
                           Navigator.of(dCtx).pop();
                         }
                         if (backupRes != null) {
@@ -490,9 +491,10 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
               ),
             ],
           );
-        },
+          },
+        ),
       ),
-    ).then((_) => controller.dispose());
+    );
   }
 
   void _showAddMenu(BuildContext context, PlayerProvider player) {
@@ -561,7 +563,9 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
   @override
   Widget build(BuildContext context) {
     context.select<PlayerProvider, int>((p) => p.favorites.length);
-    context.select<PlayerProvider, int>((p) => p.downloads.length);
+    context.select<PlayerProvider, int>(
+      (p) => Object.hash(p.downloads.length, Object.hashAll(p.downloads.map((s) => s.id))),
+    );
     context.select<PlayerProvider, int>((p) => p.downloadedVideos.length);
     context.select<PlayerProvider, int>(
       (p) => Object.hash(
@@ -1616,7 +1620,7 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                   ),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.only(bottom: 110),
+                  padding: EdgeInsets.zero,
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
@@ -1727,7 +1731,9 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                 ),
             ],
 
-            const SliverToBoxAdapter(child: SizedBox(height: 170)),
+            SliverToBoxAdapter(
+              child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 160),
+            ),
           ],
         ),
       ),

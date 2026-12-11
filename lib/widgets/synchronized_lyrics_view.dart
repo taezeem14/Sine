@@ -12,7 +12,11 @@ import '../theme/ember_theme.dart';
 import 'lyric_story_card.dart';
 
 class SynchronizedLyricsView extends StatefulWidget {
-  const SynchronizedLyricsView({super.key});
+  /// Optional explicit song (e.g. when opened from LyricsSheet / Audile detector).
+  /// When null, tracks PlayerProvider.currentSong automatically.
+  final Song? song;
+
+  const SynchronizedLyricsView({super.key, this.song});
 
   @override
   State<SynchronizedLyricsView> createState() => _SynchronizedLyricsViewState();
@@ -30,21 +34,77 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
   bool _showRomanization = false;
   bool _isTranslating = false;
   bool _isRomanizing = false;
+  int _enhanceGeneration = 0;
 
   String? _currentSongId;
   List<LyricLine>? _enhancedLines;
+  LyricsResult? _standaloneLyrics;
+  bool _isLoadingStandalone = false;
+  int _standaloneGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        final player = context.read<PlayerProvider>();
-        if (player.currentSong != null && player.lyrics.syncedLyrics.isEmpty && !player.isLoadingLyrics) {
-          player.loadLyricsForCurrentSong();
-        }
+      if (!mounted) return;
+      final player = context.read<PlayerProvider>();
+      final explicit = widget.song;
+      if (explicit != null && explicit.id != player.currentSong?.id) {
+        _loadStandaloneLyrics(explicit);
+      } else if (player.currentSong != null && player.lyrics.syncedLyrics.isEmpty && !player.isLoadingLyrics) {
+        player.loadLyricsForCurrentSong();
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant SynchronizedLyricsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.song?.id != widget.song?.id && widget.song != null) {
+      final player = context.read<PlayerProvider>();
+      if (widget.song!.id != player.currentSong?.id) {
+        _loadStandaloneLyrics(widget.song!);
+      }
+    }
+  }
+
+  Future<void> _loadStandaloneLyrics(Song target) async {
+    final gen = ++_standaloneGeneration;
+    if (LyricsService.isTempoModified(target.title, target.artist)) {
+      if (mounted) {
+        setState(() {
+          _standaloneLyrics = LyricsResult.empty;
+          _isLoadingStandalone = false;
+        });
+      }
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _standaloneLyrics = null;
+        _isLoadingStandalone = true;
+      });
+    }
+    try {
+      final res = await LyricsService.fetchLyrics(
+        target.title,
+        target.artist,
+        trackDuration: target.duration,
+      );
+      if (mounted && gen == _standaloneGeneration && (widget.song?.id == target.id)) {
+        setState(() {
+          _standaloneLyrics = res;
+          _isLoadingStandalone = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && gen == _standaloneGeneration) {
+        setState(() {
+          _standaloneLyrics = LyricsResult.empty;
+          _isLoadingStandalone = false;
+        });
+      }
+    }
   }
 
   @override
@@ -55,7 +115,17 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
     super.dispose();
   }
 
-  void _scrollToIndex(int index, int totalLines) {
+  double? _resolveViewportCenterOffset(BuildContext keyContext) {
+    final ro = keyContext.findRenderObject();
+    if (ro == null || !ro.attached) return null;
+    final viewport = RenderAbstractViewport.maybeOf(ro);
+    if (viewport == null) return null;
+    final revealed = viewport.getOffsetToReveal(ro, 0.5);
+    if (!revealed.offset.isFinite) return null;
+    return revealed.offset.clamp(0.0, _scrollController.position.maxScrollExtent);
+  }
+
+  void _scrollToIndex(int index, int totalLines, {bool refineOffscreen = true}) {
     if (!_scrollController.hasClients ||
         !_scrollController.position.hasContentDimensions ||
         _userScrolling ||
@@ -67,41 +137,90 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
     final lineKey = _lineKeys[index];
     final keyContext = lineKey?.currentContext;
     if (keyContext != null) {
-      Scrollable.ensureVisible(
-        keyContext,
-        alignment: 0.5,
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeOutCubic,
-      );
-      return;
+      final exactOffset = _resolveViewportCenterOffset(keyContext);
+      if (exactOffset != null) {
+        _scrollController.animateTo(
+          exactOffset,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic,
+        );
+        return;
+      }
     }
 
     final maxScroll = _scrollController.position.maxScrollExtent;
     final ratio = totalLines > 1 ? (index / (totalLines - 1)) : 0.0;
-    final targetOffset = ratio * maxScroll;
-    final clamped = targetOffset.clamp(0.0, maxScroll);
+    final clamped = (ratio * maxScroll).clamp(0.0, maxScroll);
 
-    _scrollController.animateTo(
-      clamped,
-      duration: const Duration(milliseconds: 380),
-      curve: Curves.easeOutCubic,
-    );
+    _scrollController
+        .animateTo(
+          clamped,
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeOutCubic,
+        )
+        .then((_) {
+          if (!mounted || _userScrolling || !refineOffscreen) return;
+          final settledCtx = _lineKeys[index]?.currentContext;
+          if (settledCtx != null) {
+            final exact = _resolveViewportCenterOffset(settledCtx);
+            if (exact != null && (exact - _scrollController.offset).abs() > 16.0) {
+              _scrollController.animateTo(
+                exact,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+              );
+            }
+          }
+        });
+  }
+
+  List<LyricLine> _mergeEnhancements(
+    List<LyricLine> base,
+    List<LyricLine> incoming, {
+    required bool copyTranslation,
+    required bool copyRomanization,
+  }) {
+    if (base.length != incoming.length) return incoming;
+    return List<LyricLine>.generate(base.length, (i) {
+      final b = base[i];
+      final inc = incoming[i];
+      return LyricLine(
+        timestamp: b.timestamp,
+        text: b.text,
+        words: b.words,
+        translation: copyTranslation ? inc.translation : b.translation,
+        romanization: copyRomanization ? inc.romanization : b.romanization,
+      );
+    });
   }
 
   Future<void> _handleToggleTranslation(List<LyricLine> sourceLines) async {
     setState(() => _showTranslation = !_showTranslation);
     if (_showTranslation && (_enhancedLines == null || !_enhancedLines!.any((l) => l.translation != null))) {
+      final targetSongId = _currentSongId;
+      final gen = ++_enhanceGeneration;
       setState(() => _isTranslating = true);
       try {
-        final translated = await LyricsService.translateLyrics(sourceLines);
-        if (mounted) {
+        final target = _enhancedLines ?? sourceLines;
+        final translated = await LyricsService.translateLyrics(target);
+        if (mounted && _currentSongId == targetSongId) {
           setState(() {
-            _enhancedLines = translated;
-            _isTranslating = false;
+            final latest = _enhancedLines ?? sourceLines;
+            _enhancedLines = _mergeEnhancements(
+              latest,
+              translated,
+              copyTranslation: true,
+              copyRomanization: false,
+            );
+            if (gen == _enhanceGeneration || _isTranslating) {
+              _isTranslating = false;
+            }
           });
         }
       } catch (_) {
-        if (mounted) setState(() => _isTranslating = false);
+        if (mounted && _currentSongId == targetSongId) {
+          setState(() => _isTranslating = false);
+        }
       }
     }
   }
@@ -109,18 +228,30 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
   Future<void> _handleToggleRomanization(List<LyricLine> sourceLines) async {
     setState(() => _showRomanization = !_showRomanization);
     if (_showRomanization && (_enhancedLines == null || !_enhancedLines!.any((l) => l.romanization != null))) {
+      final targetSongId = _currentSongId;
+      final gen = ++_enhanceGeneration;
       setState(() => _isRomanizing = true);
       try {
         final target = _enhancedLines ?? sourceLines;
         final romanized = await LyricsService.romanizeLyrics(target);
-        if (mounted) {
+        if (mounted && _currentSongId == targetSongId) {
           setState(() {
-            _enhancedLines = romanized;
-            _isRomanizing = false;
+            final latest = _enhancedLines ?? sourceLines;
+            _enhancedLines = _mergeEnhancements(
+              latest,
+              romanized,
+              copyTranslation: false,
+              copyRomanization: true,
+            );
+            if (gen == _enhanceGeneration || _isRomanizing) {
+              _isRomanizing = false;
+            }
           });
         }
       } catch (_) {
-        if (mounted) setState(() => _isRomanizing = false);
+        if (mounted && _currentSongId == targetSongId) {
+          setState(() => _isRomanizing = false);
+        }
       }
     }
   }
@@ -128,7 +259,9 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
   @override
   Widget build(BuildContext context) {
     final player = context.read<PlayerProvider>();
-    final cur = context.select<PlayerProvider, Song?>((p) => p.currentSong);
+    final playerCur = context.select<PlayerProvider, Song?>((p) => p.currentSong);
+    final isUsingPlayerCurrent = widget.song == null || widget.song?.id == playerCur?.id;
+    final cur = isUsingPlayerCurrent ? playerCur : widget.song;
     final accent = Theme.of(context).colorScheme.primary;
     final accentHi = Color.lerp(accent, Colors.white, 0.28) ?? accent;
     final isOled = EmberTheme.isOled(context);
@@ -141,7 +274,11 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
       _lineKeys.clear();
       _lastIndex = -1;
       _userScrolling = false;
+      _userScrollTimer?.cancel();
       _enhancedLines = null;
+      _isTranslating = false;
+      _isRomanizing = false;
+      _enhanceGeneration++;
     }
 
     if (cur == null) {
@@ -198,7 +335,8 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
       );
     }
 
-    if (player.isLoadingLyrics) {
+    final isLoadingCurrentLyrics = isUsingPlayerCurrent ? player.isLoadingLyrics : _isLoadingStandalone;
+    if (isLoadingCurrentLyrics) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -223,16 +361,22 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
       );
     }
 
-    final rawSynced = player.syncedLyrics;
-    final hasSynced = player.hasSyncedLyrics;
-    final plain = player.plainLyrics;
+    final standalone = _standaloneLyrics;
+    final rawSynced = isUsingPlayerCurrent
+        ? player.syncedLyrics
+        : (standalone?.syncedLyrics ?? const <LyricLine>[]);
+    final hasSynced = rawSynced.isNotEmpty;
+    final plain = isUsingPlayerCurrent
+        ? player.plainLyrics
+        : (standalone?.plainLyrics ?? '');
     final synced = _enhancedLines ?? rawSynced;
 
     if (hasSynced && synced.isNotEmpty) {
       return ValueListenableBuilder<int>(
         valueListenable: player.activeLyricIndexNotifier,
-        builder: (context, activeIdx, _) {
-          if (activeIdx != _lastIndex && activeIdx >= 0) {
+        builder: (context, playerActiveIdx, _) {
+          final activeIdx = isUsingPlayerCurrent ? playerActiveIdx : -1;
+          if (isUsingPlayerCurrent && activeIdx != _lastIndex && activeIdx >= 0) {
             _lastIndex = activeIdx;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) {
@@ -249,12 +393,14 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
               return Stack(
                 alignment: Alignment.topCenter,
                 children: [
-                  NotificationListener<UserScrollNotification>(
+                  NotificationListener<ScrollNotification>(
                     onNotification: (notif) {
-                      if (notif.direction != ScrollDirection.idle) {
+                      if (notif.depth != 0) return false;
+                      if ((notif is ScrollStartNotification && notif.dragDetails != null) ||
+                          (notif is UserScrollNotification && notif.direction != ScrollDirection.idle)) {
                         _userScrolling = true;
                         _userScrollTimer?.cancel();
-                      } else {
+                      } else if (notif is ScrollEndNotification) {
                         _userScrollTimer?.cancel();
                         _userScrollTimer = Timer(const Duration(seconds: 3), () {
                           if (mounted) _userScrolling = false;
@@ -281,11 +427,15 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
 
                         return Center(
                           child: GestureDetector(
-                            onTap: () {
-                              player.seek(line.timestamp);
-                              _userScrolling = false;
-                              _scrollToIndex(index, synced.length);
-                            },
+                            onTap: isUsingPlayerCurrent
+                                ? () {
+                                    _userScrollTimer?.cancel();
+                                    _userScrolling = false;
+                                    _lastIndex = index;
+                                    player.seek(line.timestamp);
+                                    _scrollToIndex(index, synced.length);
+                                  }
+                                : null,
                             onLongPress: () {
                               HapticFeedback.heavyImpact();
                               LyricStoryCardSheet.show(
@@ -486,7 +636,9 @@ class _SynchronizedLyricsViewState extends State<SynchronizedLyricsView> {
           ),
           const SizedBox(height: 16),
           TextButton.icon(
-            onPressed: () => player.retryFetchLyrics(),
+            onPressed: () => isUsingPlayerCurrent
+                ? player.retryFetchLyrics()
+                : _loadStandaloneLyrics(cur),
             icon: FaIcon(FontAwesomeIcons.arrowsRotate, size: 14, color: accent),
             label: Text('Search Again', style: TextStyle(color: accent)),
           ),

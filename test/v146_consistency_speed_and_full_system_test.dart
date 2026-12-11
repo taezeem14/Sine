@@ -138,26 +138,26 @@ void main() {
         .setMockMethodCallHandler(widgetChannel, null);
   });
 
-  group('v1.5.2 Release Artifacts & Version Consistency Suite', () {
-    test('All version artifacts strictly match v1.5.2+53', () {
-      expect(AppConstants.version, '1.5.2');
-      expect(AppConstants.buildNumber, 53);
-      expect(AppConstants.fullVersion, '1.5.2+53');
-      expect(AppConstants.releaseTag, 'v1.5.2');
+  group('v1.5.3 Release Artifacts & Version Consistency Suite', () {
+    test('All version artifacts strictly match v1.5.3+54', () {
+      expect(AppConstants.version, '1.5.3');
+      expect(AppConstants.buildNumber, 54);
+      expect(AppConstants.fullVersion, '1.5.3+54');
+      expect(AppConstants.releaseTag, 'v1.5.3');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.2+53'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.3+54'));
       expect(
         File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml').readAsStringSync(),
-        allOf(contains('CurrentVersion: 1.5.2'), contains('CurrentVersionCode: 53')),
+        allOf(contains('CurrentVersion: 1.5.3'), contains('CurrentVersionCode: 54')),
       );
-      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.5.2'"));
+      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.5.3'"));
       expect(
         File('README.md').readAsStringSync(),
-        allOf(contains('v1.5.2'), contains('Sine-v1.5.2.apk'), contains('Build%2053')),
+        allOf(contains('v1.5.3'), contains('Sine-v1.5.3.apk'), contains('Build%2054')),
       );
       expect(
         File('index.html').readAsStringSync(),
-        allOf(contains('v1.5.2'), contains('Sine-v1.5.2.apk'), contains('Build 53')),
+        allOf(contains('v1.5.3'), contains('Sine-v1.5.3.apk'), contains('Build 54')),
       );
     });
   });

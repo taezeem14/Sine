@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -10,6 +11,7 @@ import '../providers/player_provider.dart';
 import '../services/youtube_importer_service.dart';
 import '../theme/ember_theme.dart';
 import '../widgets/sine_toast.dart';
+import '../widgets/text_controller_builder.dart';
 
 class SineQrScannerScreen extends StatefulWidget {
   const SineQrScannerScreen({super.key});
@@ -18,14 +20,17 @@ class SineQrScannerScreen extends StatefulWidget {
   State<SineQrScannerScreen> createState() => _SineQrScannerScreenState();
 }
 
-class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTickerProviderStateMixin {
+class _SineQrScannerScreenState extends State<SineQrScannerScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final MobileScannerController _controller;
   late final AnimationController _scanLineAnim;
   bool _isProcessing = false;
+  bool _isDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = MobileScannerController(
       detectionSpeed: DetectionSpeed.normal,
       returnImage: false,
@@ -38,7 +43,27 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (!mounted) return;
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      try {
+        _controller.stop();
+      } catch (_) {}
+    } else if (state == AppLifecycleState.resumed) {
+      if (!_isProcessing && !_isDialogOpen) {
+        try {
+          _controller.start();
+        } catch (_) {}
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scanLineAnim.dispose();
     _controller.dispose();
     super.dispose();
@@ -226,17 +251,26 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
     final accent = Theme.of(context).colorScheme.primary;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
+    bool isSubmitting = false;
+    bool didCloseScanner = false;
     showModalBottomSheet(
       context: context,
       backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -339,20 +373,29 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                         player.isFavorite(song.id) ? 'In Liked Songs' : 'Add to Library',
                         style: const TextStyle(color: EmberColors.textPrimary),
                       ),
-                      onPressed: () async {
-                        if (!player.isFavorite(song.id)) {
-                          await player.toggleFavorite(song);
-                        }
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                        if (context.mounted) {
-                          final toastHost = SineToast.capture(context);
-                          Navigator.of(context).pop();
-                          toastHost.show(
-                            message: 'Added "${song.title}" to Liked Songs in Library!',
-                            backgroundColor: EmberColors.elevatedSurface(isOled),
-                          );
-                        }
-                      },
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              setSheetState(() => isSubmitting = true);
+                              try {
+                                if (!player.isFavorite(song.id)) {
+                                  await player.toggleFavorite(song);
+                                }
+                              } catch (_) {}
+                              if (!mounted) return;
+                              didCloseScanner = true;
+                              final toastHost = SineToast.capture(context);
+                              if (sheetCtx.mounted && ModalRoute.of(sheetCtx)?.isCurrent == true) {
+                                Navigator.of(sheetCtx).pop();
+                              }
+                              if (mounted) {
+                                Navigator.of(context).pop();
+                              }
+                              toastHost.show(
+                                message: 'Added "${song.title}" to Liked Songs in Library!',
+                                backgroundColor: EmberColors.elevatedSurface(isOled),
+                              );
+                            },
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -366,11 +409,22 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                       ),
                       icon: Icon(Icons.play_arrow_rounded, color: onAccent),
                       label: Text('Play Now', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
-                      onPressed: () async {
-                        await player.playSong(song);
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                        if (context.mounted) Navigator.of(context).pop();
-                      },
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              setSheetState(() => isSubmitting = true);
+                              try {
+                                await player.playSong(song);
+                              } catch (_) {}
+                              if (!mounted) return;
+                              didCloseScanner = true;
+                              if (sheetCtx.mounted && ModalRoute.of(sheetCtx)?.isCurrent == true) {
+                                Navigator.of(sheetCtx).pop();
+                              }
+                              if (mounted) {
+                                Navigator.of(context).pop();
+                              }
+                            },
                     ),
                   ),
                 ],
@@ -378,9 +432,11 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
             ],
           ),
         ),
+        ),
+        ),
       ),
     ).whenComplete(() {
-      if (mounted) {
+      if (mounted && !didCloseScanner) {
         setState(() => _isProcessing = false);
         try {
           _controller.start();
@@ -417,17 +473,26 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
       isMix: isMix,
     );
 
+    bool isSubmitting = false;
+    bool didCloseScanner = false;
     showModalBottomSheet(
       context: context,
       backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.88,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -566,18 +631,27 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                       ),
                       icon: FaIcon(FontAwesomeIcons.bookmark, size: 14, color: accent),
                       label: const Text('Add to Library', style: TextStyle(color: EmberColors.textPrimary)),
-                      onPressed: () async {
-                        await player.importScannedPlaylist(playlist);
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                        if (context.mounted) {
-                          final toastHost = SineToast.capture(context);
-                          Navigator.of(context).pop();
-                          toastHost.show(
-                            message: 'Saved "${playlist.title}" to Library!',
-                            backgroundColor: EmberColors.elevatedSurface(isOled),
-                          );
-                        }
-                      },
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              setSheetState(() => isSubmitting = true);
+                              try {
+                                await player.importScannedPlaylist(playlist);
+                              } catch (_) {}
+                              if (!mounted) return;
+                              didCloseScanner = true;
+                              final toastHost = SineToast.capture(context);
+                              if (sheetCtx.mounted && ModalRoute.of(sheetCtx)?.isCurrent == true) {
+                                Navigator.of(sheetCtx).pop();
+                              }
+                              if (mounted) {
+                                Navigator.of(context).pop();
+                              }
+                              toastHost.show(
+                                message: 'Saved "${playlist.title}" to Library!',
+                                backgroundColor: EmberColors.elevatedSurface(isOled),
+                              );
+                            },
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -591,12 +665,23 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                       ),
                       icon: Icon(Icons.play_arrow_rounded, color: onAccent),
                       label: Text('Play Now', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
-                      onPressed: () async {
-                        await player.importScannedPlaylist(playlist);
-                        await player.playPlaylist(playlist);
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                        if (context.mounted) Navigator.of(context).pop();
-                      },
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              setSheetState(() => isSubmitting = true);
+                              try {
+                                await player.importScannedPlaylist(playlist);
+                                await player.playPlaylist(playlist);
+                              } catch (_) {}
+                              if (!mounted) return;
+                              didCloseScanner = true;
+                              if (sheetCtx.mounted && ModalRoute.of(sheetCtx)?.isCurrent == true) {
+                                Navigator.of(sheetCtx).pop();
+                              }
+                              if (mounted) {
+                                Navigator.of(context).pop();
+                              }
+                            },
                     ),
                   ),
                 ],
@@ -604,9 +689,11 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
             ],
           ),
         ),
+        ),
+        ),
       ),
     ).whenComplete(() {
-      if (mounted) {
+      if (mounted && !didCloseScanner) {
         setState(() => _isProcessing = false);
         try {
           _controller.start();
@@ -616,53 +703,70 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
   }
 
   void _showManualInputDialog() {
-    final textController = TextEditingController();
     final accent = Theme.of(context).colorScheme.primary;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
+    _isDialogOpen = true;
+    try {
+      _controller.stop();
+    } catch (_) {}
+    String? pendingCode;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: EmberColors.dialogSurface(isOled),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: EmberColors.outlineVariant),
-        ),
-        title: const Text('Enter Link or Code', style: TextStyle(color: EmberColors.textPrimary)),
-        content: TextField(
-          controller: textController,
-          autofocus: true,
-          style: const TextStyle(color: EmberColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: 'Paste YouTube link or Sine QR link...',
-            hintStyle: const TextStyle(color: EmberColors.textMuted),
-            filled: true,
-            fillColor: EmberColors.elevatedSurface(isOled),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      builder: (_) => TextControllerBuilder(
+        builder: (ctx, textController) => AlertDialog(
+          backgroundColor: EmberColors.dialogSurface(isOled),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: EmberColors.outlineVariant),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: accent,
-              foregroundColor: onAccent,
-              shape: const StadiumBorder(),
+          title: const Text('Enter Link or Code', style: TextStyle(color: EmberColors.textPrimary)),
+          content: TextField(
+            controller: textController,
+            autofocus: true,
+            style: const TextStyle(color: EmberColors.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'Paste YouTube link or Sine QR link...',
+              hintStyle: const TextStyle(color: EmberColors.textMuted),
+              filled: true,
+              fillColor: EmberColors.elevatedSurface(isOled),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
             ),
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              if (textController.text.trim().isNotEmpty) {
-                _processCode(textController.text.trim());
-              }
-            },
-            child: const Text('Open'),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+                shape: const StadiumBorder(),
+              ),
+              onPressed: () {
+                final val = textController.text.trim();
+                if (val.isNotEmpty) {
+                  pendingCode = val;
+                }
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Open'),
+            ),
+          ],
+        ),
       ),
-    ).then((_) => textController.dispose());
+    ).whenComplete(() {
+      _isDialogOpen = false;
+      if (!mounted) return;
+      if (pendingCode != null) {
+        _processCode(pendingCode!);
+      } else if (!_isProcessing) {
+        try {
+          _controller.start();
+        } catch (_) {}
+      }
+    });
   }
 
   @override
@@ -684,11 +788,23 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
         actions: [
           IconButton(
             icon: const FaIcon(FontAwesomeIcons.bolt, color: Colors.white, size: 18),
-            onPressed: () => _controller.toggleTorch(),
+            onPressed: () {
+              if (_controller.value.isInitialized && _controller.value.isRunning) {
+                try {
+                  _controller.toggleTorch();
+                } catch (_) {}
+              }
+            },
           ),
           IconButton(
             icon: const FaIcon(FontAwesomeIcons.cameraRotate, color: Colors.white, size: 18),
-            onPressed: () => _controller.switchCamera(),
+            onPressed: () {
+              if (_controller.value.isInitialized && _controller.value.isRunning) {
+                try {
+                  _controller.switchCamera();
+                } catch (_) {}
+              }
+            },
           ),
         ],
       ),
@@ -703,9 +819,12 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
           // Dark Viewfinder Vignette Overlay
           LayoutBuilder(
             builder: (context, constraints) {
-              const boxSize = 250.0;
+              final boxSize = math.min(
+                250.0,
+                math.min(constraints.maxWidth * 0.68, constraints.maxHeight * 0.48),
+              ).clamp(120.0, 250.0);
               final left = (constraints.maxWidth - boxSize) / 2;
-              final top = (constraints.maxHeight - boxSize) / 2 - 40;
+              final top = math.max(12.0, (constraints.maxHeight - boxSize) / 2 - 28);
 
               return Stack(
                 children: [
@@ -785,7 +904,7 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
 
           // Bottom Manual Link Button
           Positioned(
-            bottom: 36,
+            bottom: MediaQuery.paddingOf(context).bottom + 20,
             left: 32,
             right: 32,
             child: ElevatedButton.icon(

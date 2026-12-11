@@ -12,6 +12,7 @@ import '../constants/app_constants.dart';
 import '../widgets/sine_qr_code_sheet.dart';
 import '../widgets/sine_toast.dart';
 import '../widgets/aesthetic_playlist_cover.dart';
+import '../widgets/text_controller_builder.dart';
 import 'track_options_sheet.dart';
 
 class PlaylistDetailSheet extends StatelessWidget {
@@ -92,20 +93,39 @@ class PlaylistDetailSheet extends StatelessWidget {
       maxChildSize: 0.95,
       expand: false,
       builder: (context, scrollController) {
-        return Column(
-          children: [
-            // Handle bar
-            Container(
-              width: 38,
-              height: 4,
-              margin: const EdgeInsets.symmetric(vertical: 12),
-              decoration: BoxDecoration(
-                color: EmberColors.textMuted.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (canLoadMore &&
+                !isLoadingMore &&
+                notification.depth == 0 &&
+                notification.metrics.axis == Axis.vertical &&
+                notification is ScrollUpdateNotification &&
+                notification.metrics.maxScrollExtent > 0 &&
+                notification.metrics.extentAfter < 450) {
+              player.loadMorePlaylistTracks(currentPl.id);
+            }
+            return false;
+          },
+          child: CustomScrollView(
+            controller: scrollController,
+            physics: const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Handle bar
+                    Container(
+                      width: 38,
+                      height: 4,
+                      margin: const EdgeInsets.symmetric(vertical: 12),
+                      decoration: BoxDecoration(
+                        color: EmberColors.textMuted.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
 
-            // Header info
+                    // Header info
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
               child: Row(
@@ -231,57 +251,59 @@ class PlaylistDetailSheet extends StatelessWidget {
                       icon: const FaIcon(FontAwesomeIcons.penToSquare, size: 16, color: EmberColors.textMuted),
                       tooltip: 'Rename Playlist',
                       onPressed: () {
-                        final textController = TextEditingController(text: currentPl.title);
                         final accent = Theme.of(context).colorScheme.primary;
                         final onAccent = EmberColors.onAccent(accent);
                         final isOled = EmberTheme.isOled(context);
                         showDialog(
                           context: context,
-                          builder: (dCtx) => AlertDialog(
-                            backgroundColor: EmberColors.dialogSurface(isOled),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                              side: const BorderSide(color: EmberColors.outlineVariant),
-                            ),
-                            title: const Text('Rename Playlist', style: TextStyle(color: EmberColors.textPrimary)),
-                            content: TextField(
-                              controller: textController,
-                              autofocus: true,
-                              style: const TextStyle(color: EmberColors.textPrimary),
-                              decoration: InputDecoration(
-                                hintText: 'Playlist Title',
-                                hintStyle: const TextStyle(color: EmberColors.textMuted),
-                                filled: true,
-                                fillColor: EmberColors.elevatedSurface(isOled),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide.none,
+                          builder: (_) => TextControllerBuilder(
+                            initialText: currentPl.title,
+                            builder: (dCtx, textController) => AlertDialog(
+                              backgroundColor: EmberColors.dialogSurface(isOled),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                                side: const BorderSide(color: EmberColors.outlineVariant),
+                              ),
+                              title: const Text('Rename Playlist', style: TextStyle(color: EmberColors.textPrimary)),
+                              content: TextField(
+                                controller: textController,
+                                autofocus: true,
+                                style: const TextStyle(color: EmberColors.textPrimary),
+                                decoration: InputDecoration(
+                                  hintText: 'Playlist Title',
+                                  hintStyle: const TextStyle(color: EmberColors.textMuted),
+                                  filled: true,
+                                  fillColor: EmberColors.elevatedSurface(isOled),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide.none,
+                                  ),
                                 ),
                               ),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(dCtx),
-                                child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
-                              ),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: accent,
-                                  foregroundColor: onAccent,
-                                  shape: const StadiumBorder(),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dCtx),
+                                  child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
                                 ),
-                                onPressed: () {
-                                  final newTitle = textController.text.trim();
-                                  if (newTitle.isNotEmpty) {
-                                    player.renamePlaylist(currentPl.id, newTitle);
-                                  }
-                                  Navigator.pop(dCtx);
-                                },
-                                child: Text('Save', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
-                              ),
-                            ],
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: accent,
+                                    foregroundColor: onAccent,
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  onPressed: () {
+                                    final newTitle = textController.text.trim();
+                                    if (newTitle.isNotEmpty) {
+                                      player.renamePlaylist(currentPl.id, newTitle);
+                                    }
+                                    Navigator.pop(dCtx);
+                                  },
+                                  child: Text('Save', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
                           ),
-                        ).then((_) => textController.dispose());
+                        );
                       },
                     ),
                   if (!isSystemPlaylist)
@@ -378,228 +400,240 @@ class PlaylistDetailSheet extends StatelessWidget {
                 ),
               ),
 
-            const Divider(color: EmberColors.outlineVariant, height: 16),
+                    const Divider(color: EmberColors.outlineVariant, height: 16),
+                  ],
+                ),
+              ),
 
-            // Song list with NewPipe-style Infinite Mix & Playlist Pagination
-            Expanded(
-              child: currentPl.songs.isEmpty
-                  ? SingleChildScrollView(
-                      controller: scrollController,
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 60.0),
-                          child: Column(
+              // Song list with NewPipe-style Infinite Mix & Playlist Pagination
+              if (currentPl.songs.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        24.0,
+                        40.0,
+                        24.0,
+                        MediaQuery.paddingOf(context).bottom + 40.0,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FaIcon(
+                            currentPl.id == 'downloaded_songs' ? FontAwesomeIcons.circleArrowDown : FontAwesomeIcons.music,
+                            size: 36,
+                            color: EmberColors.textMuted,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            currentPl.id == 'downloaded_songs' ? 'No downloaded songs yet' : 'No songs in this playlist yet',
+                            style: const TextStyle(color: EmberColors.textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            currentPl.id == 'downloaded_songs'
+                                ? 'Tap the three dots on any song and select "Download Audio" to listen offline.'
+                                : 'Tap the three dots on any song and select "Add to Playlist".',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: EmberColors.textMuted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              else ...[
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  sliver: SliverReorderableList(
+                    itemCount: currentPl.songs.length,
+                    proxyDecorator: (child, index, animation) => Material(
+                      color: Colors.transparent,
+                      elevation: 6,
+                      borderRadius: BorderRadius.circular(12),
+                      child: child,
+                    ),
+                    onReorder: (oldIndex, newIndex) {
+                      HapticFeedback.mediumImpact();
+                      player.reorderPlaylistSongs(currentPl.id, oldIndex, newIndex);
+                    },
+                    itemBuilder: (context, index) {
+                      final song = currentPl.songs[index];
+                      final isCurrent = player.currentSong?.id == song.id;
+                      final hasHttpArt = song.artworkUrl.isNotEmpty && !song.artworkUrl.startsWith('content://');
+                      int occ = 0;
+                      for (int i = 0; i < index; i++) {
+                        if (currentPl.songs[i].id == song.id) occ++;
+                      }
+
+                      return Dismissible(
+                        key: ValueKey('pl_${currentPl.id}_song_${song.id}_$occ'),
+                        direction: isSystemPlaylist ? DismissDirection.none : DismissDirection.endToStart,
+                        background: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 3),
+                          decoration: BoxDecoration(
+                            color: EmberColors.error.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              FaIcon(
-                                currentPl.id == 'downloaded_songs' ? FontAwesomeIcons.circleArrowDown : FontAwesomeIcons.music,
-                                size: 36,
-                                color: EmberColors.textMuted,
-                              ),
-                              const SizedBox(height: 12),
                               Text(
-                                currentPl.id == 'downloaded_songs' ? 'No downloaded songs yet' : 'No songs in this playlist yet',
-                                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
+                                'REMOVE',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                  letterSpacing: 0.8,
+                                ),
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                currentPl.id == 'downloaded_songs'
-                                    ? 'Tap the three dots on any song and select "Download Audio" to listen offline.'
-                                    : 'Tap the three dots on any song and select "Add to Playlist".',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: EmberColors.textMuted, fontSize: 12),
-                              ),
+                              SizedBox(width: 8),
+                              FaIcon(FontAwesomeIcons.trashCan, color: Colors.white, size: 16),
                             ],
                           ),
                         ),
-                      ),
-                    )
-                  : NotificationListener<ScrollNotification>(
-                      onNotification: (notification) {
-                        if (canLoadMore &&
-                            !isLoadingMore &&
-                            notification is ScrollUpdateNotification &&
-                            notification.metrics.maxScrollExtent > 0 &&
-                            notification.metrics.extentAfter < 450) {
-                          player.loadMorePlaylistTracks(currentPl.id);
-                        }
-                        return false;
-                      },
-                      child: ReorderableListView.builder(
-                        scrollController: scrollController,
-                        buildDefaultDragHandles: false,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                        itemCount: currentPl.songs.length,
-                        footer: canLoadMore
-                            ? Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                child: Center(
-                                  child: isLoadingMore
-                                      ? Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Theme.of(context).colorScheme.primary,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            const Text(
-                                              'Loading more tracks...',
-                                              style: TextStyle(color: EmberColors.textMuted, fontSize: 12),
-                                            ),
-                                          ],
-                                        )
-                                      : TextButton.icon(
-                                          onPressed: () => player.loadMorePlaylistTracks(currentPl.id),
-                                          icon: Icon(Icons.add_circle_outline_rounded, size: 16, color: EmberColors.primaryAmber),
-                                          label: Text(
-                                            isMix ? 'Load More Mix Tracks' : 'Load More Playlist Tracks',
-                                            style: TextStyle(color: EmberColors.primaryAmber, fontSize: 12, fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                ),
-                              )
-                            : const SizedBox(height: 20),
-                        onReorder: (oldIndex, newIndex) {
-                          HapticFeedback.mediumImpact();
-                          player.reorderPlaylistSongs(currentPl.id, oldIndex, newIndex);
-                        },
-                        itemBuilder: (context, index) {
-                          final song = currentPl.songs[index];
-                          final isCurrent = player.currentSong?.id == song.id;
-                          final hasHttpArt = song.artworkUrl.isNotEmpty && !song.artworkUrl.startsWith('content://');
-
-                          return Dismissible(
-                            key: ValueKey('pl_${currentPl.id}_song_${song.id}_$index'),
-                            direction: isSystemPlaylist ? DismissDirection.none : DismissDirection.endToStart,
-                            background: Container(
-                              margin: const EdgeInsets.symmetric(vertical: 3),
-                              decoration: BoxDecoration(
-                                color: EmberColors.error.withValues(alpha: 0.85),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.only(right: 20),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'REMOVE',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  FaIcon(FontAwesomeIcons.trashCan, color: Colors.white, size: 16),
-                                ],
-                              ),
-                            ),
-                            onDismissed: (_) {
-                              final deletedSong = song;
-                              final playlistId = currentPl.id;
-                              player.removeSongFromPlaylistAt(playlistId, index);
-                              HapticFeedback.lightImpact();
-                              SineToast.show(
-                                context,
-                                message: 'Removed "${deletedSong.title}"',
-                                backgroundColor: EmberColors.surfaceContainerHigh,
-                                actionLabel: 'UNDO',
-                                onAction: () {
-                                  player.addSongToPlaylist(playlistId, deletedSong);
-                                },
-                              );
+                        onDismissed: (_) {
+                          final deletedSong = song;
+                          final playlistId = currentPl.id;
+                          player.removeSongFromPlaylistAt(playlistId, index);
+                          HapticFeedback.lightImpact();
+                          SineToast.show(
+                            context,
+                            message: 'Removed "${deletedSong.title}"',
+                            backgroundColor: EmberColors.surfaceContainerHigh,
+                            actionLabel: 'UNDO',
+                            onAction: () {
+                              player.addSongToPlaylist(playlistId, deletedSong);
                             },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 3),
-                              child: Material(
-                                color: isCurrent
-                                    ? EmberColors.primaryAmber.withValues(alpha: 0.12)
-                                    : EmberColors.surfaceContainerLow.withValues(alpha: 0.5),
-                                borderRadius: BorderRadius.circular(12),
-                                clipBehavior: Clip.antiAlias,
-                                child: ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                                  leading: ClipRRect(
-                                    borderRadius: BorderRadius.circular(8),
-                                    child: hasHttpArt
-                                        ? CachedNetworkImage(
-                                            imageUrl: song.artworkUrl,
-                                            width: 44,
-                                            height: 44,
-                                            memCacheWidth: 150,
-                                            memCacheHeight: 150,
-                                            fit: BoxFit.cover,
-                                            errorWidget: (_, _, _) => Container(
-                                              width: 44,
-                                              height: 44,
-                                              color: EmberColors.surfaceContainerHigh,
-                                              child: Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.primaryAmber)),
-                                            ),
-                                          )
-                                        : Container(
-                                            width: 44,
-                                            height: 44,
-                                            color: EmberColors.surfaceContainerHigh,
-                                            child: Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.primaryAmber)),
-                                          ),
-                                  ),
-                                  title: Text(
-                                    song.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: isCurrent ? EmberColors.primaryAmber : EmberColors.textPrimary,
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    song.artist,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
-                                  ),
-                                  trailing: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                                        padding: const EdgeInsets.all(4),
-                                        icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),
-                                        onPressed: () => TrackOptionsSheet.show(context, song),
-                                      ),
-                                      ReorderableDragStartListener(
-                                        index: index,
-                                        child: const Padding(
-                                          padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                                          child: Icon(
-                                            Icons.drag_handle_rounded,
-                                            size: 20,
-                                            color: EmberColors.textMuted,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  onTap: () {
-                                    player.playPlaylist(currentPl, startIndex: index);
-                                  },
-                                ),
-                              ),
-                            ),
                           );
                         },
-                      ),
-                    ),
-            ),
-          ],
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Material(
+                            color: isCurrent
+                                ? EmberColors.primaryAmber.withValues(alpha: 0.12)
+                                : EmberColors.surfaceContainerLow.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(12),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                              leading: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: hasHttpArt
+                                    ? CachedNetworkImage(
+                                        imageUrl: song.artworkUrl,
+                                        width: 44,
+                                        height: 44,
+                                        memCacheWidth: 150,
+                                        memCacheHeight: 150,
+                                        fit: BoxFit.cover,
+                                        errorWidget: (_, _, _) => Container(
+                                          width: 44,
+                                          height: 44,
+                                          color: EmberColors.surfaceContainerHigh,
+                                          child: Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.primaryAmber)),
+                                        ),
+                                      )
+                                    : Container(
+                                        width: 44,
+                                        height: 44,
+                                        color: EmberColors.surfaceContainerHigh,
+                                        child: Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.primaryAmber)),
+                                      ),
+                              ),
+                              title: Text(
+                                song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isCurrent ? EmberColors.primaryAmber : EmberColors.textPrimary,
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              subtitle: Text(
+                                song.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                                    padding: const EdgeInsets.all(4),
+                                    icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),
+                                    onPressed: () => TrackOptionsSheet.show(context, song),
+                                  ),
+                                  ReorderableDragStartListener(
+                                    index: index,
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                                      child: Icon(
+                                        Icons.drag_handle_rounded,
+                                        size: 20,
+                                        color: EmberColors.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              onTap: () {
+                                player.playPlaylist(currentPl, startIndex: index);
+                              },
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                    child: canLoadMore
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            child: Center(
+                              child: isLoadingMore
+                                  ? Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Theme.of(context).colorScheme.primary,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        const Text(
+                                          'Loading more tracks...',
+                                          style: TextStyle(color: EmberColors.textMuted, fontSize: 12),
+                                        ),
+                                      ],
+                                    )
+                                  : TextButton.icon(
+                                      onPressed: () => player.loadMorePlaylistTracks(currentPl.id),
+                                      icon: Icon(Icons.add_circle_outline_rounded, size: 16, color: EmberColors.primaryAmber),
+                                      label: Text(
+                                        isMix ? 'Load More Mix Tracks' : 'Load More Playlist Tracks',
+                                        style: TextStyle(color: EmberColors.primaryAmber, fontSize: 12, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
+                            ),
+                          )
+                        : const SizedBox(height: 20),
+                  ),
+                ),
+              ],
+            ],
+          ),
         );
       },
     );
@@ -611,15 +645,22 @@ class PlaylistDetailSheet extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       backgroundColor: EmberColors.dialogSurface(isOled),
+      isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Center(
                   child: Container(
                     width: 36,
@@ -683,6 +724,7 @@ class PlaylistDetailSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
               ],
+            ),
             ),
           ),
         );

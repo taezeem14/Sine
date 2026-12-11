@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.5.2%20(Build%2053)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.5.3%20(Build%2054)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.5.2)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.2.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.5.3)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.3.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.5.3](#-whats-new-in-v153)
 - [What's New in v1.5.2](#-whats-new-in-v152)
 - [What's New in v1.5.1](#-whats-new-in-v151)
 - [What's New in v1.5.0](#-whats-new-in-v150)
@@ -81,6 +82,13 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.5.3
+
+### 👆 Precision Touch Isolation, Nested Scroll Hardening & Widget Lifecycle Fixes
+- **Zero Accidental Touches on Sliders, EQ & Mini Player**: Migrated `SpotifyGraphEqualizer` from raw `Listener` pointers to GestureArena-aware `GestureDetector` tap/double-tap vs. vertical-drag handling, enforced `SliderInteraction.slideThumb` across DSP/pitch/speed/crossfade/Car Mode sliders, isolated `MiniPlayer` margin hits and action-cluster long presses, and blocked touch bleed-through on Car Mode controls.
+- **Root-Depth Scroll Filtering & Unified Reorderable Sheets**: Filtered `NotificationListener<ScrollNotification>` events on Home, Search, and Category sheets to vertical root scrollers (`depth == 0`), unified `PlaylistDetailSheet` header and `SliverReorderableList` scrolling inside a single `CustomScrollView`, fixed `SynchronizedLyricsView` viewport centering + fling cooldowns + standalone song loading, and stabilized keyboard/safe-area spacing across shell tabs and bottom sheets.
+- **Synchronous List Mutations & Safe Dialog/Overlay Lifecycles**: Committed `PlayerProvider` playlist/download deletions and reorders synchronously before async I/O to eliminate `Dismissible` crashes, introduced `TextControllerBuilder` so dialog controllers dispose safely after exit animations, fixed scrubber mid-drag unmount safety in `NowPlayingScreen`, disposed `OverlayEntry`/animation controllers cleanly, and added landscape/scanner/app-lock overflow and lifecycle guards.
 
 ## 🌟 What's New in v1.5.2
 

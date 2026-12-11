@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 /// Preserves scroll & widget state of every tab (like IndexedStack) while
@@ -23,6 +24,7 @@ class AnimatedIndexedStack extends StatefulWidget {
 class _AnimatedIndexedStackState extends State<AnimatedIndexedStack>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late CurvedAnimation _sharedCurve;
   late final Animation<double> _fade;
   late final Animation<double> _scale;
 
@@ -34,15 +36,17 @@ class _AnimatedIndexedStackState extends State<AnimatedIndexedStack>
       duration: widget.duration,
       value: 1.0,
     );
-    _fade = CurvedAnimation(parent: _controller, curve: widget.curve);
-    _scale = Tween<double>(begin: 0.992, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: widget.curve),
-    );
+    _sharedCurve = CurvedAnimation(parent: _controller, curve: widget.curve);
+    _fade = _sharedCurve;
+    _scale = Tween<double>(begin: 0.992, end: 1.0).animate(_sharedCurve);
   }
 
   @override
   void didUpdateWidget(covariant AnimatedIndexedStack oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.duration != widget.duration) {
+      _controller.duration = widget.duration;
+    }
     if (oldWidget.index != widget.index) {
       _controller.forward(from: 0.0);
     }
@@ -50,6 +54,7 @@ class _AnimatedIndexedStackState extends State<AnimatedIndexedStack>
 
   @override
   void dispose() {
+    _sharedCurve.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -93,24 +98,26 @@ class SineEntrance extends StatefulWidget {
 class _SineEntranceState extends State<SineEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final CurvedAnimation _curved;
   late final Animation<double> _opacity;
   late final Animation<Offset> _slide;
+  Timer? _delayTimer;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration);
-    final curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
-    _opacity = curved;
+    _curved = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
+    _opacity = _curved;
     _slide = Tween<Offset>(
       begin: Offset(0, widget.offsetY),
       end: Offset.zero,
-    ).animate(curved);
+    ).animate(_curved);
 
     if (widget.delay == Duration.zero) {
       _controller.forward();
     } else {
-      Future.delayed(widget.delay, () {
+      _delayTimer = Timer(widget.delay, () {
         if (mounted) _controller.forward();
       });
     }
@@ -118,6 +125,9 @@ class _SineEntranceState extends State<SineEntrance>
 
   @override
   void dispose() {
+    _delayTimer?.cancel();
+    _delayTimer = null;
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }

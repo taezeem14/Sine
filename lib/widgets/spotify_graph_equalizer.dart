@@ -227,6 +227,7 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
   late AnimationController _animController;
   int? _activeDragBand;
   Offset? _pointerDownPos;
+  bool _isVerticalDragging = false;
   String? _lastSyncedPreset;
   int? _lastSyncedEqRevision;
   DateTime _lastHaptic = DateTime.fromMillisecondsSinceEpoch(0);
@@ -357,19 +358,16 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     return (touchX / colWidth).round().clamp(0, 5);
   }
 
-  /// Pointer DOWN handler: resolves active band and checks double-tap-to-zero EXCLUSIVELY here
-  /// (never inside onPointerMove, which previously snapped dragged bands to 0.0 dB every alternate frame!).
-  void _handlePointerDown(Offset localPos, Size size) {
+  /// Handles a confirmed single or double tap inside the EQ graph without triggering on accidental grazes.
+  void _handleTapCommit(Offset localPos, Size size) {
+    if (_isVerticalDragging) return;
     if (_animController.isAnimating) {
       _animController.stop();
     }
 
     final bandIndex = _resolveBandIndex(localPos.dx, size);
-    _activeDragBand = bandIndex;
-    _pointerDownPos = localPos;
-
     final now = DateTime.now();
-    if (_lastTappedBand == bandIndex && now.difference(_lastTapTime).inMilliseconds < 280) {
+    if (_lastTappedBand == bandIndex && now.difference(_lastTapTime).inMilliseconds < 320) {
       _resetBandToZero(bandIndex);
       _lastTappedBand = null;
       _lastTapTime = DateTime.fromMillisecondsSinceEpoch(0);
@@ -378,6 +376,19 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     _lastTappedBand = bandIndex;
     _lastTapTime = now;
 
+    _updateGainFromY(bandIndex, localPos.dy, size, forceSend: true, flushOnSend: true);
+    _pointerDownPos = null;
+  }
+
+  /// Drag START/UPDATE handlers: track vertical band adjustment exclusively in GestureArena.
+  void _handleDragStart(Offset localPos, Size size) {
+    if (_animController.isAnimating) {
+      _animController.stop();
+    }
+    final anchor = _pointerDownPos ?? localPos;
+    final bandIndex = _resolveBandIndex(anchor.dx, size);
+    _activeDragBand = bandIndex;
+    _lastTappedBand = null;
     _updateGainFromY(bandIndex, localPos.dy, size, forceSend: true);
   }
 
@@ -397,13 +408,14 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
   void _handlePointerRelease() {
     final band = _pendingFlushBand;
     final gain = _pendingFlushGain;
+    final hadActiveDrag = _activeDragBand != null;
     _pendingFlushBand = null;
     _pendingFlushGain = null;
     _activeDragBand = null;
     _pointerDownPos = null;
     _graphRevision.value++;
 
-    if (mounted) {
+    if (mounted && (hadActiveDrag || (band != null && gain != null))) {
       final player = context.read<PlayerProvider>();
       if (band != null && gain != null) {
         _lastSyncedEqRevision = player.eqRevision + 1;
@@ -415,7 +427,13 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
     }
   }
 
-  void _updateGainFromY(int bandIndex, double dy, Size size, {required bool forceSend}) {
+  void _updateGainFromY(
+    int bandIndex,
+    double dy,
+    Size size, {
+    required bool forceSend,
+    bool flushOnSend = false,
+  }) {
     const verticalPadding = 28.0;
     final usableHeight = size.height - (verticalPadding * 2);
     final clampedY = (dy - verticalPadding).clamp(0.0, usableHeight);
@@ -439,7 +457,11 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
       _lastAudioSend = now;
       _pendingFlushBand = null;
       _pendingFlushGain = null;
-      context.read<PlayerProvider>().setBandGain(bandIndex, roundedGain);
+      final player = context.read<PlayerProvider>();
+      if (flushOnSend) {
+        _lastSyncedEqRevision = player.eqRevision + 1;
+      }
+      player.setBandGain(bandIndex, roundedGain, flush: flushOnSend);
     } else {
       _pendingFlushBand = bandIndex;
       _pendingFlushGain = roundedGain;
@@ -518,24 +540,34 @@ class _SpotifyGraphEqualizerState extends State<SpotifyGraphEqualizer> with Sing
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final size = Size(constraints.maxWidth, constraints.maxHeight);
-                        return Listener(
+                        return GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onPointerDown: (e) {
+                          onVerticalDragDown: (details) {
+                            _pointerDownPos = details.localPosition;
                             widget.onDragStateChanged?.call(true);
-                            _handlePointerDown(e.localPosition, size);
                           },
-                          onPointerMove: (e) {
+                          onVerticalDragStart: (details) {
+                            _isVerticalDragging = true;
+                            _handleDragStart(details.localPosition, size);
+                          },
+                          onVerticalDragUpdate: (details) {
                             if (_activeDragBand != null) {
-                              _handlePointerMove(e.localPosition, size);
+                              _handlePointerMove(details.localPosition, size);
                             }
                           },
-                          onPointerUp: (e) {
+                          onVerticalDragEnd: (_) {
+                            _isVerticalDragging = false;
                             widget.onDragStateChanged?.call(false);
                             _handlePointerRelease();
                           },
-                          onPointerCancel: (e) {
+                          onVerticalDragCancel: () {
+                            _isVerticalDragging = false;
                             widget.onDragStateChanged?.call(false);
                             _handlePointerRelease();
+                          },
+                          onTapUp: (details) {
+                            _handleTapCommit(details.localPosition, size);
+                            widget.onDragStateChanged?.call(false);
                           },
                           child: RepaintBoundary(
                             child: ValueListenableBuilder<int>(

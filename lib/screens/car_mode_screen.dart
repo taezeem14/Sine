@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -7,7 +8,7 @@ import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
 
-class CarModeScreen extends StatelessWidget {
+class CarModeScreen extends StatefulWidget {
   const CarModeScreen({super.key});
 
   static void show(BuildContext context) {
@@ -23,6 +24,28 @@ class CarModeScreen extends StatelessWidget {
         },
       ),
     );
+  }
+
+  @override
+  State<CarModeScreen> createState() => _CarModeScreenState();
+}
+
+class _CarModeScreenState extends State<CarModeScreen> {
+  PlayerProvider? _player;
+  bool _isScrubbing = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _player = Provider.of<PlayerProvider>(context, listen: false);
+  }
+
+  @override
+  void dispose() {
+    if (_isScrubbing) {
+      _player?.setScrubbing(false);
+    }
+    super.dispose();
   }
 
   @override
@@ -58,56 +81,68 @@ class CarModeScreen extends StatelessWidget {
             HapticFeedback.selectionClick();
             player.togglePlayPause();
           },
-          child: Container(
-            color: Colors.transparent, // Ensure gesture detector covers whole area
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Top Action Bar: Exit & Status
-                Builder(
-                  builder: (context) {
-                    final headerAccent = Theme.of(context).colorScheme.primary;
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              FaIcon(FontAwesomeIcons.car, size: 20, color: headerAccent),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                child: Text(
-                                  'CAR MODE',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: headerAccent,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 2.0,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Container(
+                  color: Colors.transparent, // Ensure gesture detector covers whole area
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Top Action Bar: Exit & Status (absorb stray header taps/swipes)
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {},
+                        onHorizontalDragEnd: (_) {},
+                        child: Builder(
+                          builder: (context) {
+                            final headerAccent = Theme.of(context).colorScheme.primary;
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    children: [
+                                      FaIcon(FontAwesomeIcons.car, size: 20, color: headerAccent),
+                                      const SizedBox(width: 10),
+                                      Flexible(
+                                        child: Text(
+                                          'CAR MODE',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: headerAccent,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.bold,
+                                            letterSpacing: 2.0,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          icon: const FaIcon(FontAwesomeIcons.xmark, size: 24, color: EmberColors.textPrimary),
-                          tooltip: 'Exit Car Mode',
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            Navigator.pop(context);
+                                IconButton(
+                                  icon: const FaIcon(FontAwesomeIcons.xmark, size: 24, color: EmberColors.textPrimary),
+                                  tooltip: 'Exit Car Mode',
+                                  onPressed: () {
+                                    HapticFeedback.lightImpact();
+                                    Navigator.pop(context);
+                                  },
+                                ),
+                              ],
+                            );
                           },
                         ),
-                      ],
-                    );
-                  },
-                ),
+                      ),
 
-                const Spacer(flex: 1),
+                      const SizedBox(height: 16),
 
-                // Center Album Thumbnail / Disc
+                      // Center Album Thumbnail / Disc
                 if (currentSong != null)
                   Builder(
                     builder: (context) {
@@ -171,164 +206,188 @@ class CarModeScreen extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
 
-                const Spacer(flex: 1),
+                const SizedBox(height: 16),
 
-                // Live 120 FPS High-Contrast Progress Bar via positionNotifier
-                ValueListenableBuilder<Duration>(
-                  valueListenable: player.positionNotifier,
-                  builder: (context, pos, _) {
-                    final accent = Theme.of(context).colorScheme.primary;
-                    final isOled = EmberTheme.isOled(context);
-                    final totalMs = duration.inMilliseconds;
-                    final progress = totalMs > 0
-                        ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0)
-                        : 0.0;
-                    return SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 6,
-                        activeTrackColor: accent,
-                        inactiveTrackColor: EmberColors.elevatedSurface(isOled),
-                        thumbColor: accent,
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
-                      ),
-                      child: Slider(
-                        value: progress,
-                        onChangeStart: totalMs > 0 ? (_) => player.setScrubbing(true) : null,
-                        onChanged: totalMs > 0
-                            ? (val) {
-                                final targetMs = (val * totalMs).round().clamp(0, totalMs);
-                                player.seek(Duration(milliseconds: targetMs));
-                              }
-                            : null,
-                        onChangeEnd: totalMs > 0
-                            ? (val) {
-                                final targetMs = (val * totalMs).round().clamp(0, totalMs);
-                                player.seek(Duration(milliseconds: targetMs));
-                                player.setScrubbing(false);
-                              }
-                            : null,
-                      ),
-                    );
-                  },
+                // Live 120 FPS High-Contrast Progress Bar via positionNotifier (absorbs disabled/edge misses)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                  onHorizontalDragEnd: (_) {},
+                  child: ValueListenableBuilder<Duration>(
+                    valueListenable: player.positionNotifier,
+                    builder: (context, pos, _) {
+                      final accent = Theme.of(context).colorScheme.primary;
+                      final isOled = EmberTheme.isOled(context);
+                      final totalMs = duration.inMilliseconds;
+                      final progress = totalMs > 0
+                          ? (pos.inMilliseconds / totalMs).clamp(0.0, 1.0)
+                          : 0.0;
+                      return SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 6,
+                          activeTrackColor: accent,
+                          inactiveTrackColor: EmberColors.elevatedSurface(isOled),
+                          thumbColor: accent,
+                          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+                        ),
+                        child: Slider(
+                          value: progress,
+                          allowedInteraction: SliderInteraction.slideThumb,
+                          onChangeStart: totalMs > 0
+                              ? (_) {
+                                  _isScrubbing = true;
+                                  player.setScrubbing(true);
+                                }
+                              : null,
+                          onChanged: totalMs > 0
+                              ? (val) {
+                                  final targetMs = (val * totalMs).round().clamp(0, totalMs);
+                                  player.seek(Duration(milliseconds: targetMs));
+                                }
+                              : null,
+                          onChangeEnd: totalMs > 0
+                              ? (val) {
+                                  final targetMs = (val * totalMs).round().clamp(0, totalMs);
+                                  player.seek(Duration(milliseconds: targetMs));
+                                  _isScrubbing = false;
+                                  player.setScrubbing(false);
+                                }
+                              : null,
+                        ),
+                      );
+                    },
+                  ),
                 ),
 
                 const SizedBox(height: 16),
 
-                // Huge Touch Target Media Controls
-                Builder(
-                  builder: (context) {
-                    final accent = Theme.of(context).colorScheme.primary;
-                    final onAccent = EmberColors.onAccent(accent);
-                    final isOled = EmberTheme.isOled(context);
-                    final controlBg = EmberColors.elevatedSurface(isOled);
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        // Favorite Toggle
-                        IconButton(
-                          iconSize: 32,
-                          icon: FaIcon(
-                            isFav
-                                ? FontAwesomeIcons.solidHeart
-                                : FontAwesomeIcons.heart,
-                            color: isFav
-                                ? accent
-                                : EmberColors.textSecondary,
-                          ),
-                          onPressed: currentSong == null
-                              ? null
-                              : () {
+                // Huge Touch Target Media Controls (protected from outer tap/swipe fallthrough & responsive width)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                  onHorizontalDragEnd: (_) {},
+                  child: Builder(
+                    builder: (context) {
+                      final accent = Theme.of(context).colorScheme.primary;
+                      final onAccent = EmberColors.onAccent(accent);
+                      final isOled = EmberTheme.isOled(context);
+                      final controlBg = EmberColors.elevatedSurface(isOled);
+                      final availableW = math.max(0.0, constraints.maxWidth - 28.0);
+                      return FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: math.max(356.0, availableW),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            children: [
+                              // Favorite Toggle
+                              IconButton(
+                                iconSize: 32,
+                                icon: FaIcon(
+                                  isFav
+                                      ? FontAwesomeIcons.solidHeart
+                                      : FontAwesomeIcons.heart,
+                                  color: isFav
+                                      ? accent
+                                      : EmberColors.textSecondary,
+                                ),
+                                onPressed: currentSong == null
+                                    ? null
+                                    : () {
+                                        HapticFeedback.lightImpact();
+                                        player.toggleFavorite(currentSong);
+                                      },
+                              ),
+
+                              // Previous Track (68dp)
+                              Container(
+                                width: 68,
+                                height: 68,
+                                decoration: BoxDecoration(
+                                  color: controlBg,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: IconButton(
+                                  iconSize: 30,
+                                  icon: const FaIcon(FontAwesomeIcons.backwardStep, color: EmberColors.textPrimary),
+                                  onPressed: () {
+                                    HapticFeedback.mediumImpact();
+                                    player.skipToPrevious();
+                                  },
+                                ),
+                              ),
+
+                              // Giant Center Play/Pause (92dp)
+                              Container(
+                                width: 92,
+                                height: 92,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      Color.lerp(accent, Colors.black, 0.18) ?? accent,
+                                      accent,
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: accent.withValues(alpha: 0.45),
+                                      blurRadius: 20,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                                child: IconButton(
+                                  iconSize: 42,
+                                  icon: FaIcon(
+                                    isPlaying ? FontAwesomeIcons.pause : FontAwesomeIcons.play,
+                                    color: onAccent,
+                                  ),
+                                  onPressed: () {
+                                    HapticFeedback.heavyImpact();
+                                    player.togglePlayPause();
+                                  },
+                                ),
+                              ),
+
+                              // Next Track (68dp)
+                              Container(
+                                width: 68,
+                                height: 68,
+                                decoration: BoxDecoration(
+                                  color: controlBg,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: IconButton(
+                                  iconSize: 30,
+                                  icon: const FaIcon(FontAwesomeIcons.forwardStep, color: EmberColors.textPrimary),
+                                  onPressed: () {
+                                    HapticFeedback.mediumImpact();
+                                    player.skipToNext();
+                                  },
+                                ),
+                              ),
+
+                              // 15s Forward Jump
+                              IconButton(
+                                iconSize: 28,
+                                icon: const FaIcon(FontAwesomeIcons.rotateRight, color: EmberColors.textSecondary),
+                                onPressed: () {
                                   HapticFeedback.lightImpact();
-                                  player.toggleFavorite(currentSong);
+                                  player.seek(player.position + const Duration(seconds: 15));
                                 },
-                        ),
-
-                        // Previous Track (68dp)
-                        Container(
-                          width: 68,
-                          height: 68,
-                          decoration: BoxDecoration(
-                            color: controlBg,
-                            shape: BoxShape.circle,
-                          ),
-                          child: IconButton(
-                            iconSize: 30,
-                            icon: const FaIcon(FontAwesomeIcons.backwardStep, color: EmberColors.textPrimary),
-                            onPressed: () {
-                              HapticFeedback.mediumImpact();
-                              player.skipToPrevious();
-                            },
-                          ),
-                        ),
-
-                        // Giant Center Play/Pause (92dp)
-                        Container(
-                          width: 92,
-                          height: 92,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Color.lerp(accent, Colors.black, 0.18) ?? accent,
-                                accent,
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.45),
-                                blurRadius: 20,
-                                spreadRadius: 2,
                               ),
                             ],
                           ),
-                          child: IconButton(
-                            iconSize: 42,
-                            icon: FaIcon(
-                              isPlaying ? FontAwesomeIcons.pause : FontAwesomeIcons.play,
-                              color: onAccent,
-                            ),
-                            onPressed: () {
-                              HapticFeedback.heavyImpact();
-                              player.togglePlayPause();
-                            },
-                          ),
                         ),
-
-                        // Next Track (68dp)
-                        Container(
-                          width: 68,
-                          height: 68,
-                          decoration: BoxDecoration(
-                            color: controlBg,
-                            shape: BoxShape.circle,
-                          ),
-                          child: IconButton(
-                            iconSize: 30,
-                            icon: const FaIcon(FontAwesomeIcons.forwardStep, color: EmberColors.textPrimary),
-                            onPressed: () {
-                              HapticFeedback.mediumImpact();
-                              player.skipToNext();
-                            },
-                          ),
-                        ),
-
-                        // 15s Forward Jump
-                        IconButton(
-                          iconSize: 28,
-                          icon: const FaIcon(FontAwesomeIcons.rotateRight, color: EmberColors.textSecondary),
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            player.seek(player.position + const Duration(seconds: 15));
-                          },
-                        ),
-                      ],
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
 
-                const Spacer(flex: 1),
+                const SizedBox(height: 16),
 
                 // Hint
                 const Text(
@@ -340,7 +399,10 @@ class CarModeScreen extends StatelessWidget {
                     letterSpacing: 0.5,
                   ),
                 ),
-              ],
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         ),

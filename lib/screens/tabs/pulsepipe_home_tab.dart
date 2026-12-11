@@ -93,7 +93,9 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
         },
         child: NotificationListener<ScrollNotification>(
           onNotification: (notification) {
-            if (notification is ScrollUpdateNotification) {
+            if (notification.depth == 0 &&
+                notification.metrics.axis == Axis.vertical &&
+                notification is ScrollUpdateNotification) {
               final m = notification.metrics;
               if (m.maxScrollExtent > 0 && m.extentAfter < 500) {
                 player.loadMoreYouTubeTracks();
@@ -476,7 +478,9 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
             ),
 
           // Extra bottom padding for floating mini-player & bottom nav
-          const SliverToBoxAdapter(child: SizedBox(height: 150)),
+          SliverToBoxAdapter(
+            child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 160),
+          ),
         ],
       ),
         ),
@@ -495,86 +499,90 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
   }) {
     final accent = Theme.of(context).colorScheme.primary;
     final isOled = EmberTheme.isOled(context);
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: EmberColors.cardSurface(isOled),
       borderRadius: BorderRadius.circular(10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: EmberColors.cardSurface(isOled),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isPlaying
-                ? accent.withValues(alpha: 0.55)
-                : EmberColors.outlineVariant.withValues(alpha: 0.25),
-            width: isPlaying ? 1.2 : 0.7,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            if (isLikedSongs)
-              Container(
-                width: 52,
-                height: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color.lerp(accent, Colors.black, 0.35) ?? accent,
-                      accent,
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Center(
-                  child: FaIcon(
-                    FontAwesomeIcons.solidHeart,
-                    size: 18,
-                    color: EmberColors.onAccent(accent),
-                  ),
-                ),
-              )
-            else if (icon != null)
-              Container(
-                width: 52,
-                height: double.infinity,
-                color: (iconColor ?? accent).withValues(alpha: 0.15),
-                child: Center(
-                  child: FaIcon(icon, size: 20, color: iconColor ?? accent),
-                ),
-              )
-            else
-              CachedNetworkImage(
-                imageUrl: imageUrl ?? '',
-                width: 52,
-                height: double.infinity,
-                memCacheWidth: 150,
-                memCacheHeight: 150,
-                fit: BoxFit.cover,
-                errorWidget: (context, error, stackTrace) => Container(
-                  width: 52,
-                  color: EmberColors.surfaceContainerHigh,
-                  child: const Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted)),
-                ),
-              ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: isPlaying ? accent : EmberColors.textPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.2,
-                ),
-              ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isPlaying
+                  ? accent.withValues(alpha: 0.55)
+                  : EmberColors.outlineVariant.withValues(alpha: 0.25),
+              width: isPlaying ? 1.2 : 0.7,
             ),
-            const SizedBox(width: 8),
-          ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Row(
+            children: [
+              if (isLikedSongs)
+                Container(
+                  width: 52,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color.lerp(accent, Colors.black, 0.35) ?? accent,
+                        accent,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Center(
+                    child: FaIcon(
+                      FontAwesomeIcons.solidHeart,
+                      size: 18,
+                      color: EmberColors.onAccent(accent),
+                    ),
+                  ),
+                )
+              else if (icon != null)
+                Container(
+                  width: 52,
+                  height: double.infinity,
+                  color: (iconColor ?? accent).withValues(alpha: 0.15),
+                  child: Center(
+                    child: FaIcon(icon, size: 20, color: iconColor ?? accent),
+                  ),
+                )
+              else
+                CachedNetworkImage(
+                  imageUrl: imageUrl ?? '',
+                  width: 52,
+                  height: double.infinity,
+                  memCacheWidth: 150,
+                  memCacheHeight: 150,
+                  fit: BoxFit.cover,
+                  errorWidget: (context, error, stackTrace) => Container(
+                    width: 52,
+                    color: EmberColors.surfaceContainerHigh,
+                    child: const Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted)),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isPlaying ? accent : EmberColors.textPrimary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
         ),
       ),
     );

@@ -16,6 +16,7 @@ class SoundShapingSheet extends StatefulWidget {
       context: context,
       backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -72,12 +73,17 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
     final accent = Theme.of(context).colorScheme.primary;
     final isOled = EmberTheme.isOled(context);
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: SingleChildScrollView(
-          physics: _isDraggingGraph ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
-          child: Column(
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.90,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: SingleChildScrollView(
+            physics: _isDraggingGraph ? const NeverScrollableScrollPhysics() : const ClampingScrollPhysics(),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -420,6 +426,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                   min: -6.0,
                   max: 6.0,
                   divisions: 12,
+                  allowedInteraction: SliderInteraction.slideThumb,
                   label: pitchSemitones == 0 ? 'Original (0 st)' : '${pitchSemitones > 0 ? "+$pitchSemitones" : "$pitchSemitones"} st',
                   onChanged: (val) {
                     player.setPitchSemitones(val.round());
@@ -528,6 +535,7 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                         min: 0.25,
                         max: 2.0,
                         divisions: 35,
+                        allowedInteraction: SliderInteraction.slideThumb,
                         onChanged: (val) {
                           final rounded = (val * 100).round() / 100.0;
                           player.setSpeed(rounded);
@@ -593,7 +601,8 @@ class _SoundShapingSheetState extends State<SoundShapingSheet> {
                   ],
                 ),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

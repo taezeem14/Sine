@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import '../providers/player_provider.dart';
@@ -46,9 +47,15 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
   }
 
   void _handleLogsChanged() {
-    if (_autoScroll && _logScrollController.hasClients && mounted) {
+    if (_autoScroll &&
+        _logScrollController.hasClients &&
+        !_logScrollController.position.isScrollingNotifier.value &&
+        mounted) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_logScrollController.hasClients && mounted) {
+        if (_logScrollController.hasClients &&
+            _autoScroll &&
+            !_logScrollController.position.isScrollingNotifier.value &&
+            mounted) {
           _logScrollController.animateTo(
             _logScrollController.position.maxScrollExtent,
             duration: const Duration(milliseconds: 200),
@@ -232,15 +239,18 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildLogsTab(),
-          _buildPlaybackTab(),
-          _buildStemDiagnosticsTab(),
-          _buildTesterTab(),
-          _buildPerformanceTab(),
-        ],
+      body: SafeArea(
+        top: false,
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildLogsTab(),
+            _buildPlaybackTab(),
+            _buildStemDiagnosticsTab(),
+            _buildTesterTab(),
+            _buildPerformanceTab(),
+          ],
+        ),
       ),
     );
   }
@@ -330,11 +340,22 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                         ],
                       ),
                     )
-                  : ListView.builder(
-                      controller: _logScrollController,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      itemCount: filteredLogs.length,
-                      itemBuilder: (context, index) {
+                  : NotificationListener<ScrollNotification>(
+                      onNotification: (notif) {
+                        if (notif.depth == 0 &&
+                            ((notif is ScrollStartNotification && notif.dragDetails != null) ||
+                                (notif is UserScrollNotification && notif.direction != ScrollDirection.idle))) {
+                          if (_autoScroll) {
+                            setState(() => _autoScroll = false);
+                          }
+                        }
+                        return false;
+                      },
+                      child: ListView.builder(
+                        controller: _logScrollController,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        itemCount: filteredLogs.length,
+                        itemBuilder: (context, index) {
                         final entry = filteredLogs[index];
                         final color = _getLevelColor(entry.level);
 
@@ -427,6 +448,7 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                         );
                       },
                     ),
+                  ),
             ),
           ],
         );
@@ -662,12 +684,16 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                 children: [
                   FaIcon(FontAwesomeIcons.flask, size: 14, color: EmberColors.primaryAmber),
                   const SizedBox(width: 8),
-                  const Text(
-                    'Live Stream Extraction Sandbox',
-                    style: TextStyle(
-                      color: EmberColors.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
+                  const Expanded(
+                    child: Text(
+                      'Live Stream Extraction Sandbox',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: EmberColors.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -738,24 +764,31 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        FaIcon(
-                          _testResult!.success ? FontAwesomeIcons.circleCheck : FontAwesomeIcons.circleXmark,
-                          color: _testResult!.success ? const Color(0xFF69F0AE) : const Color(0xFFFF5252),
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _testResult!.success ? 'EXTRACTION SUCCESS' : 'EXTRACTION FAILED',
-                          style: TextStyle(
+                    Expanded(
+                      child: Row(
+                        children: [
+                          FaIcon(
+                            _testResult!.success ? FontAwesomeIcons.circleCheck : FontAwesomeIcons.circleXmark,
                             color: _testResult!.success ? const Color(0xFF69F0AE) : const Color(0xFFFF5252),
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                            size: 16,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _testResult!.success ? 'EXTRACTION SUCCESS' : 'EXTRACTION FAILED',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _testResult!.success ? const Color(0xFF69F0AE) : const Color(0xFFFF5252),
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       '${_testResult!.durationMs} ms',
                       style: TextStyle(
@@ -819,13 +852,17 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
               children: [
                 FaIcon(icon, size: 13, color: EmberColors.primaryAmber),
                 const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: EmberColors.primaryAmber,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.8,
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: EmberColors.primaryAmber,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.8,
+                    ),
                   ),
                 ),
               ],
@@ -1038,7 +1075,15 @@ class _DiagnosticsLogScreenState extends State<DiagnosticsLogScreen> with Single
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(step.stage, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold)),
+                                Expanded(
+                                  child: Text(
+                                    step.stage,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
                                 Text('${step.latency.inMilliseconds}ms', style: TextStyle(color: EmberColors.textMuted, fontSize: 10, fontFamily: 'monospace')),
                               ],
                             ),

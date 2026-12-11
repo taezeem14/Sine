@@ -294,11 +294,15 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                 itemBuilder: (context, index) {
                   final song = upNext[index];
                   final globalIdx = currentIndex + 1 + index;
+                  int occ = 0;
+                  for (int i = 0; i < index; i++) {
+                    if (upNext[i].id == song.id) occ++;
+                  }
 
                   return RepaintBoundary(
-                    key: ValueKey('queue_item_${song.id}_$globalIdx'),
+                    key: ValueKey('queue_item_${song.id}_$occ'),
                     child: Dismissible(
-                      key: ValueKey('dismiss_${song.id}_$globalIdx'),
+                      key: ValueKey('dismiss_${song.id}_$occ'),
                       direction: DismissDirection.endToStart,
                       background: Container(
                         alignment: Alignment.centerRight,
@@ -567,7 +571,9 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
             ),
           ],
 
-          const SliverToBoxAdapter(child: SizedBox(height: 40)),
+          SliverToBoxAdapter(
+            child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 24),
+          ),
         ],
       ),
     );

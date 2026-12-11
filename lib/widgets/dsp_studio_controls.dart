@@ -260,6 +260,7 @@ class DspEffectSliderRow extends StatelessWidget {
             value: clamped,
             min: 0.0,
             max: 1.0,
+            allowedInteraction: SliderInteraction.slideThumb,
             onChanged: onChanged,
             onChangeEnd: onChangeEnd,
           ),

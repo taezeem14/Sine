@@ -1944,8 +1944,8 @@ class PlayerProvider extends ChangeNotifier {
       if (newIndex < 0 || newIndex >= _downloads.length) return;
       final moved = _downloads.removeAt(oldIndex);
       _downloads.insert(newIndex, moved);
-      await _storageService.saveDownloads(_downloads);
       notifyListeners();
+      await _storageService.saveDownloads(_downloads);
       return;
     }
     final idx = _playlists.indexWhere((p) => p.id == playlistId);
@@ -1958,6 +1958,8 @@ class PlayerProvider extends ChangeNotifier {
       final moved = songs.removeAt(oldIndex);
       songs.insert(newIndex, moved);
       final updated = p.copyWith(songs: songs);
+      _playlists[idx] = updated;
+      notifyListeners();
       await _storageService.savePlaylist(updated);
       _playlists = _storageService.loadPlaylists();
       notifyListeners();
@@ -1977,6 +1979,8 @@ class PlayerProvider extends ChangeNotifier {
       final updated = p.copyWith(
         songs: p.songs.where((s) => s.id != songId).toList(),
       );
+      _playlists[idx] = updated;
+      notifyListeners();
       await _storageService.savePlaylist(updated);
       _playlists = _storageService.loadPlaylists();
       notifyListeners();
@@ -1997,6 +2001,8 @@ class PlayerProvider extends ChangeNotifier {
       if (index >= 0 && index < songs.length) {
         songs.removeAt(index);
         final updated = p.copyWith(songs: songs);
+        _playlists[idx] = updated;
+        notifyListeners();
         await _storageService.savePlaylist(updated);
         _playlists = _storageService.loadPlaylists();
         notifyListeners();
@@ -2005,6 +2011,8 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> deletePlaylist(String playlistId) async {
+    _playlists.removeWhere((p) => p.id == playlistId);
+    notifyListeners();
     await _storageService.deletePlaylist(playlistId);
     _playlists = _storageService.loadPlaylists();
     notifyListeners();
@@ -2301,6 +2309,8 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   Future<void> deleteDownloadedVideo(String id) async {
+    _downloadedVideos.removeWhere((v) => v.id == id);
+    notifyListeners();
     await _storageService.deleteDownloadedVideo(id);
     _downloadedVideos = _storageService.loadDownloadedVideos();
     notifyListeners();
@@ -2310,7 +2320,9 @@ class PlayerProvider extends ChangeNotifier {
     final cleanId = songId.replaceFirst('yt_', '');
     final idx = _downloads.indexWhere((s) => s.id == songId || s.id.replaceFirst('yt_', '') == cleanId);
     if (idx != -1) {
-      final songToRemove = _downloads[idx];
+      final songToRemove = _downloads.removeAt(idx);
+      // Notify immediately so Dismissible unmounts synchronously before async stop/file I/O.
+      notifyListeners();
       if (currentSong?.id == songId || currentSong?.id.replaceFirst('yt_', '') == cleanId) {
         try {
           await _audioHandler.stop();
@@ -2330,7 +2342,6 @@ class PlayerProvider extends ChangeNotifier {
           debugPrint('Error deleting download file: $e');
         }
       }
-      _downloads.removeAt(idx);
       await _storageService.saveDownloads(_downloads);
       notifyListeners();
     }

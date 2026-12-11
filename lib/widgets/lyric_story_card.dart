@@ -41,6 +41,7 @@ class LyricStoryCardSheet extends StatefulWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => LyricStoryCardSheet(
         song: song,
         initialSelectedLines: lines.take(4).toList(),
@@ -170,7 +171,12 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
       if (boundary == null) return;
 
       final image = await boundary.toImage(pixelRatio: 3.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      final ByteData? byteData;
+      try {
+        byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
       if (byteData == null) return;
 
       final pngBytes = byteData.buffer.asUint8List();
@@ -240,10 +246,10 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
           backgroundColor: EmberColors.elevatedSurface(isOled),
           leading: Icon(Icons.check_circle_rounded, color: accent, size: 20),
           actionLabel: 'OPEN',
-          onAction: () {
+          onAction: () async {
             try {
               const channel = MethodChannel('com.taezeem.spotify_newpipe/widget');
-              channel.invokeMethod('openImage', {'filePath': file.path});
+              await channel.invokeMethod('openImage', {'filePath': file.path});
             } catch (_) {}
           },
         );
@@ -292,12 +298,12 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.4)),
       ),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.paddingOf(context).bottom),
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.90,
       ),
       child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
+        physics: const ClampingScrollPhysics(),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

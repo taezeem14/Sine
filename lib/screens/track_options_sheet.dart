@@ -8,6 +8,7 @@ import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
 import '../widgets/sine_qr_code_sheet.dart';
 import '../widgets/sine_toast.dart';
+import '../widgets/text_controller_builder.dart';
 import 'sound_shaping_sheet.dart';
 import '../widgets/track_metadata_sheet.dart';
 
@@ -22,12 +23,12 @@ class TrackOptionsSheet extends StatelessWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => TrackOptionsSheet(song: song, parentContext: context),
     );
   }
 
   void _showAddToPlaylistDialog(BuildContext context, PlayerProvider player) {
-    final titleController = TextEditingController();
     final accent = Theme.of(context).colorScheme.primary;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
@@ -35,6 +36,7 @@ class TrackOptionsSheet extends StatelessWidget {
       context: context,
       backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -82,48 +84,50 @@ class TrackOptionsSheet extends StatelessWidget {
                       onPressed: () {
                         showDialog(
                           context: ctx,
-                          builder: (dCtx) => AlertDialog(
-                            backgroundColor: EmberColors.dialogSurface(isOled),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                              side: const BorderSide(color: EmberColors.outlineVariant),
-                            ),
-                            title: const Text('New Playlist', style: TextStyle(color: EmberColors.textPrimary)),
-                            content: TextField(
-                              controller: titleController,
-                              autofocus: true,
-                              style: const TextStyle(color: EmberColors.textPrimary),
-                              decoration: InputDecoration(
-                                hintText: 'Playlist name...',
-                                hintStyle: const TextStyle(color: EmberColors.textMuted),
-                                filled: true,
-                                fillColor: EmberColors.elevatedSurface(isOled),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide.none,
+                          builder: (_) => TextControllerBuilder(
+                            builder: (dCtx, titleController) => AlertDialog(
+                              backgroundColor: EmberColors.dialogSurface(isOled),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
+                                side: const BorderSide(color: EmberColors.outlineVariant),
+                              ),
+                              title: const Text('New Playlist', style: TextStyle(color: EmberColors.textPrimary)),
+                              content: TextField(
+                                controller: titleController,
+                                autofocus: true,
+                                style: const TextStyle(color: EmberColors.textPrimary),
+                                decoration: InputDecoration(
+                                  hintText: 'Playlist name...',
+                                  hintStyle: const TextStyle(color: EmberColors.textMuted),
+                                  filled: true,
+                                  fillColor: EmberColors.elevatedSurface(isOled),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide.none,
+                                  ),
                                 ),
                               ),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(dCtx),
-                                child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
-                              ),
-                              ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: accent,
-                                  foregroundColor: onAccent,
-                                  shape: const StadiumBorder(),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dCtx),
+                                  child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
                                 ),
-                                onPressed: () {
-                                  if (titleController.text.trim().isNotEmpty) {
-                                    player.createPlaylist(titleController.text.trim());
-                                    Navigator.pop(dCtx);
-                                  }
-                                },
-                                child: Text('Create', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
-                              ),
-                            ],
+                                ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: accent,
+                                    foregroundColor: onAccent,
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  onPressed: () {
+                                    if (titleController.text.trim().isNotEmpty) {
+                                      player.createPlaylist(titleController.text.trim());
+                                      Navigator.pop(dCtx);
+                                    }
+                                  },
+                                  child: Text('Create', style: TextStyle(color: onAccent, fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       },
@@ -175,7 +179,7 @@ class TrackOptionsSheet extends StatelessWidget {
                             title: Text(p.title, style: const TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.w600)),
                             subtitle: Text('${p.songs.length} tracks', style: const TextStyle(color: EmberColors.textMuted, fontSize: 12)),
                             onTap: () {
-                              final toastHost = SineToast.capture(context);
+                              final toastHost = SineToast.capture(ctx);
                               player.addSongToPlaylist(p.id, song);
                               Navigator.pop(ctx);
                               toastHost.show(
@@ -194,7 +198,7 @@ class TrackOptionsSheet extends StatelessWidget {
         ),
       );
       },
-    ).then((_) => titleController.dispose());
+    );
   }
 
   void _showSpecsDialog(BuildContext context) {
@@ -328,7 +332,7 @@ class TrackOptionsSheet extends StatelessWidget {
                 title: 'Stop Playback / Cut Song',
                 subtitle: 'Immediately stop playing and dismiss active song',
                 onTap: () {
-                  final toastHost = SineToast.capture(hostContext);
+                  final toastHost = SineToast.capture(context);
                   Navigator.pop(context);
                   player.stopPlayback();
                   toastHost.show(
@@ -367,7 +371,7 @@ class TrackOptionsSheet extends StatelessWidget {
                 title: 'Remove Download',
                 subtitle: 'Delete offline audio file from device storage',
                 onTap: () async {
-                  final toastHost = SineToast.capture(hostContext);
+                  final toastHost = SineToast.capture(context);
                   Navigator.pop(context);
                   await player.deleteDownload(song.id);
                   toastHost.show(
@@ -384,7 +388,7 @@ class TrackOptionsSheet extends StatelessWidget {
                 title: 'Download Audio (MP3/M4A)',
                 subtitle: 'Save high-bitrate audio to Sine-Music folder',
                 onTap: () async {
-                  final toastHost = SineToast.capture(hostContext);
+                  final toastHost = SineToast.capture(context);
                   Navigator.pop(context);
                   toastHost.show(
                     message: 'Downloading "${song.title}" audio...',
@@ -410,7 +414,7 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Download Video (MP4)',
               subtitle: 'Save HD video directly to Movies/Sine-Videos folder',
               onTap: () async {
-                final toastHost = SineToast.capture(hostContext);
+                final toastHost = SineToast.capture(context);
                 Navigator.pop(context);
                 toastHost.show(
                   message: 'Downloading MP4 video for "${song.title}"...',
@@ -436,7 +440,7 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Start Song Radio',
               subtitle: 'Infinite algorithmic station seeded from this track',
               onTap: () {
-                final toastHost = SineToast.capture(hostContext);
+                final toastHost = SineToast.capture(context);
                 Navigator.pop(context);
                 player.startRadio(song, isArtistRadio: false);
                 toastHost.show(
@@ -450,7 +454,7 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Start Artist Radio',
               subtitle: 'Explore music from ${song.artist} & similar artists',
               onTap: () {
-                final toastHost = SineToast.capture(hostContext);
+                final toastHost = SineToast.capture(context);
                 Navigator.pop(context);
                 player.startRadio(song, isArtistRadio: true);
                 toastHost.show(
@@ -464,7 +468,7 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Play Next',
               subtitle: 'Insert track right after current song',
               onTap: () {
-                final toastHost = SineToast.capture(hostContext);
+                final toastHost = SineToast.capture(context);
                 Navigator.pop(context);
                 player.playNext(song);
                 toastHost.show(
@@ -478,7 +482,7 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Add to Queue',
               subtitle: 'Append track to the bottom of the queue',
               onTap: () {
-                final toastHost = SineToast.capture(hostContext);
+                final toastHost = SineToast.capture(context);
                 Navigator.pop(context);
                 player.addToQueue(song);
                 toastHost.show(

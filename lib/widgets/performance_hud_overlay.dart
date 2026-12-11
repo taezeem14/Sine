@@ -30,8 +30,13 @@ class PerformanceHudOverlay extends StatelessWidget {
                       : (snap.currentFps >= 40.0 ? EmberColors.warning : EmberColors.error);
 
                   return IgnorePointer(
-                    child: RepaintBoundary(
-                      child: Container(
+                    child: DefaultTextStyle(
+                      style: const TextStyle(
+                        decoration: TextDecoration.none,
+                        fontWeight: FontWeight.normal,
+                      ),
+                      child: RepaintBoundary(
+                        child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.85),
@@ -66,62 +71,68 @@ class PerformanceHudOverlay extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              Text(
-                                '${snap.currentFps.toStringAsFixed(0)} FPS',
-                                style: TextStyle(
-                                  color: fpsColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w900,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'avg ${snap.averageFps.toStringAsFixed(0)}',
-                                style: const TextStyle(
-                                  color: EmberColors.textMuted,
-                                  fontSize: 10,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'B:${snap.lastBuildMs.toStringAsFixed(1)}ms',
-                                style: const TextStyle(
-                                  color: EmberColors.textSecondary,
-                                  fontSize: 9,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'R:${snap.lastRasterMs.toStringAsFixed(1)}ms',
-                                style: const TextStyle(
-                                  color: EmberColors.textSecondary,
-                                  fontSize: 9,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                              if (snap.droppedFrames > 0) ...[
-                                const SizedBox(width: 6),
                                 Text(
-                                  'drop:${snap.droppedFrames}',
+                                  '${snap.currentFps.toStringAsFixed(0)} FPS',
                                   style: TextStyle(
-                                    color: isJankHigh ? EmberColors.error : EmberColors.textMuted,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
+                                    color: fpsColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
                                     fontFamily: 'monospace',
+                                    decoration: TextDecoration.none,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'avg ${snap.averageFps.toStringAsFixed(0)}',
+                                  style: const TextStyle(
+                                    color: EmberColors.textMuted,
+                                    fontSize: 10,
+                                    fontFamily: 'monospace',
+                                    decoration: TextDecoration.none,
                                   ),
                                 ),
                               ],
-                            ],
-                          ),
-                        ],
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'B:${snap.lastBuildMs.toStringAsFixed(1)}ms',
+                                  style: const TextStyle(
+                                    color: EmberColors.textSecondary,
+                                    fontSize: 9,
+                                    fontFamily: 'monospace',
+                                    decoration: TextDecoration.none,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'R:${snap.lastRasterMs.toStringAsFixed(1)}ms',
+                                  style: const TextStyle(
+                                    color: EmberColors.textSecondary,
+                                    fontSize: 9,
+                                    fontFamily: 'monospace',
+                                    decoration: TextDecoration.none,
+                                  ),
+                                ),
+                                if (snap.droppedFrames > 0) ...[
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'drop:${snap.droppedFrames}',
+                                    style: TextStyle(
+                                      color: isJankHigh ? EmberColors.error : EmberColors.textMuted,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      fontFamily: 'monospace',
+                                      decoration: TextDecoration.none,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

@@ -45,18 +45,24 @@ class _CategoryDetailSheetState extends State<CategoryDetailSheet> {
   }
 
   Future<void> _loadCategoryTracks() async {
-    final page = await CatalogService.fetchCategoryPage(
-      widget.category.title,
-      customQuery: widget.category.query,
-      seenIds: _seenIds,
-    );
+    try {
+      final page = await CatalogService.fetchCategoryPage(
+        widget.category.title,
+        customQuery: widget.category.query,
+        seenIds: _seenIds,
+      );
 
-    if (mounted) {
-      setState(() {
-        _tracks = page.songs;
-        _continuationToken = page.continuationToken;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _tracks = page.songs;
+          _continuationToken = page.continuationToken;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -79,8 +85,11 @@ class _CategoryDetailSheetState extends State<CategoryDetailSheet> {
       if (mounted) {
         final existingIds = _tracks.map((s) => s.id).toSet();
         final uniqueNew = page.songs.where((s) => existingIds.add(s.id)).toList();
+        final nextTok = (uniqueNew.isEmpty || page.continuationToken == _continuationToken)
+            ? null
+            : page.continuationToken;
         setState(() {
-          _continuationToken = page.continuationToken;
+          _continuationToken = nextTok;
           if (uniqueNew.isNotEmpty) {
             _tracks = [..._tracks, ...uniqueNew];
           }
@@ -256,7 +265,9 @@ class _CategoryDetailSheetState extends State<CategoryDetailSheet> {
                       )
                     : NotificationListener<ScrollNotification>(
                         onNotification: (notification) {
-                          if (notification is ScrollUpdateNotification &&
+                          if (notification.depth == 0 &&
+                              notification.metrics.axis == Axis.vertical &&
+                              notification is ScrollUpdateNotification &&
                               notification.metrics.maxScrollExtent > 0 &&
                               notification.metrics.extentAfter < 450) {
                             _loadMoreTracks();
@@ -265,7 +276,7 @@ class _CategoryDetailSheetState extends State<CategoryDetailSheet> {
                         },
                         child: ListView.builder(
                           itemCount: _tracks.length + (_isLoadingMore ? 1 : 0),
-                          padding: const EdgeInsets.only(bottom: 24),
+                          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
                           itemBuilder: (context, index) {
                             if (index >= _tracks.length) {
                               return Padding(
@@ -329,13 +340,16 @@ class _CategoryDetailSheetState extends State<CategoryDetailSheet> {
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      IconButton(
-                                        icon: FaIcon(
-                                          player.isFavorite(song.id) ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
-                                          size: 14,
-                                          color: player.isFavorite(song.id) ? accent : EmberColors.textMuted,
+                                      Selector<PlayerProvider, bool>(
+                                        selector: (_, p) => p.isFavorite(song.id),
+                                        builder: (context, isFav, _) => IconButton(
+                                          icon: FaIcon(
+                                            isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
+                                            size: 14,
+                                            color: isFav ? accent : EmberColors.textMuted,
+                                          ),
+                                          onPressed: () => player.toggleFavorite(song),
                                         ),
-                                        onPressed: () => player.toggleFavorite(song),
                                       ),
                                       IconButton(
                                         icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 14, color: EmberColors.textMuted),

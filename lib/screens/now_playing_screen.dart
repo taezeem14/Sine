@@ -266,60 +266,70 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: EmberColors.primaryBlue.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: EmberColors.primaryBlue.withValues(alpha: 0.4),
-                                    width: 1,
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: EmberColors.primaryBlue.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: EmberColors.primaryBlue.withValues(alpha: 0.4),
+                                      width: 1,
+                                    ),
                                   ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (isStemLoading) ...[
-                                      SizedBox(
-                                        width: 10,
-                                        height: 10,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 1.5,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (isStemLoading) ...[
+                                        SizedBox(
+                                          width: 10,
+                                          height: 10,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 1.5,
+                                            color: EmberColors.primaryBlue,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ] else ...[
+                                        Icon(
+                                          isolationMode == IsolationMode.instrumentsOnly
+                                              ? Icons.music_note_rounded
+                                              : Icons.mic_rounded,
+                                          size: 13,
                                           color: EmberColors.primaryBlue,
                                         ),
+                                        const SizedBox(width: 5),
+                                      ],
+                                      Flexible(
+                                        child: Text(
+                                          stemBadge ??
+                                              (isolationMode == IsolationMode.instrumentsOnly
+                                                  ? 'AI Karaoke Active'
+                                                  : 'AI Acapella Active'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: EmberColors.primaryBlue,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
                                       ),
-                                      const SizedBox(width: 6),
-                                    ] else ...[
-                                      Icon(
-                                        isolationMode == IsolationMode.instrumentsOnly
-                                            ? Icons.music_note_rounded
-                                            : Icons.mic_rounded,
-                                        size: 13,
-                                        color: EmberColors.primaryBlue,
+                                      const SizedBox(width: 4),
+                                      GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () => context.read<PlayerProvider>().revertToOriginalTrack(),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(4),
+                                          child: Icon(
+                                            Icons.close_rounded,
+                                            size: 15,
+                                            color: EmberColors.textMuted,
+                                          ),
+                                        ),
                                       ),
-                                      const SizedBox(width: 5),
                                     ],
-                                    Text(
-                                      stemBadge ??
-                                          (isolationMode == IsolationMode.instrumentsOnly
-                                              ? 'AI Karaoke Active'
-                                              : 'AI Acapella Active'),
-                                      style: TextStyle(
-                                        color: EmberColors.primaryBlue,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    GestureDetector(
-                                      onTap: () => context.read<PlayerProvider>().revertToOriginalTrack(),
-                                      child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 15,
-                                        color: EmberColors.textMuted,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ],
@@ -537,7 +547,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
                   );
                   if (constraints.maxHeight < 540) {
                     return SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
+                      physics: const ClampingScrollPhysics(),
                       child: SizedBox(height: 540.0, child: content),
                     );
                   }
@@ -566,6 +576,21 @@ class _ScrubberSection extends StatefulWidget {
 class _ScrubberSectionState extends State<_ScrubberSection> {
   bool _isDragging = false;
   double _dragValue = 0.0;
+  PlayerProvider? _player;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _player = Provider.of<PlayerProvider>(context, listen: false);
+  }
+
+  @override
+  void dispose() {
+    if (_isDragging) {
+      _player?.setScrubbing(false);
+    }
+    super.dispose();
+  }
 
   static String _format(Duration d) {
     final minutes = d.inMinutes;
@@ -607,7 +632,7 @@ class _ScrubberSectionState extends State<_ScrubberSection> {
                         _isDragging = true;
                         _dragValue = val;
                       });
-                      context.read<PlayerProvider>().setScrubbing(true);
+                      (_player ?? context.read<PlayerProvider>()).setScrubbing(true);
                     },
                     onChanged: (val) {
                       setState(() {
@@ -615,12 +640,18 @@ class _ScrubberSectionState extends State<_ScrubberSection> {
                       });
                     },
                     onChangeEnd: (val) {
-                      setState(() {
+                      if (mounted) {
+                        setState(() {
+                          _isDragging = false;
+                        });
+                      } else {
                         _isDragging = false;
-                      });
-                      final p = context.read<PlayerProvider>();
-                      p.setScrubbing(false);
-                      p.seek(Duration(milliseconds: val.toInt()));
+                      }
+                      final p = _player;
+                      if (p != null) {
+                        p.setScrubbing(false);
+                        p.seek(Duration(milliseconds: val.toInt()));
+                      }
                     },
                   ),
                 ),

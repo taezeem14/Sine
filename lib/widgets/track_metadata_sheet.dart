@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -17,6 +18,7 @@ class TrackMetadataSheet extends StatefulWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => TrackMetadataSheet(song: song),
     );
@@ -79,9 +81,13 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
     final accent = Theme.of(context).colorScheme.primary;
     final isOled = context.select<PlayerProvider, bool>((p) => p.isOledBlack);
 
+    final mq = MediaQuery.of(context);
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: mq.size.height * 0.90,
+      ),
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+        bottom: math.max(mq.viewInsets.bottom, mq.padding.bottom) + 20,
         left: 20,
         right: 20,
         top: 16,

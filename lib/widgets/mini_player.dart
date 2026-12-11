@@ -36,7 +36,7 @@ class _MiniPlayerState extends State<MiniPlayer> {
   }
 
   Future<void> _openNowPlaying(BuildContext context) async {
-    if (_isNavigating) return;
+    if (_isNavigating || context.read<PlayerProvider>().currentSong == null) return;
     _isNavigating = true;
     HapticFeedback.lightImpact();
     try {
@@ -123,12 +123,19 @@ class _MiniPlayerState extends State<MiniPlayer> {
       duration: const Duration(milliseconds: 220),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (child, anim) => SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.45),
-          end: Offset.zero,
-        ).animate(anim),
-        child: FadeTransition(opacity: anim, child: child),
+      transitionBuilder: (child, anim) => AnimatedBuilder(
+        animation: anim,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.45),
+            end: Offset.zero,
+          ).animate(anim),
+          child: FadeTransition(opacity: anim, child: child),
+        ),
+        builder: (context, innerChild) => IgnorePointer(
+          ignoring: anim.status == AnimationStatus.reverse,
+          child: innerChild,
+        ),
       ),
       child: song == null
           ? const SizedBox.shrink(key: ValueKey('mini_empty'))
@@ -165,7 +172,6 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
     // Exact original Sine MiniPlayer card layout (pre-color-coded, pre-square-art)
     final barContent = Container(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
         color: barSurface,
         borderRadius: BorderRadius.circular(16),
@@ -179,9 +185,11 @@ class _MiniPlayerState extends State<MiniPlayer> {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
           // 2.5px top progress bar (RepaintBoundary for 120 FPS buttery rendering)
           RepaintBoundary(
             child: ValueListenableBuilder<Duration>(
@@ -287,84 +295,102 @@ class _MiniPlayerState extends State<MiniPlayer> {
                   ),
                 ),
 
-                // Favorite Heart
-                IconButton(
-                  icon: FaIcon(
-                    isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
-                    size: 18,
-                    color: isFav ? accentColor : EmberColors.textMuted,
-                  ),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    player.toggleFavorite(song);
-                  },
-                  splashRadius: 20,
-                ),
-
-                // Clean Solid Circular Play/Pause button (exact original 38x38 style)
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: accentColor,
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    icon: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: anim,
-                        child: FadeTransition(opacity: anim, child: child),
+                // Action controls cluster: absorb long-presses so holding a button never triggers stopPlayback()
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                  onLongPress: () {},
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Favorite Heart
+                      IconButton(
+                        icon: FaIcon(
+                          isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
+                          size: 18,
+                          color: isFav ? accentColor : EmberColors.textMuted,
+                        ),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          player.toggleFavorite(song);
+                        },
+                        splashRadius: 20,
                       ),
-                      child: isLoading
-                          ? SizedBox(
-                              key: const ValueKey('mini_loading'),
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  EmberColors.onAccent(accentColor),
-                                ),
-                              ),
-                            )
-                          : FaIcon(
-                              isPlaying ? FontAwesomeIcons.pause : FontAwesomeIcons.play,
-                              key: ValueKey(isPlaying ? 'mini_pause' : 'mini_play'),
-                              color: EmberColors.onAccent(accentColor),
-                              size: 16,
-                            ),
-                    ),
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      player.togglePlay();
-                    },
-                  ),
-                ),
-                const SizedBox(width: 4),
 
-                // Skip Next
-                IconButton(
-                  icon: const FaIcon(
-                    FontAwesomeIcons.forwardStep,
-                    size: 18,
-                    color: EmberColors.textSecondary,
+                      // Clean Solid Circular Play/Pause button (exact original circular style with Ink ripple)
+                      Material(
+                        color: accentColor,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: SizedBox(
+                          width: 40,
+                          height: 40,
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 200),
+                              transitionBuilder: (child, anim) => ScaleTransition(
+                                scale: anim,
+                                child: FadeTransition(opacity: anim, child: child),
+                              ),
+                              child: isLoading
+                                  ? SizedBox(
+                                      key: const ValueKey('mini_loading'),
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation<Color>(
+                                          EmberColors.onAccent(accentColor),
+                                        ),
+                                      ),
+                                    )
+                                  : FaIcon(
+                                      isPlaying ? FontAwesomeIcons.pause : FontAwesomeIcons.play,
+                                      key: ValueKey(isPlaying ? 'mini_pause' : 'mini_play'),
+                                      color: EmberColors.onAccent(accentColor),
+                                      size: 16,
+                                    ),
+                            ),
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              player.togglePlay();
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+
+                      // Skip Next
+                      IconButton(
+                        icon: const FaIcon(
+                          FontAwesomeIcons.forwardStep,
+                          size: 18,
+                          color: EmberColors.textSecondary,
+                        ),
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          player.skipNext();
+                        },
+                        splashRadius: 20,
+                      ),
+                    ],
                   ),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    player.skipNext();
-                  },
-                  splashRadius: 20,
                 ),
               ],
             ),
           ),
-        ],
+          ],
+        ),
       ),
     );
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: GestureDetector(
       key: const ValueKey('mini_active'),
       behavior: HitTestBehavior.opaque,
       onTap: () => _openNowPlaying(context),
@@ -462,6 +488,8 @@ class _MiniPlayerState extends State<MiniPlayer> {
           },
         ),
       ),
+      ),
+    ),
     );
   }
 }

@@ -1,8 +1,8 @@
 class AppConstants {
   static const String appName = 'Sine';
   static const String appTagline = 'High-Fidelity YouTube Music Client';
-  static const String version = '1.5.2';
-  static const int buildNumber = 53;
+  static const String version = '1.5.3';
+  static const int buildNumber = 54;
   static const String fullVersion = '$version+$buildNumber';
   static const String releaseTag = 'v$version';
   static const String releaseName = 'v$version (Release Build)';

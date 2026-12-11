@@ -23,7 +23,8 @@ class BouncyTap extends StatefulWidget {
 }
 
 class _BouncyTapState extends State<BouncyTap> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+  late final AnimationController _controller;
+  late CurvedAnimation _curvedAnimation;
   late Animation<double> _scaleAnimation;
 
   @override
@@ -34,17 +35,35 @@ class _BouncyTapState extends State<BouncyTap> with SingleTickerProviderStateMix
       duration: widget.duration,
       reverseDuration: const Duration(milliseconds: 180),
     );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: widget.scaleDown).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeOutBack,
-      ),
+    _curvedAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeOutBack,
     );
+    _bindScaleAnimation();
+  }
+
+  void _bindScaleAnimation() {
+    _scaleAnimation = Tween<double>(begin: 1.0, end: widget.scaleDown).animate(_curvedAnimation);
+  }
+
+  @override
+  void didUpdateWidget(covariant BouncyTap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.duration != widget.duration) {
+      _controller.duration = widget.duration;
+    }
+    if (oldWidget.scaleDown != widget.scaleDown) {
+      _bindScaleAnimation();
+    }
+    if (widget.onTap == null && widget.onLongPress == null && _controller.value > 0.0) {
+      _controller.value = 0.0;
+    }
   }
 
   @override
   void dispose() {
+    _curvedAnimation.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -56,7 +75,13 @@ class _BouncyTapState extends State<BouncyTap> with SingleTickerProviderStateMix
   }
 
   void _onTapUp(TapUpDetails _) {
-    _controller.reverse();
+    if (_controller.isAnimating && _controller.status == AnimationStatus.forward && _controller.value < 0.5) {
+      _controller.forward().whenComplete(() {
+        if (mounted) _controller.reverse();
+      });
+    } else {
+      _controller.reverse();
+    }
   }
 
   void _onTapCancel() {

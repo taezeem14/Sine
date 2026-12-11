@@ -79,14 +79,15 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   Future<void> _handleSubmitPin() async {
     final pin = _enteredPin;
 
-    if (widget.mode == AppLockMode.unlock) {
+    if (widget.mode == AppLockMode.unlock || widget.mode == AppLockMode.changeOld) {
       final isValid = await AppLockService.verifyPin(pin);
+      if (!mounted) return;
       if (isValid) {
         HapticFeedback.mediumImpact();
         AppLockService.isUnlockedThisSession = true;
-        if (widget.onUnlocked != null) {
+        if (widget.mode == AppLockMode.unlock && widget.onUnlocked != null) {
           widget.onUnlocked!();
-        } else if (mounted) {
+        } else {
           Navigator.of(context).pop(true);
         }
       } else {
@@ -102,10 +103,11 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       } else {
         if (_firstEnteredPin == pin) {
           await AppLockService.setPin(pin);
+          if (!mounted) return;
           HapticFeedback.mediumImpact();
           if (widget.onSetupComplete != null) {
             widget.onSetupComplete!(true);
-          } else if (mounted) {
+          } else {
             Navigator.of(context).pop(true);
           }
         } else {
@@ -128,7 +130,7 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   }
 
   String get _title {
-    if (widget.mode == AppLockMode.unlock) {
+    if (widget.mode == AppLockMode.unlock || widget.mode == AppLockMode.changeOld) {
       return 'Enter Passcode';
     }
     if (_firstEnteredPin == null) {
@@ -140,6 +142,9 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
   String get _subtitle {
     if (widget.mode == AppLockMode.unlock) {
       return 'Enter your passcode to unlock Sine';
+    }
+    if (widget.mode == AppLockMode.changeOld) {
+      return 'Verify your current passcode to continue';
     }
     if (_firstEnteredPin == null) {
       return 'Choose a 4-digit PIN to secure your app';
@@ -160,12 +165,18 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
       child: Scaffold(
         backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
         body: SafeArea(
-          child: Column(
-            children: [
-              const Spacer(flex: 2),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    const SizedBox(height: 12),
 
-              // Glowing Sine Wave Icon
-              Container(
+                    // Glowing Sine Wave Icon
+                    Container(
                 width: 64,
                 height: 64,
                 decoration: BoxDecoration(
@@ -271,57 +282,68 @@ class _AppLockScreenState extends State<AppLockScreen> with SingleTickerProvider
                     : null,
               ),
 
-              const Spacer(flex: 1),
+              const SizedBox(height: 8),
 
               // Number Keypad
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 44),
-                child: Column(
-                  children: [
-                    _buildKeypadRow(['1', '2', '3'], accent, isOled),
-                    const SizedBox(height: 10),
-                    _buildKeypadRow(['4', '5', '6'], accent, isOled),
-                    const SizedBox(height: 10),
-                    _buildKeypadRow(['7', '8', '9'], accent, isOled),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                padding: EdgeInsets.symmetric(
+                  horizontal: constraints.maxWidth < 330 ? 16 : 44,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(
+                    width: 260,
+                    child: Column(
                       children: [
-                        // Left Utility Key (Cancel if in modal mode)
-                        widget.mode != AppLockMode.unlock
-                            ? SizedBox(
-                                width: 72,
-                                height: 72,
-                                child: TextButton(
-                                  onPressed: () => Navigator.of(context).pop(false),
-                                  child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted, fontSize: 13)),
+                        _buildKeypadRow(['1', '2', '3'], accent, isOled),
+                        const SizedBox(height: 10),
+                        _buildKeypadRow(['4', '5', '6'], accent, isOled),
+                        const SizedBox(height: 10),
+                        _buildKeypadRow(['7', '8', '9'], accent, isOled),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            // Left Utility Key (Cancel if in modal mode)
+                            widget.mode != AppLockMode.unlock
+                                ? SizedBox(
+                                    width: 72,
+                                    height: 72,
+                                    child: TextButton(
+                                      onPressed: () => Navigator.of(context).pop(false),
+                                      child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted, fontSize: 13)),
+                                    ),
+                                  )
+                                : const SizedBox(width: 72, height: 72),
+
+                            // Zero Key
+                            _buildNumberKey('0', accent, isOled),
+
+                            // Backspace Key
+                            SizedBox(
+                              width: 72,
+                              height: 72,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(36),
+                                onTap: _onBackspace,
+                                child: const Center(
+                                  child: Icon(Icons.backspace_outlined, color: EmberColors.textSecondary, size: 22),
                                 ),
-                              )
-                            : const SizedBox(width: 72, height: 72),
-
-                        // Zero Key
-                        _buildNumberKey('0', accent, isOled),
-
-                        // Backspace Key
-                        SizedBox(
-                          width: 72,
-                          height: 72,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(36),
-                            onTap: _onBackspace,
-                            child: const Center(
-                              child: Icon(Icons.backspace_outlined, color: EmberColors.textSecondary, size: 22),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
 
-              const Spacer(flex: 2),
-            ],
+              const SizedBox(height: 12),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

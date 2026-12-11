@@ -36,6 +36,7 @@ class _PasskeyGateScreenState extends State<PasskeyGateScreen>
   }
 
   Future<void> _submit() async {
+    if (_loading) return;
     final code = _controller.text.trim();
     if (code.isEmpty) return;
 

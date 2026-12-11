@@ -202,6 +202,8 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
         child: NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             if (isSearching &&
+                notification.depth == 0 &&
+                notification.metrics.axis == Axis.vertical &&
                 notification is ScrollUpdateNotification &&
                 notification.metrics.maxScrollExtent > 0 &&
                 notification.metrics.extentAfter < 500) {
@@ -220,16 +222,19 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
                 child: Row(
                   children: [
-                    const Text(
-                      'Search',
-                      style: TextStyle(
-                        color: EmberColors.textPrimary,
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
+                    const Expanded(
+                      child: Text(
+                        'Search',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: EmberColors.textPrimary,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                        ),
                       ),
                     ),
-                    const Spacer(),
                     IconButton(
                       icon: FaIcon(FontAwesomeIcons.microphoneLines, color: EmberColors.primaryBlue, size: 18),
                       tooltip: 'Audile Music Detector',
@@ -330,14 +335,15 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                       ),
                       if (_controller.text.isNotEmpty)
                         GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: () {
                             _controller.clear();
                             player.search('');
                             setState(() {});
                           },
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            child: const FaIcon(
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: FaIcon(
                               FontAwesomeIcons.xmark,
                               size: 16,
                               color: EmberColors.textMuted,
@@ -346,10 +352,11 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                         )
                       else
                         GestureDetector(
+                          behavior: HitTestBehavior.opaque,
                           onTap: _openQrScanner,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            child: const FaIcon(
+                          child: const Padding(
+                            padding: EdgeInsets.all(8),
+                            child: FaIcon(
                               FontAwesomeIcons.camera,
                               size: 15,
                               color: EmberColors.textSecondary,
@@ -472,7 +479,7 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                           ),
                         ),
                         SliverPadding(
-                          padding: const EdgeInsets.only(bottom: 150),
+                          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 160),
                           sliver: SliverList(
                             delegate: SliverChildBuilderDelegate(
                               (context, index) {
@@ -560,12 +567,13 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                       spacing: 8,
                       runSpacing: 8,
                       children: _recentSearches.map((query) {
-                        return Container(
-                          decoration: BoxDecoration(
-                            color: EmberColors.surfaceContainerLow,
+                        return Material(
+                          color: EmberColors.surfaceContainerLow,
+                          shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
+                            side: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
                           ),
+                          clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(20),
                             onTap: () {
@@ -574,20 +582,28 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                               _saveRecentSearch(query);
                             },
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              padding: const EdgeInsets.fromLTRB(12, 3, 6, 3),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(Icons.history_rounded, size: 14, color: EmberColors.textMuted),
+                                  const Icon(Icons.history_rounded, size: 14, color: EmberColors.textMuted),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    query,
-                                    style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w500),
+                                  Flexible(
+                                    child: Text(
+                                      query,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w500),
+                                    ),
                                   ),
-                                  const SizedBox(width: 6),
+                                  const SizedBox(width: 2),
                                   GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
                                     onTap: () => _removeRecentSearch(query),
-                                    child: Icon(Icons.close_rounded, size: 14, color: EmberColors.textMuted),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(6),
+                                      child: Icon(Icons.close_rounded, size: 14, color: EmberColors.textMuted),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -613,7 +629,7 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                 ),
               ),
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 150),
+                padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.paddingOf(context).bottom + 160),
                 sliver: SliverGrid(
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,

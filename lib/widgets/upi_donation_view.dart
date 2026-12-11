@@ -110,7 +110,7 @@ class _UpiDonationViewState extends State<UpiDonationView> {
 
     return ListView(
       controller: widget.scrollController,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 24),
       children: [
         // ==========================================
         // HERO DONATION BANNER
@@ -385,6 +385,9 @@ class _UpiDonationViewState extends State<UpiDonationView> {
           TextField(
             controller: _customAmountController,
             keyboardType: TextInputType.number,
+            maxLength: 7,
+            buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: const TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
             decoration: InputDecoration(
               prefixText: '₹ ',
@@ -414,15 +417,17 @@ class _UpiDonationViewState extends State<UpiDonationView> {
         // ==========================================
         SizedBox(
           width: double.infinity,
-          height: 52,
           child: ElevatedButton.icon(
             onPressed: () => _launchPayment(scheme: 'upi'),
             icon: const FaIcon(FontAwesomeIcons.bolt, size: 18),
             label: Text(
               'Transfer ₹$_currentAmountString via UPI',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             style: ElevatedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 52),
               backgroundColor: accent,
               foregroundColor: onAccent,
               elevation: 4,

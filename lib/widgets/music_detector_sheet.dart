@@ -14,6 +14,7 @@ class MusicDetectorSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const MusicDetectorSheet(),
     );
@@ -51,7 +52,10 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
     _pulseController.dispose();
     _lyricsSearchController.dispose();
     final service = MusicDetectionService.instance;
-    if (service.isListening) {
+    final status = service.statusNotifier.value;
+    if (status == DetectionStatus.requestingPermission ||
+        status == DetectionStatus.listening ||
+        status == DetectionStatus.analyzing) {
       service.cancel();
     }
     super.dispose();
@@ -65,6 +69,9 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
     final accent = Theme.of(context).colorScheme.primary;
 
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.90,
+      ),
       decoration: BoxDecoration(
         color: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -526,18 +533,21 @@ class _MusicDetectorSheetState extends State<MusicDetectorSheet> with SingleTick
               ),
               const SizedBox(width: 10),
               if (sineSong != null) ...[
-                IconButton.filledTonal(
-                  style: IconButton.styleFrom(
-                    backgroundColor: EmberColors.surfaceContainerHigh,
-                    padding: const EdgeInsets.all(12),
+                Selector<PlayerProvider, bool>(
+                  selector: (_, p) => p.isFavorite(sineSong.id),
+                  builder: (context, isFav, _) => IconButton.filledTonal(
+                    style: IconButton.styleFrom(
+                      backgroundColor: EmberColors.surfaceContainerHigh,
+                      padding: const EdgeInsets.all(12),
+                    ),
+                    icon: FaIcon(
+                      isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
+                      color: isFav ? accent : EmberColors.textPrimary,
+                      size: 16,
+                    ),
+                    tooltip: 'Add to Liked Songs',
+                    onPressed: () => player.toggleFavorite(sineSong),
                   ),
-                  icon: FaIcon(
-                    player.isFavorite(sineSong.id) ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
-                    color: player.isFavorite(sineSong.id) ? accent : EmberColors.textPrimary,
-                    size: 16,
-                  ),
-                  tooltip: 'Add to Liked Songs',
-                  onPressed: () => player.toggleFavorite(sineSong),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(

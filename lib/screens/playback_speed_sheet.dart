@@ -186,6 +186,7 @@ class PlaybackSpeedSheet extends StatelessWidget {
                       min: 0.25,
                       max: 2.0,
                       divisions: 35, // 0.05 step
+                      allowedInteraction: SliderInteraction.slideThumb,
                       onChanged: (val) {
                         final rounded = (val * 100).round() / 100.0;
                         player.setSpeed(rounded);

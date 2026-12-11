@@ -70,6 +70,7 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
   Future<void> _checkAppLock() async {
     final enabled = await AppLockService.isLockEnabled();
     if (enabled && !AppLockService.isUnlockedThisSession && mounted) {
+      FocusManager.instance.primaryFocus?.unfocus();
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
@@ -142,6 +143,7 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
   }
 
   void _onTabTapped(int index) {
+    FocusManager.instance.primaryFocus?.unfocus();
     if (_currentIndex == index) return;
     setState(() {
       _currentIndex = index;
@@ -159,6 +161,7 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
 
     return Scaffold(
       backgroundColor: bgColor,
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           // 1. Tab Views with Smooth GPU-Composited Transitions

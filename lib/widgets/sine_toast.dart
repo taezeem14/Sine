@@ -68,10 +68,16 @@ class SineToast {
   static void dismissCurrent() {
     _dismissTimer?.cancel();
     _dismissTimer = null;
-    try {
-      _activeEntry?.remove();
-    } catch (_) {}
+    final entry = _activeEntry;
     _activeEntry = null;
+    if (entry != null) {
+      try {
+        entry.remove();
+      } catch (_) {}
+      try {
+        entry.dispose();
+      } catch (_) {}
+    }
   }
 
   static void show(
@@ -163,6 +169,9 @@ class SineToast {
             } else {
               try {
                 entry.remove();
+              } catch (_) {}
+              try {
+                entry.dispose();
               } catch (_) {}
             }
           },

@@ -14,6 +14,7 @@ import 'car_mode_screen.dart';
 import '../services/app_lock_service.dart';
 import '../services/storage_service.dart';
 import '../constants/app_constants.dart';
+import '../widgets/text_controller_builder.dart';
 
 class SettingsScreen extends StatefulWidget {
   final int initialTab;
@@ -61,13 +62,17 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
 
     return FractionallySizedBox(
       heightFactor: 0.92,
-      child: Container(
-        decoration: BoxDecoration(
-          color: sheetBg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
+      child: AnimatedPadding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+        child: Container(
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
           children: [
             Container(
               width: 38,
@@ -166,6 +171,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -216,7 +222,7 @@ class _SettingsContentState extends State<SettingsContent> {
     } else {
       final verified = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
-          builder: (_) => const AppLockScreen(mode: AppLockMode.unlock),
+          builder: (_) => const AppLockScreen(mode: AppLockMode.changeOld),
         ),
       );
       if (verified == true) {
@@ -229,7 +235,7 @@ class _SettingsContentState extends State<SettingsContent> {
   Future<void> _changePasscode() async {
     final verified = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => const AppLockScreen(mode: AppLockMode.unlock),
+        builder: (_) => const AppLockScreen(mode: AppLockMode.changeOld),
       ),
     );
     if (verified == true && mounted) {
@@ -249,51 +255,59 @@ class _SettingsContentState extends State<SettingsContent> {
     showModalBottomSheet(
       context: context,
       backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+      isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: EmberColors.textMuted.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(2),
+      builder: (sheetCtx) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: EmberColors.textMuted.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                const Text('Neural Stem Separation Engine', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                Text('Prioritize AI models or local matching for Karaoke & Acapella isolation.', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
-                const SizedBox(height: 14),
-                _buildOptionTile('Automatic SOTA (Recommended)', 'BS-RoFormer (12.97dB SDR) -> Demucs v4 -> Studio', player.stemEnginePreference == 'auto', () {
-                  player.setStemEnginePreference('auto');
-                  Navigator.pop(context);
-                }),
-                _buildOptionTile('Force BS-RoFormer Only', 'Exclusive world-record SDR neural space', player.stemEnginePreference == 'bsRoformer', () {
-                  player.setStemEnginePreference('bsRoformer');
-                  Navigator.pop(context);
-                }),
-                _buildOptionTile('Force Demucs v4 Only', 'Fast 4-source hybrid neural network', player.stemEnginePreference == 'demucs', () {
-                  player.setStemEnginePreference('demucs');
-                  Navigator.pop(context);
-                }),
-                _buildOptionTile('YouTube Studio Match Only', 'Bypass AI spaces; match verified backing tracks', player.stemEnginePreference == 'youtube', () {
-                  player.setStemEnginePreference('youtube');
-                  Navigator.pop(context);
-                }),
-                _buildOptionTile('DSP Hardware Only (Offline)', 'Zero network data; instant parametric vocal notch', player.stemEnginePreference == 'dsp', () {
-                  player.setStemEnginePreference('dsp');
-                  Navigator.pop(context);
-                }),
-              ],
+                  const Text('Neural Stem Separation Engine', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text('Prioritize AI models or local matching for Karaoke & Acapella isolation.', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
+                  const SizedBox(height: 14),
+                  _buildOptionTile('Automatic SOTA (Recommended)', 'BS-RoFormer (12.97dB SDR) -> Demucs v4 -> Studio', player.stemEnginePreference == 'auto', () {
+                    player.setStemEnginePreference('auto');
+                    Navigator.pop(sheetCtx);
+                  }),
+                  _buildOptionTile('Force BS-RoFormer Only', 'Exclusive world-record SDR neural space', player.stemEnginePreference == 'bsRoformer', () {
+                    player.setStemEnginePreference('bsRoformer');
+                    Navigator.pop(sheetCtx);
+                  }),
+                  _buildOptionTile('Force Demucs v4 Only', 'Fast 4-source hybrid neural network', player.stemEnginePreference == 'demucs', () {
+                    player.setStemEnginePreference('demucs');
+                    Navigator.pop(sheetCtx);
+                  }),
+                  _buildOptionTile('YouTube Studio Match Only', 'Bypass AI spaces; match verified backing tracks', player.stemEnginePreference == 'youtube', () {
+                    player.setStemEnginePreference('youtube');
+                    Navigator.pop(sheetCtx);
+                  }),
+                  _buildOptionTile('DSP Hardware Only (Offline)', 'Zero network data; instant parametric vocal notch', player.stemEnginePreference == 'dsp', () {
+                    player.setStemEnginePreference('dsp');
+                    Navigator.pop(sheetCtx);
+                  }),
+                ],
+              ),
             ),
           ),
         );
@@ -306,43 +320,51 @@ class _SettingsContentState extends State<SettingsContent> {
     showModalBottomSheet(
       context: context,
       backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
+      isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    decoration: BoxDecoration(
-                      color: EmberColors.textMuted.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(2),
+      builder: (sheetCtx) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: EmberColors.textMuted.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                const Text('Playback Session Recovery', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 6),
-                Text('How Sine handles previously active playback when the app is restarted.', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
-                const SizedBox(height: 14),
-                _buildOptionTile('Prompt (Recommended)', 'Clean startup; show discrete "Resume" banner on Home', player.playbackRecoveryMode == 'prompt', () {
-                  player.setPlaybackRecoveryMode('prompt');
-                  Navigator.pop(context);
-                }),
-                _buildOptionTile('Always Direct Restore', 'Immediately restore queue and seek to exact second', player.playbackRecoveryMode == 'always', () {
-                  player.setPlaybackRecoveryMode('always');
-                  Navigator.pop(context);
-                }),
-                _buildOptionTile('Off (Clean Every Start)', 'Discard previous session; always start with clean player', player.playbackRecoveryMode == 'off', () {
-                  player.setPlaybackRecoveryMode('off');
-                  Navigator.pop(context);
-                }),
-              ],
+                  const Text('Playback Session Recovery', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text('How Sine handles previously active playback when the app is restarted.', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
+                  const SizedBox(height: 14),
+                  _buildOptionTile('Prompt (Recommended)', 'Clean startup; show discrete "Resume" banner on Home', player.playbackRecoveryMode == 'prompt', () {
+                    player.setPlaybackRecoveryMode('prompt');
+                    Navigator.pop(sheetCtx);
+                  }),
+                  _buildOptionTile('Always Direct Restore', 'Immediately restore queue and seek to exact second', player.playbackRecoveryMode == 'always', () {
+                    player.setPlaybackRecoveryMode('always');
+                    Navigator.pop(sheetCtx);
+                  }),
+                  _buildOptionTile('Off (Clean Every Start)', 'Discard previous session; always start with clean player', player.playbackRecoveryMode == 'off', () {
+                    player.setPlaybackRecoveryMode('off');
+                    Navigator.pop(sheetCtx);
+                  }),
+                ],
+              ),
             ),
           ),
         );
@@ -571,11 +593,12 @@ class _SettingsContentState extends State<SettingsContent> {
                       setDialogState(() => isExporting = true);
                       if (Platform.isAndroid) {
                         final safRes = await player.saveSettingsViaSystemPicker();
-                        if (ctx.mounted) {
-                          setDialogState(() => isExporting = false);
-                          Navigator.of(ctx).pop();
+                        if (safRes != null && safRes.cancelled) {
+                          if (ctx.mounted) setDialogState(() => isExporting = false);
+                          return;
                         }
                         if (safRes != null && safRes.saved) {
+                          if (ctx.mounted) Navigator.of(ctx).pop();
                           messenger.showSnackBar(
                             SnackBar(
                               behavior: SnackBarBehavior.floating,
@@ -588,13 +611,10 @@ class _SettingsContentState extends State<SettingsContent> {
                             ),
                           );
                           return;
-                        } else if (safRes != null && safRes.cancelled) {
-                          return;
                         }
                       }
                       final file = await player.exportSettingsToFile();
                       if (ctx.mounted) {
-                        setDialogState(() => isExporting = false);
                         Navigator.of(ctx).pop();
                       }
                       if (file != null) {
@@ -737,11 +757,12 @@ class _SettingsContentState extends State<SettingsContent> {
                       setDialogState(() => isExporting = true);
                       if (Platform.isAndroid) {
                         final safRes = await player.saveBackupViaSystemPicker();
-                        if (ctx.mounted) {
-                          setDialogState(() => isExporting = false);
-                          Navigator.of(ctx).pop();
+                        if (safRes != null && safRes.cancelled) {
+                          if (ctx.mounted) setDialogState(() => isExporting = false);
+                          return;
                         }
                         if (safRes != null && safRes.saved) {
+                          if (ctx.mounted) Navigator.of(ctx).pop();
                           messenger.showSnackBar(
                             SnackBar(
                               behavior: SnackBarBehavior.floating,
@@ -754,13 +775,10 @@ class _SettingsContentState extends State<SettingsContent> {
                             ),
                           );
                           return;
-                        } else if (safRes != null && safRes.cancelled) {
-                          return;
                         }
                       }
                       final file = await player.exportLibraryBackupToFile();
                       if (ctx.mounted) {
-                        setDialogState(() => isExporting = false);
                         Navigator.of(ctx).pop();
                       }
                       if (file != null) {
@@ -790,7 +808,6 @@ class _SettingsContentState extends State<SettingsContent> {
   }
 
   void _showRestoreBackupDialog(BuildContext context, PlayerProvider player) {
-    final controller = TextEditingController();
     final messenger = ScaffoldMessenger.of(context);
     bool mergeData = true;
     bool isScanning = true;
@@ -800,8 +817,9 @@ class _SettingsContentState extends State<SettingsContent> {
 
     showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) {
+      builder: (ctx) => TextControllerBuilder(
+        builder: (controllerCtx, controller) => StatefulBuilder(
+          builder: (dialogCtx, setDialogState) {
           if (isScanning && !scanStarted) {
             scanStarted = true;
             player.getAvailableBackupFiles().then((files) async {
@@ -1086,7 +1104,14 @@ class _SettingsContentState extends State<SettingsContent> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('OR PASTE JSON MANUALLY', style: TextStyle(color: EmberColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5)),
+                        const Expanded(
+                          child: Text(
+                            'OR PASTE JSON MANUALLY',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: EmberColors.textSecondary, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+                          ),
+                        ),
                         InkWell(
                           onTap: () async {
                             final data = await Clipboard.getData(Clipboard.kTextPlain);
@@ -1150,7 +1175,6 @@ class _SettingsContentState extends State<SettingsContent> {
                           final detectedFmt = StorageService.detectJsonFormat(raw);
                           final res = await player.importLibraryBackup(raw, merge: mergeData);
                           if (ctx.mounted) {
-                            setDialogState(() => isRestoring = false);
                             nav.pop();
                           }
                           if (res != null) {
@@ -1178,9 +1202,10 @@ class _SettingsContentState extends State<SettingsContent> {
                 ),
               ],
           );
-        },
+          },
+        ),
       ),
-    ).then((_) => controller.dispose());
+    );
   }
 
   Widget _buildThemeSection(BuildContext context, PlayerProvider player) {
@@ -1444,9 +1469,7 @@ class _SettingsContentState extends State<SettingsContent> {
     int g = (pickerColor.g * 255).round();
     int b = (pickerColor.b * 255).round();
     HSVColor hsvColor = HSVColor.fromColor(pickerColor);
-    final hexController = TextEditingController(
-      text: pickerColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase(),
-    );
+    final initialHex = pickerColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase();
 
     final curatedSwatches = const [
       Color(0xFF00E5FF),
@@ -1465,8 +1488,10 @@ class _SettingsContentState extends State<SettingsContent> {
 
     showDialog(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setPickerState) {
+      builder: (ctx) => TextControllerBuilder(
+        initialText: initialHex,
+        builder: (controllerCtx, hexController) => StatefulBuilder(
+          builder: (context, setPickerState) {
           final hexStr = '#${pickerColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
 
           return AlertDialog(
@@ -1484,9 +1509,13 @@ class _SettingsContentState extends State<SettingsContent> {
                   child: Icon(Icons.colorize_rounded, color: pickerColor, size: 18),
                 ),
                 const SizedBox(width: 10),
-                const Text(
-                  'Custom Theme Color',
-                  style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+                const Expanded(
+                  child: Text(
+                    'Custom Theme Color',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),
@@ -1800,9 +1829,10 @@ class _SettingsContentState extends State<SettingsContent> {
               ),
             ],
           );
-        },
+          },
+        ),
       ),
-    ).whenComplete(hexController.dispose);
+    );
   }
 
   Widget _buildOptionTile(String title, String subtitle, bool isSelected, VoidCallback onTap) {
@@ -2260,7 +2290,7 @@ class _SettingsContentState extends State<SettingsContent> {
       return ListView(
         physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
         controller: widget.scrollController,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 24),
         children: [
           _buildSearchBar(activeAccent),
           if (filteredItems.isNotEmpty)
@@ -2291,7 +2321,7 @@ class _SettingsContentState extends State<SettingsContent> {
       physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
       controller: widget.scrollController,
       cacheExtent: 600,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.fromLTRB(16, 8, 16, MediaQuery.paddingOf(context).bottom + 24),
       itemCount: 10,
       itemBuilder: (context, index) {
         switch (index) {
@@ -3150,6 +3180,7 @@ class _CrossfadeSettingsTileState extends State<_CrossfadeSettingsTile> {
               min: 0,
               max: 12,
               divisions: 12,
+              allowedInteraction: SliderInteraction.slideThumb,
               label: seconds > 0 ? '${seconds}s' : 'Off',
               onChanged: (val) {
                 final next = val.toInt();
