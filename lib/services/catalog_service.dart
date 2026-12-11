@@ -26,77 +26,109 @@ class CatalogService {
     MusicCategory(
       key: 'trending',
       icon: FontAwesomeIcons.bolt,
-      title: 'Trending Electric Hits',
-      subtitle: 'Curated electronic dance & festival anthems • High-Fidelity Audio',
-      searchQuery: 'electronic dance hits official audio song',
+      title: "Today's Top Hits",
+      subtitle: 'Real trending English hits • Official studio releases',
+      searchQuery: 'billboard hot 100 trending english songs official audio',
     ),
     MusicCategory(
       key: 'top_hits',
       icon: FontAwesomeIcons.headphones,
       title: 'Global Top 50',
-      subtitle: 'The hottest tracks worldwide',
-      searchQuery: 'pop hits 2026 official audio single',
+      subtitle: 'The hottest English chart-toppers right now',
+      searchQuery: 'billboard hot pop hits english songs official audio',
     ),
     MusicCategory(
       key: 'pop',
       icon: FontAwesomeIcons.compactDisc,
       title: 'Pop Anthems',
-      subtitle: 'Upbeat melodies & anthems',
-      searchQuery: 'pop hits songs official audio',
+      subtitle: 'Upbeat English pop melodies & chart hits',
+      searchQuery: 'pop certified trending english songs official audio',
     ),
     MusicCategory(
       key: 'hiphop',
       icon: FontAwesomeIcons.microphoneLines,
       title: 'Hip-Hop & Rap',
-      subtitle: 'Beats, bars & urban hits',
-      searchQuery: 'hip hop rap songs official audio',
+      subtitle: 'Real hip-hop, bars & urban hits',
+      searchQuery: 'hip hop rap trending english singles official audio',
     ),
     MusicCategory(
       key: 'lofi',
       icon: FontAwesomeIcons.headphones,
       title: 'Lo-Fi Chill',
-      subtitle: 'Atmospheric study & relax beats',
-      searchQuery: 'chill lofi hip hop beat track',
+      subtitle: 'Atmospheric study & relax instrumentals',
+      searchQuery: 'lofi loft chill beats instrumental track',
     ),
     MusicCategory(
       key: 'electronic',
       icon: FontAwesomeIcons.bolt,
       title: 'Electronic & Dance',
-      subtitle: 'EDM, Synthwave & Club',
-      searchQuery: 'electronic dance edm song official audio',
+      subtitle: 'Original EDM, Synthwave & Club releases',
+      searchQuery: 'dance electronic hits official audio single',
     ),
     MusicCategory(
       key: 'rock',
       icon: FontAwesomeIcons.guitar,
       title: 'Rock & Alternative',
       subtitle: 'Anthems, guitars & indie rock',
-      searchQuery: 'rock alternative anthems official audio',
+      searchQuery: 'rock alternative hits official audio',
     ),
     MusicCategory(
       key: 'acoustic',
       icon: FontAwesomeIcons.music,
       title: 'Acoustic & Calm',
-      subtitle: 'Soothing vocals and melodies',
-      searchQuery: 'acoustic indie folk song official audio',
+      subtitle: 'Soothing English vocals and acoustic singles',
+      searchQuery: 'acoustic indie folk english song official audio',
     ),
   ];
+
+  /// Verified official English YouTube Music editorial & US chart playlists (finite curated sources)
+  /// used before search fallback so Home & category pills surface genuine real charting tracks.
+  static const Map<String, List<String>> _categoryChartBrowseIds = {
+    'trending': [
+      'RDCLAK5uy_kmPRjHDECIcuVwnKsx2Ng7fyNgFKWNJFs', // YouTube Music: The Hit List
+      'RDCLAK5uy_lBNUteBRencHzKelu5iDHwLF6mYqjL-JU', // Pop Certified
+    ],
+    'top_hits': [
+      'RDCLAK5uy_lBNUteBRencHzKelu5iDHwLF6mYqjL-JU', // Pop Certified
+      'PL4fGSI1pDJn69On1f-8NAvX_CYlx7QyZc', // Top 100 Music Videos United States
+    ],
+    'pop': [
+      'RDCLAK5uy_lBNUteBRencHzKelu5iDHwLF6mYqjL-JU', // Pop Certified
+      'PL4fGSI1pDJn77aK7sAW2AT0oOzo5inWY8', // Top 50 Pop United States
+    ],
+    'hiphop': [
+      'PL4fGSI1pDJn4fmCoF1vKHLtivI0f9yHiF', // Top 50 Hip Hop United States
+      'RDCLAK5uy_kw2wIlEv9llILhO0qoMTLsBBhmjzuibAc', // Hip Hop Hits
+    ],
+    'electronic': [
+      'PL4fGSI1pDJn4rBU0RHnR6-b1_uE20CzRH', // Top 50 Dance & Electronic United States
+    ],
+    'rock': [
+      'PL4fGSI1pDJn5LOptOQixqnzXNGjNXAgYY', // Top 50 Rock United States
+    ],
+    'lofi': [
+      'RDCLAK5uy_kb7EBi6y3GrtJri4_ZH56Ms786DFEimbM', // Lofi Loft
+      'RDCLAK5uy_nZJzoZEBYRptA2XXskbxGTvKkevapT_F4', // Lofi Flow State
+    ],
+  };
 
   static const int _maxCategoryCache = 30;
   static final Map<String, YouTubePageResult> _categoryPageCache = {};
 
+  @visibleForTesting
+  static void clearCacheForTest() => _categoryPageCache.clear();
+
   static final Map<String, String> _genreSearchTerms = {
-    'electric & dance': 'electronic dance edm song official audio',
-    'today\'s top hits': 'trending hits 2026 official audio single',
-    'pop global': 'pop hits songs official audio',
-    'hip-hop & rap': 'hip hop rap songs official audio',
+    'electric & dance': 'dance electronic hits official audio single',
+    'today\'s top hits': 'billboard hot 100 trending english songs official audio',
+    'pop global': 'pop certified trending english songs official audio',
+    'hip-hop & rap': 'hip hop rap trending english singles official audio',
     'rock & alt': 'rock classics alternative songs official audio',
-    'indie vibes': 'indie rock alternative song official audio',
-    'chill & lo-fi': 'chill lofi hip hop beat track',
-    'bollywood hits': 'bollywood hindi hit song official audio',
-    'pakistani hits': 'pakistani coke studio urdu song official audio',
-    'workout & hype': 'workout gym hype song official audio',
+    'indie vibes': 'indie rock alternative english song official audio',
+    'chill & lo-fi': 'lofi loft chill beats instrumental track',
+    'workout & hype': 'workout gym hype english song official audio',
     'classical & piano': 'classical piano solo piece',
-    'acoustic & folk': 'acoustic guitar folk song official audio',
+    'acoustic & folk': 'acoustic guitar folk english song official audio',
   };
 
   /// Normalizes pill labels or slugs ('All', 'Top Hits', 'Hip-Hop', 'Lo-Fi', etc.) to canonical category keys.
@@ -179,7 +211,48 @@ class CatalogService {
     return true;
   }
 
-  static bool _isValidMusicTrack(Song song) => isValidMusicTrack(song);
+  static final RegExp _nonLatinScriptRegex = RegExp(
+    r'[\u0400-\u04FF\u0590-\u05FF\u0600-\u06FF\u0900-\u0DFF\u0E00-\u0E7F\u1100-\u11FF\u3040-\u30FF\u3130-\u318F\u4E00-\u9FFF\uAC00-\uD7AF]',
+  );
+
+  static final RegExp _nonEnglishDiacriticsRegex = RegExp(r'[ñÑ¿¡ãÃõÕáÁíÍóÓúÚ]');
+
+  static final RegExp _nonEnglishRegionalRegex = RegExp(
+    r'\b(?:la\s+noche|por\s+mujeres|marlboro\s+rojo|bby\s+wow|por\s+ti|para\s+ti|'
+    r'te\s+amo|mi\s+amor|corazon|mujeres|perfecta|contigo|siempre|bailando|perreo|'
+    r'reggaeton|corrido|corridos|cumbia|bachata|salsa|en\s+vivo|una\s+noche|sin\s+ti|'
+    r'solo\s+tu|fuerza\s+regida|anuel\s+aa|peso\s+pluma|natanael\s+cano|karol\s+g|'
+    r'rauw\s+alejandro|myke\s+towers|dany\s+ome|grupo\s+frontera|el\s+alfa|neton\s+vega|hades66|'
+    r'dil|pyaar|pyar|ishq|mohabbat|zindagi|tere|mere|tera|mera|tumhe|sanam|yaar|kabhi|mujhe|'
+    r'aashiqui|bewafa|guzarish|alfaaz|dilruba|dilnasheen|khuda|rabba|sajna|mahi|dholna|'
+    r'jatt|yaari|gabru|pardesi|duniya|shukriya|bollywood|kalyani|arijit\s+singh|alka\s+yagnik|'
+    r'udit\s+narayan|shreya\s+ghoshal|kumar\s+sanu|rito\s+riba|satinder\s+sartaaj|'
+    r'hamza\s+malik|zain\s+zohaib|punjabi|hindi|urdu|bhojpuri|haryanvi|tamil|telugu|'
+    r'malayalam|kannada|marathi|gujarati|bengali|coke\s+studio|'
+    r'k-pop|kpop|j-pop|jpop|anime\s+ost|opening\s+theme|ending\s+theme|korean\s+ver|japanese\s+ver)\b',
+    caseSensitive: false,
+  );
+
+  /// Strict filter for the Home front page & trending categories:
+  /// enforces real trending English original tracks with zero remixes, zero AI songs,
+  /// and zero non-English / regional / compilation spam.
+  @visibleForTesting
+  static bool isRealEnglishTrendingTrack(Song song) {
+    if (!isValidMusicTrack(song)) return false;
+
+    final title = song.title.trim();
+    final artist = song.artist.trim();
+    final combined = '$title $artist';
+
+    if (_nonLatinScriptRegex.hasMatch(combined)) return false;
+    if (_nonEnglishDiacriticsRegex.hasMatch(combined)) return false;
+    if (_nonEnglishRegionalRegex.hasMatch(combined)) return false;
+    if (YouTubeImporterService.isRemixOrAiTitleOrArtist(title, artist)) {
+      return false;
+    }
+
+    return true;
+  }
 
   /// NewPipe-style paged online search supporting infinite continuation tokens.
   static Future<YouTubePageResult> searchOnlinePaged(
@@ -187,6 +260,7 @@ class CatalogService {
     String? continuationToken,
     Set<String>? seenIds,
     bool filterCompilations = false,
+    bool englishRealOnly = false,
   }) async {
     final cleanQ = query.trim();
     if (cleanQ.isEmpty && (continuationToken == null || continuationToken.isEmpty)) {
@@ -197,8 +271,9 @@ class CatalogService {
     final collected = <Song>[];
     String? nextToken = continuationToken;
 
-    // Fetch page (and if compilation filtering pruned heavily, pull up to 3 pages instead of leaking junk).
-    final maxAttempts = filterCompilations ? 3 : 1;
+    // Fetch page (and if compilation/real-English filtering pruned heavily, pull up to 3 pages).
+    final applyFilter = filterCompilations || englishRealOnly;
+    final maxAttempts = applyFilter ? 3 : 1;
     for (int attempt = 0; attempt < maxAttempts; attempt++) {
       if (attempt > 0 && (nextToken == null || nextToken.isEmpty)) break;
 
@@ -206,15 +281,17 @@ class CatalogService {
         cleanQ,
         continuationToken: attempt == 0 ? continuationToken : nextToken,
         seenIds: seen,
-        excludeCompilations: filterCompilations,
+        excludeCompilations: applyFilter,
+        excludeRemixesAndAi: englishRealOnly,
       );
 
       nextToken = page.continuationToken;
       if (page.songs.isEmpty) break;
 
-      if (filterCompilations) {
-        final valid = page.songs.where(isValidMusicTrack).toList();
-        collected.addAll(valid);
+      if (englishRealOnly) {
+        collected.addAll(page.songs.where(isRealEnglishTrendingTrack));
+      } else if (filterCompilations) {
+        collected.addAll(page.songs.where(isValidMusicTrack));
       } else {
         collected.addAll(page.songs);
       }
@@ -286,13 +363,74 @@ class CatalogService {
     }
 
     final seen = seenIds ?? <String>{};
+    final chartPlaylists = _categoryChartBrowseIds[normKey];
 
-    // Fetch via NewPipe InnerTube paged search (with continuation token for infinite scrolling!)
+    // Tier 1: Genuine YouTube Music English editorial / US Chart playlists (`WEB_REMIX` + `gl: US`),
+    // supporting seamless multi-chart and search continuation without regional/remix/AI spam.
+    if (chartPlaylists != null && chartPlaylists.isNotEmpty) {
+      final isChartToken = continuationToken != null && continuationToken.startsWith('__chart__');
+      if (isInitialPage || isChartToken) {
+        int chartIdx = 0;
+        String? innerToken;
+        if (isChartToken) {
+          final rest = continuationToken.substring('__chart__'.length);
+          final sep = rest.indexOf('|');
+          if (sep > 0) {
+            chartIdx = int.tryParse(rest.substring(0, sep)) ?? 0;
+            final rawTok = rest.substring(sep + 1);
+            innerToken = rawTok.isEmpty ? null : rawTok;
+          }
+        }
+
+        final collected = <Song>[];
+        String? nextContinuation;
+
+        for (int idx = chartIdx; idx < chartPlaylists.length; idx++) {
+          final page = await YouTubeImporterService.fetchMusicPlaylistPage(
+            chartPlaylists[idx],
+            continuationToken: idx == chartIdx ? innerToken : null,
+            seenIds: seen,
+            excludeCompilations: true,
+            excludeRemixesAndAi: true,
+          );
+          if (page != null && page.songs.isNotEmpty) {
+            collected.addAll(page.songs.where(isRealEnglishTrendingTrack));
+            if (page.continuationToken != null && page.continuationToken!.isNotEmpty) {
+              nextContinuation = '__chart__$idx|${page.continuationToken}';
+              if (collected.length >= 16) break;
+            } else if (idx + 1 < chartPlaylists.length) {
+              nextContinuation = '__chart__${idx + 1}|';
+              if (collected.length >= 16) break;
+            }
+          }
+          innerToken = null;
+        }
+
+        if (collected.isNotEmpty) {
+          final result = YouTubePageResult(
+            songs: collected,
+            continuationToken: nextContinuation ?? '__search__',
+          );
+          if (isInitialPage) {
+            _cacheCategoryPage(normKey, result);
+          }
+          return result;
+        }
+      }
+    }
+
+    final searchToken = (continuationToken == '__search__' ||
+            (continuationToken != null && continuationToken.startsWith('__chart__')))
+        ? null
+        : continuationToken;
+
+    // Tier 2 / Mock-test / Overflow Continuation: Strict US/English real-track paged search
     final ytPage = await searchOnlinePaged(
       effectiveQuery,
-      continuationToken: continuationToken,
+      continuationToken: searchToken,
       seenIds: seen,
       filterCompilations: true,
+      englishRealOnly: true,
     );
 
     if (ytPage.songs.isNotEmpty) {
@@ -302,11 +440,11 @@ class CatalogService {
       return ytPage;
     }
 
-    // Fallback on initial page if YouTube search was blocked: iTunes Music API
+    // Tier 3 Fallback on initial page if YouTube browse/search was blocked: iTunes Music API (US store)
     if (isInitialPage) {
       try {
         final uri = Uri.parse(
-          'https://itunes.apple.com/search?term=${Uri.encodeComponent(effectiveQuery)}&media=music&entity=song&limit=60',
+          'https://itunes.apple.com/search?term=${Uri.encodeComponent(effectiveQuery)}&country=us&media=music&entity=song&limit=60',
         );
         final resp = await HttpClientPool.client.get(uri).timeout(const Duration(seconds: 6));
         if (resp.statusCode == 200) {
@@ -332,7 +470,7 @@ class CatalogService {
               streamUrl: '',
               source: 'itunes',
             );
-            if (_isValidMusicTrack(cand)) {
+            if (isRealEnglishTrendingTrack(cand)) {
               songs.add(cand);
             }
           }

@@ -10,6 +10,7 @@ import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
 import '../constants/app_constants.dart';
 import '../widgets/sine_qr_code_sheet.dart';
+import '../widgets/sine_toast.dart';
 import '../widgets/aesthetic_playlist_cover.dart';
 import 'track_options_sheet.dart';
 
@@ -505,25 +506,14 @@ class PlaylistDetailSheet extends StatelessWidget {
                               final playlistId = currentPl.id;
                               player.removeSongFromPlaylistAt(playlistId, index);
                               HapticFeedback.lightImpact();
-                              ScaffoldMessenger.of(context).clearSnackBars();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  backgroundColor: EmberColors.surfaceContainerHigh,
-                                  content: Text(
-                                    'Removed "${deletedSong.title}"',
-                                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                                  ),
-                                  action: SnackBarAction(
-                                    label: 'UNDO',
-                                    textColor: EmberColors.primaryAmber,
-                                    onPressed: () {
-                                      player.addSongToPlaylist(playlistId, deletedSong);
-                                    },
-                                  ),
-                                  duration: const Duration(seconds: 3),
-                                  behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                ),
+                              SineToast.show(
+                                context,
+                                message: 'Removed "${deletedSong.title}"',
+                                backgroundColor: EmberColors.surfaceContainerHigh,
+                                actionLabel: 'UNDO',
+                                onAction: () {
+                                  player.addSongToPlaylist(playlistId, deletedSong);
+                                },
                               );
                             },
                             child: Padding(
@@ -702,7 +692,7 @@ class PlaylistDetailSheet extends StatelessWidget {
 
   static void showExportDialog(BuildContext context, PlayerProvider player, Playlist pl) {
     bool isSaving = false;
-    final messenger = ScaffoldMessenger.of(context);
+    final toastHost = SineToast.capture(context);
     final accent = Theme.of(context).colorScheme.primary;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
@@ -782,12 +772,9 @@ class PlaylistDetailSheet extends StatelessWidget {
                               Navigator.of(dCtx).pop();
                             }
                             if (!shared) {
-                              messenger.showSnackBar(
-                                const SnackBar(
-                                  behavior: SnackBarBehavior.floating,
-                                  backgroundColor: EmberColors.error,
-                                  content: Text('Unable to launch share sheet.', style: TextStyle(color: Colors.white)),
-                                ),
+                              toastHost.show(
+                                message: 'Unable to launch share sheet.',
+                                isError: true,
                               );
                             }
                           },
@@ -812,12 +799,9 @@ class PlaylistDetailSheet extends StatelessWidget {
                 final jsonStr = player.exportPlaylistJson(pl);
                 Clipboard.setData(ClipboardData(text: jsonStr));
                 Navigator.of(dCtx).pop();
-                messenger.showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: EmberColors.elevatedSurface(isOled),
-                    content: Text('Playlist "${pl.title}" JSON copied to clipboard!', style: const TextStyle(color: EmberColors.textPrimary)),
-                  ),
+                toastHost.show(
+                  message: 'Playlist "${pl.title}" JSON copied to clipboard!',
+                  backgroundColor: EmberColors.elevatedSurface(isOled),
                 );
               },
             ),
@@ -841,16 +825,10 @@ class PlaylistDetailSheet extends StatelessWidget {
                           Navigator.of(dCtx).pop();
                         }
                         if (safRes != null && safRes.saved) {
-                          messenger.showSnackBar(
-                            SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              backgroundColor: EmberColors.elevatedSurface(isOled),
-                              duration: const Duration(seconds: 4),
-                              content: Text(
-                                'Saved "${safRes.name ?? pl.title}" successfully!',
-                                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12.5),
-                              ),
-                            ),
+                          toastHost.show(
+                            message: 'Saved "${safRes.name ?? pl.title}" successfully!',
+                            backgroundColor: EmberColors.elevatedSurface(isOled),
+                            duration: const Duration(seconds: 4),
                           );
                           return;
                         } else if (safRes != null && safRes.cancelled) {
@@ -864,21 +842,15 @@ class PlaylistDetailSheet extends StatelessWidget {
                         Navigator.of(dCtx).pop();
                       }
                       if (file != null) {
-                        messenger.showSnackBar(
-                          SnackBar(
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: EmberColors.elevatedSurface(isOled),
-                            duration: const Duration(seconds: 4),
-                            content: Text('Playlist saved to:\n${file.path}', style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12)),
-                          ),
+                        toastHost.show(
+                          message: 'Playlist saved to:\n${file.path}',
+                          backgroundColor: EmberColors.elevatedSurface(isOled),
+                          duration: const Duration(seconds: 4),
                         );
                       } else {
-                        messenger.showSnackBar(
-                          const SnackBar(
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: EmberColors.error,
-                            content: Text('Failed to save playlist file.', style: TextStyle(color: Colors.white)),
-                          ),
+                        toastHost.show(
+                          message: 'Failed to save playlist file.',
+                          isError: true,
                         );
                       }
                     },

@@ -7,6 +7,7 @@ import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
 import '../widgets/spectrum_bars.dart';
+import '../widgets/sine_toast.dart';
 import 'track_options_sheet.dart';
 
 typedef SineQueueScreen = QueueDiscoveryScreen;
@@ -350,25 +351,15 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                         if (removalIndex >= 0 && removalIndex < player.queue.length) {
                           player.removeTrackAt(removalIndex);
                         }
-                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: EmberColors.surfaceContainerHigh,
-                            duration: const Duration(seconds: 4),
-                            content: Text(
-                              'Removed "${removedSong.title}" from queue',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: EmberColors.textPrimary, fontSize: 12.5),
-                            ),
-                            action: SnackBarAction(
-                              label: 'Undo',
-                              textColor: Theme.of(context).colorScheme.primary,
-                              onPressed: () {
-                                player.insertInQueue(removalIndex, removedSong);
-                              },
-                            ),
-                          ),
+                        SineToast.show(
+                          context,
+                          message: 'Removed "${removedSong.title}" from queue',
+                          backgroundColor: EmberColors.surfaceContainerHigh,
+                          duration: const Duration(seconds: 4),
+                          actionLabel: 'Undo',
+                          onAction: () {
+                            player.insertInQueue(removalIndex, removedSong);
+                          },
                         );
                       },
                       child: Padding(
@@ -557,15 +548,12 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                             onPressed: () {
                               HapticFeedback.lightImpact();
                               player.addToQueue(song);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  backgroundColor: EmberColors.surfaceContainerHigh,
-                                  duration: const Duration(seconds: 1),
-                                  content: Text(
-                                    'Added "${song.title}" to queue',
-                                    style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontSize: 12.5),
-                                  ),
-                                ),
+                              SineToast.show(
+                                context,
+                                message: 'Added "${song.title}" to queue',
+                                backgroundColor: EmberColors.surfaceContainerHigh,
+                                textColor: Theme.of(context).colorScheme.secondary,
+                                duration: const Duration(seconds: 1),
                               );
                             },
                           ),

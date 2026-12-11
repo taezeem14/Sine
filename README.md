@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.5.1%20(Build%2052)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.5.2%20(Build%2053)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.5.1)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.1.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.5.2)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.2.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,6 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
+- [What's New in v1.5.2](#-whats-new-in-v152)
 - [What's New in v1.5.1](#-whats-new-in-v151)
 - [What's New in v1.5.0](#-whats-new-in-v150)
 - [What's New in v1.4.10](#-whats-new-in-v1410)
@@ -80,6 +81,13 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.5.2
+
+### 🎵 True Playlist vs. Infinite Mix Separation, Top-Layer Notifications & Pure Trending English Hits
+- **Accurate Two-Type YouTube Playlist Classification**: Parsed YouTube's modern `lockupViewModel` and YouTube Music `musicResponsiveListItemRenderer` playlist rows (`WEB` + `WEB_REMIX`), separated finite editorial/curated playlists (`PL...`, `OLAK5uy_...`, `RDCLAK5uy_...`) from endless personalized YouTube Mixes (`RD<vid>`, `RDMM`, `RDAMVM`, `UL...`), stopped failed standard playlists from falling back into Infinite Mixes, and auto-repaired legacy mislabeled IDs in `Playlist.fromMap`.
+- **Notifications Above Opened Playlist Screens + Loaded App Fonts**: Introduced root-Overlay `SineToast` notifications across playlist details, track options, library dialogs, scanner, QR, metadata, lyrics, queue, and shell errors so toasts always render above open modal sheets while enforcing `EmberTheme`'s `PlusJakartaSans` typography (`snackBarTheme` + `dialogTheme` + `prewarmFonts()`).
+- **Front Page Curated Strictly to Real Trending English Hits**: Routed Home (`Today's Top Hits`) and genre categories through verified official English YouTube Music charts (`VLRDCLAK5uy_...` / US Top Charts) backed by `CatalogService.isRealEnglishTrendingTrack` — eliminating remixes, slowed/sped-up edits, AI-generated/leak tracks, and non-English spam.
 
 ## 🌟 What's New in v1.5.1
 

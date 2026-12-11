@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
+import 'sine_toast.dart';
 
 /// Offline metadata viewer and tag editor sheet for Sine tracks (inspired by Metrolist)
 class TrackMetadataSheet extends StatefulWidget {
@@ -264,18 +265,16 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
                   final newTitle = _titleController.text.trim();
                   final newArtist = _artistController.text.trim();
                   if (newTitle.isNotEmpty) {
+                    final toastHost = SineToast.capture(context);
                     final updated = widget.song.copyWith(
                       title: newTitle,
                       artist: newArtist.isNotEmpty ? newArtist : widget.song.artist,
                     );
                     context.read<PlayerProvider>().updateSongMetadata(updated);
                     Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: EmberColors.elevatedSurface(isOled),
-                        content: const Text('Track metadata saved successfully!', style: TextStyle(color: EmberColors.textPrimary)),
-                      ),
+                    toastHost.show(
+                      message: 'Track metadata saved successfully!',
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
                     );
                   }
                 },

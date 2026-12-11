@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../services/app_lock_service.dart';
 import '../theme/ember_theme.dart';
+import 'sine_toast.dart';
 
 class UpiDonationView extends StatefulWidget {
   final ScrollController? scrollController;
@@ -74,19 +75,13 @@ class _UpiDonationViewState extends State<UpiDonationView> {
     _copyUpiId();
     if (!mounted) return;
     final isOled = EmberTheme.isOled(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: EmberColors.elevatedSurface(isOled),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 4),
-        content: Text(
-          appName != null
-              ? 'Could not open $appName. UPI ID ($upiId) copied to clipboard!'
-              : 'No UPI app responded. UPI ID ($upiId) copied to clipboard!',
-          style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13),
-        ),
-      ),
+    SineToast.show(
+      context,
+      message: appName != null
+          ? 'Could not open $appName. UPI ID ($upiId) copied to clipboard!'
+          : 'No UPI app responded. UPI ID ($upiId) copied to clipboard!',
+      backgroundColor: EmberColors.elevatedSurface(isOled),
+      duration: const Duration(seconds: 4),
     );
   }
 
@@ -96,28 +91,12 @@ class _UpiDonationViewState extends State<UpiDonationView> {
     if (!mounted) return;
     final accent = Theme.of(context).colorScheme.primary;
     final isOled = EmberTheme.isOled(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: EmberColors.elevatedSurface(isOled),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: accent.withValues(alpha: 0.45)),
-        ),
-        duration: const Duration(seconds: 2),
-        content: Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: accent, size: 20),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text(
-                'UPI ID ($upiId) copied to clipboard!',
-                style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-      ),
+    SineToast.show(
+      context,
+      message: 'UPI ID ($upiId) copied to clipboard!',
+      backgroundColor: EmberColors.elevatedSurface(isOled),
+      leading: Icon(Icons.check_circle_rounded, color: accent, size: 20),
+      duration: const Duration(seconds: 2),
     );
   }
 

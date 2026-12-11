@@ -990,11 +990,37 @@ class YouTubeImporterService {
     }
   };
 
+  static const Map<String, dynamic> _webRemixClientContext = {
+    "client": {
+      "clientName": "WEB_REMIX",
+      "clientVersion": "1.20250312.01.00",
+      "hl": "en",
+      "gl": "US",
+    }
+  };
+
   static const Map<String, String> _innerTubeJsonHeaders = {
     'Content-Type': 'application/json',
     'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Accept-Language': 'en-US,en;q=0.9',
   };
+
+  static const Map<String, String> _webRemixJsonHeaders = {
+    'Content-Type': 'application/json',
+    'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Origin': 'https://music.youtube.com',
+    'Referer': 'https://music.youtube.com/',
+    'Accept-Language': 'en-US,en;q=0.9',
+  };
+
+  static final RegExp _durationTokenRegex = RegExp(r'^\d{1,3}:\d{2}(?::\d{2})?$');
+  static final RegExp _videoIdRegex = RegExp(r'^[0-9A-Za-z_-]{11}$');
+
+  /// Canonical classifier distinguishing endless YouTube Mixes (`RD...` excluding `RDCLAK`, and `UL...`)
+  /// from finite user/album/editorial YouTube playlists (`PL...`, `OLAK5uy_...`, `RDCLAK5uy_...`, `UU...`).
+  static bool isMixPlaylistId(String playlistId) => Playlist.isInfiniteYouTubeMixId(playlistId);
 
   /// Safely extracts full concatenated text from InnerTube runs or simpleText maps
   static String? _extractFullText(dynamic obj) {
@@ -1055,11 +1081,48 @@ class YouTubeImporterService {
     return _compilationOrCountdownRegex.hasMatch(trimmed);
   }
 
+  static final RegExp _remixOrDerivativeRegex = RegExp(
+    r'\b(?:remix|remixed|rework|remake|bootleg|vip\s*mix|vip\s*edit|club\s*mix|'
+    r'dance\s*mix|radio\s*mix|extended\s*mix|dj\s*mix|dj\s*set|megamix|mashup|medley|'
+    r'slowed|reverb|sped[\s-]*up|speed[\s-]*up|nightcore|daycore|8d\s*audio|16d\s*audio|'
+    r'bass\s*boosted|phonk\s*edit|lofi\s*flip|lo-fi\s*flip|trap\s*flip|hardstyle|'
+    r'tiktok\s*version|tik\s*tok\s*version|instrumental\s*cover|piano\s*cover|'
+    r'guitar\s*cover|acoustic\s*cover|karaoke|originally\s+performed\s+by|tribute\s+to|'
+    r'fan\s*made|fan-made|cover\s+by|acapella\s*version)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _aiOrFakeSongRegex = RegExp(
+    r'\b(?:ai\s+cover|ai\s+version|ai\s+song|ai\s+music|ai\s+voice|ai\s+generated|'
+    r'made\s+with\s+ai|ai\s+remix|ai\s+track|voiced\s+by\s+ai|suno(?:\s*ai|\.ai)?|'
+    r'udio(?:\s*ai|\.ai)?|boomy|mubert|aiva|elevenlabs|rvc\s+ai|so-vits|'
+    r'gtavi|gta\s*vi|gta\s*6|grand\s+theft\s+auto\s+vi|leaked\s+ai)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _standaloneAiTagRegex = RegExp(r'(?:^|[\s(\[|\-])A\.?I\.?(?:$|[\s)\]|,\-])');
+
+  /// Returns true if raw or cleaned title/artist indicates a remix, slowed/sped-up/nightcore edit,
+  /// karaoke/cover, or AI-generated / fake-leak track.
+  static bool isRemixOrAiTitleOrArtist(String title, [String artist = '']) {
+    final trimmedTitle = title.trim();
+    final trimmedArtist = artist.trim();
+    final combined = '$trimmedTitle $trimmedArtist';
+    if (_remixOrDerivativeRegex.hasMatch(combined)) return true;
+    if (_aiOrFakeSongRegex.hasMatch(combined)) return true;
+    if (_standaloneAiTagRegex.hasMatch(trimmedTitle) ||
+        _standaloneAiTagRegex.hasMatch(trimmedArtist)) {
+      return true;
+    }
+    return false;
+  }
+
   /// Extracts a clean Song from either a `videoRenderer` or `playlistVideoRenderer` map.
   static Song? _songFromInnerTubeVideoMap(
     Map v, {
     String source = 'youtube',
     bool excludeCompilations = false,
+    bool excludeRemixesAndAi = false,
   }) {
     final vId = v['videoId']?.toString().trim();
     if (vId == null || vId.isEmpty) return null;
@@ -1099,8 +1162,15 @@ class YouTubeImporterService {
       }
     }
 
+    if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(rawTitle, rawAuthor)) {
+      return null;
+    }
+
     final meta = parseYouTubeMetadata(rawTitle, rawAuthor);
     if (excludeCompilations && isCompilationOrCountdownTitle(meta.cleanTitle)) {
+      return null;
+    }
+    if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(meta.cleanTitle, meta.cleanArtist)) {
       return null;
     }
     final thumbs = v['thumbnail']?['thumbnails'] as List?;
@@ -1124,9 +1194,193 @@ class YouTubeImporterService {
     );
   }
 
+  /// Extracts a clean Song from YouTube's modern `lockupViewModel` playlist/video card renderer.
+  static Song? _songFromLockupViewModel(
+    Map lv, {
+    String source = 'youtube',
+    bool excludeCompilations = false,
+    bool excludeRemixesAndAi = false,
+  }) {
+    final contentType = lv['contentType']?.toString() ?? '';
+    if (contentType.isNotEmpty && contentType != 'LOCKUP_CONTENT_TYPE_VIDEO') {
+      return null;
+    }
+    final vId = lv['contentId']?.toString().trim() ?? '';
+    if (!_videoIdRegex.hasMatch(vId)) return null;
+
+    final metaVm = lv['metadata']?['lockupMetadataViewModel'];
+    final rawTitle = metaVm?['title']?['content']?.toString().trim() ?? '';
+    if (rawTitle.isEmpty || rawTitle == '[Deleted video]' || rawTitle == '[Private video]') {
+      return null;
+    }
+    if (excludeCompilations && isCompilationOrCountdownTitle(rawTitle)) {
+      return null;
+    }
+
+    String rawAuthor = 'YouTube';
+    final rows = metaVm?['metadata']?['contentMetadataViewModel']?['metadataRows'];
+    if (rows is List && rows.isNotEmpty && rows.first is Map) {
+      final parts = rows.first['metadataParts'];
+      if (parts is List && parts.isNotEmpty && parts.first is Map) {
+        final cand = parts.first['text']?['content']?.toString().trim();
+        if (cand != null && cand.isNotEmpty) rawAuthor = cand;
+      }
+    }
+
+    String? durText;
+    final overlays = lv['contentImage']?['thumbnailViewModel']?['overlays'];
+    if (overlays is List) {
+      for (final o in overlays) {
+        if (o is Map) {
+          final badges = o['thumbnailBottomOverlayViewModel']?['badges'];
+          if (badges is List) {
+            for (final b in badges) {
+              final badgeVm = b is Map ? b['thumbnailBadgeViewModel'] : null;
+              final text = badgeVm is Map ? badgeVm['text']?.toString().trim() : null;
+              if (text != null && text.toUpperCase() == 'LIVE') return null;
+              if (text != null && _durationTokenRegex.hasMatch(text)) {
+                durText = text;
+                break;
+              }
+            }
+          }
+        }
+        if (durText != null) break;
+      }
+    }
+
+    final parsedDur = parseDurationText(durText);
+    if (excludeCompilations && durText != null) {
+      final secs = parsedDur.inSeconds;
+      if (secs > 0 && (secs < 25 || secs > 600)) return null;
+    }
+
+    if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(rawTitle, rawAuthor)) {
+      return null;
+    }
+
+    final meta = parseYouTubeMetadata(rawTitle, rawAuthor);
+    if (excludeCompilations && isCompilationOrCountdownTitle(meta.cleanTitle)) {
+      return null;
+    }
+    if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(meta.cleanTitle, meta.cleanArtist)) {
+      return null;
+    }
+
+    final thumbSources = lv['contentImage']?['thumbnailViewModel']?['image']?['sources'];
+    var art = (thumbSources is List && thumbSources.isNotEmpty && thumbSources.last is Map)
+        ? (thumbSources.last['url']?.toString() ?? 'https://i.ytimg.com/vi/$vId/hqdefault.jpg')
+        : 'https://i.ytimg.com/vi/$vId/hqdefault.jpg';
+    if (art.startsWith('//')) art = 'https:$art';
+
+    return Song(
+      id: 'yt_$vId',
+      title: meta.cleanTitle,
+      artist: meta.cleanArtist.isNotEmpty ? meta.cleanArtist : rawAuthor,
+      duration: parsedDur,
+      artworkUrl: art,
+      streamUrl: 'https://www.youtube.com/watch?v=$vId',
+      source: source,
+    );
+  }
+
+  /// Extracts a clean Song from a YouTube Music `musicResponsiveListItemRenderer`.
+  static Song? _songFromMusicResponsiveItem(
+    Map m, {
+    String source = 'youtube',
+    bool excludeCompilations = false,
+    bool excludeRemixesAndAi = false,
+  }) {
+    final vId = (m['playlistItemData']?['videoId'] ??
+            m['overlay']?['musicItemThumbnailOverlayRenderer']?['content']
+                ?['musicPlayButtonRenderer']?['playNavigationEndpoint']
+                ?['watchEndpoint']?['videoId'])
+        ?.toString()
+        .trim();
+    if (vId == null || !_videoIdRegex.hasMatch(vId)) return null;
+
+    final flexCols = m['flexColumns'];
+    if (flexCols is! List || flexCols.isEmpty) return null;
+
+    final colTexts = <String>[];
+    for (final fc in flexCols) {
+      if (fc is Map) {
+        final t = _extractFullText(fc['musicResponsiveListItemFlexColumnRenderer']?['text'])?.trim() ?? '';
+        colTexts.add(t);
+      }
+    }
+
+    final rawTitle = colTexts.isNotEmpty ? colTexts.first : '';
+    if (rawTitle.isEmpty || rawTitle == '[Deleted video]' || rawTitle == '[Private video]') {
+      return null;
+    }
+    if (excludeCompilations && isCompilationOrCountdownTitle(rawTitle)) {
+      return null;
+    }
+
+    String rawAuthor = '';
+    String? durText;
+    if (colTexts.length > 1 && colTexts[1].isNotEmpty) {
+      final parts = colTexts[1].split(' • ').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      for (final p in parts) {
+        final lower = p.toLowerCase();
+        if (lower == 'song' || lower == 'video' || lower == 'ep' || lower == 'single') continue;
+        if (_durationTokenRegex.hasMatch(p)) {
+          durText ??= p;
+          continue;
+        }
+        if (lower.endsWith('plays') || lower.endsWith('views')) continue;
+        if (rawAuthor.isEmpty) rawAuthor = p;
+      }
+    }
+    if (rawAuthor.isEmpty) rawAuthor = 'YouTube Music';
+
+    final fixedCols = m['fixedColumns'];
+    if (durText == null && fixedCols is List && fixedCols.isNotEmpty && fixedCols.first is Map) {
+      final t = _extractFullText(fixedCols.first['musicResponsiveListItemFixedColumnRenderer']?['text'])?.trim();
+      if (t != null && _durationTokenRegex.hasMatch(t)) {
+        durText = t;
+      }
+    }
+
+    final parsedDur = parseDurationText(durText);
+    if (excludeCompilations && durText != null) {
+      final secs = parsedDur.inSeconds;
+      if (secs > 0 && (secs < 25 || secs > 600)) return null;
+    }
+
+    if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(rawTitle, rawAuthor)) {
+      return null;
+    }
+
+    final meta = parseYouTubeMetadata(rawTitle, rawAuthor);
+    if (excludeCompilations && isCompilationOrCountdownTitle(meta.cleanTitle)) {
+      return null;
+    }
+    if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(meta.cleanTitle, meta.cleanArtist)) {
+      return null;
+    }
+
+    final thumbs = m['thumbnail']?['musicThumbnailRenderer']?['thumbnail']?['thumbnails'] as List?;
+    var art = (thumbs != null && thumbs.isNotEmpty && thumbs.last is Map)
+        ? (thumbs.last['url']?.toString() ?? 'https://i.ytimg.com/vi/$vId/hqdefault.jpg')
+        : 'https://i.ytimg.com/vi/$vId/hqdefault.jpg';
+    if (art.startsWith('//')) art = 'https:$art';
+
+    return Song(
+      id: 'yt_$vId',
+      title: meta.cleanTitle,
+      artist: meta.cleanArtist.isNotEmpty ? meta.cleanArtist : rawAuthor,
+      duration: parsedDur,
+      artworkUrl: art,
+      streamUrl: 'https://www.youtube.com/watch?v=$vId',
+      source: source,
+    );
+  }
+
   /// Recursively walks an InnerTube response subtree collecting all playable video items
-  /// (`videoRenderer`, `playlistVideoRenderer`, `compactVideoRenderer`) and finding the latest
-  /// `continuationToken` (`continuationItemRenderer` / `nextContinuationData`).
+  /// (`videoRenderer`, `playlistVideoRenderer`, `compactVideoRenderer`, `lockupViewModel`,
+  /// `musicResponsiveListItemRenderer`) and finding the latest `continuationToken`.
   static String? _walkInnerTubeItems(
     dynamic node,
     List<Song> outSongs,
@@ -1134,6 +1388,7 @@ class YouTubeImporterService {
     String source = 'youtube',
     int? maxItems,
     bool excludeCompilations = false,
+    bool excludeRemixesAndAi = false,
   }) {
     String? foundToken;
     if (node is List) {
@@ -1145,6 +1400,7 @@ class YouTubeImporterService {
           source: source,
           maxItems: maxItems,
           excludeCompilations: excludeCompilations,
+          excludeRemixesAndAi: excludeRemixesAndAi,
         );
         if (t != null && t.isNotEmpty) foundToken = t;
       }
@@ -1175,7 +1431,52 @@ class YouTubeImporterService {
       if (tok != null && tok.isNotEmpty) foundToken = tok;
     }
 
-    // 2. Video / Playlist Item Extraction
+    // 2. Modern lockupViewModel (YouTube WEB playlists)
+    final lockup = node['lockupViewModel'];
+    if (lockup is Map) {
+      if (maxItems == null || outSongs.length < maxItems) {
+        final vId = lockup['contentId']?.toString().trim();
+        final cType = lockup['contentType']?.toString() ?? '';
+        if (vId != null &&
+            vId.isNotEmpty &&
+            (cType.isEmpty || cType == 'LOCKUP_CONTENT_TYPE_VIDEO') &&
+            seenIds.add(vId)) {
+          final song = _songFromLockupViewModel(
+            lockup,
+            source: source,
+            excludeCompilations: excludeCompilations,
+            excludeRemixesAndAi: excludeRemixesAndAi,
+          );
+          if (song != null) outSongs.add(song);
+        }
+      }
+      return foundToken;
+    }
+
+    // 3. YouTube Music track row (WEB_REMIX playlists, charts & search)
+    final musicItem = node['musicResponsiveListItemRenderer'];
+    if (musicItem is Map) {
+      if (maxItems == null || outSongs.length < maxItems) {
+        final vId = (musicItem['playlistItemData']?['videoId'] ??
+                musicItem['overlay']?['musicItemThumbnailOverlayRenderer']?['content']
+                    ?['musicPlayButtonRenderer']?['playNavigationEndpoint']
+                    ?['watchEndpoint']?['videoId'])
+            ?.toString()
+            .trim();
+        if (vId != null && vId.isNotEmpty && seenIds.add(vId)) {
+          final song = _songFromMusicResponsiveItem(
+            musicItem,
+            source: source,
+            excludeCompilations: excludeCompilations,
+            excludeRemixesAndAi: excludeRemixesAndAi,
+          );
+          if (song != null) outSongs.add(song);
+        }
+      }
+      return foundToken;
+    }
+
+    // 4. Classic Video / Playlist Item Extraction
     final renderer = node['videoRenderer'] ??
         node['playlistVideoRenderer'] ??
         node['compactVideoRenderer'];
@@ -1187,6 +1488,7 @@ class YouTubeImporterService {
             renderer,
             source: source,
             excludeCompilations: excludeCompilations,
+            excludeRemixesAndAi: excludeRemixesAndAi,
           );
           if (song != null) {
             outSongs.add(song);
@@ -1196,7 +1498,7 @@ class YouTubeImporterService {
       return foundToken;
     }
 
-    // 3. Recurse into container nodes (skipping unrelated sidebars/watchNext lockups)
+    // 5. Recurse into container nodes (skipping unrelated sidebars/watchNext lockups)
     for (final entry in node.entries) {
       final key = entry.key.toString();
       if (key == 'secondaryResults' ||
@@ -1213,6 +1515,7 @@ class YouTubeImporterService {
         source: source,
         maxItems: maxItems,
         excludeCompilations: excludeCompilations,
+        excludeRemixesAndAi: excludeRemixesAndAi,
       );
       if (t != null && t.isNotEmpty) foundToken = t;
     }
@@ -1502,6 +1805,96 @@ class YouTubeImporterService {
     return null;
   }
 
+  static Future<YouTubePageResult?> _postInnerTubeBrowse(
+    String cleanPid, {
+    required bool useMusicRemix,
+    String? continuationToken,
+    Set<String>? seenIds,
+    bool excludeCompilations = false,
+    bool excludeRemixesAndAi = false,
+  }) async {
+    final uri = Uri.parse(
+      useMusicRemix
+          ? 'https://music.youtube.com/youtubei/v1/browse?prettyPrint=false'
+          : 'https://www.youtube.com/youtubei/v1/browse?prettyPrint=false',
+    );
+    final headers = useMusicRemix ? _webRemixJsonHeaders : _innerTubeJsonHeaders;
+    final body = <String, dynamic>{
+      'context': useMusicRemix ? _webRemixClientContext : _webClientContext,
+    };
+
+    if (continuationToken != null && continuationToken.isNotEmpty) {
+      body['continuation'] = continuationToken;
+    } else {
+      body['browseId'] = cleanPid.startsWith('VL') ? cleanPid : 'VL$cleanPid';
+    }
+
+    final resp = await HttpClientPool.client
+        .post(uri, headers: headers, body: jsonEncode(body))
+        .timeout(const Duration(seconds: 8));
+    if (resp.statusCode != 200) return null;
+
+    final json = jsonDecode(resp.body) as Map<String, dynamic>;
+    final seen = seenIds ?? <String>{};
+    final songs = <Song>[];
+
+    String? plTitle;
+    String? plDesc;
+    if (continuationToken == null) {
+      plTitle = json['metadata']?['playlistMetadataRenderer']?['title']?.toString() ??
+          _extractFullText(json['header']?['playlistHeaderRenderer']?['title']) ??
+          _extractFullText(json['header']?['musicResponsiveHeaderRenderer']?['title']) ??
+          _extractFullText(json['header']?['pageHeaderRenderer']?['pageTitle']) ??
+          json['microformat']?['microformatDataRenderer']?['title']?.toString();
+      plDesc = json['metadata']?['playlistMetadataRenderer']?['description']?.toString() ??
+          _extractFullText(json['header']?['playlistHeaderRenderer']?['description']) ??
+          json['microformat']?['microformatDataRenderer']?['description']?.toString();
+    }
+
+    final nextToken = _walkInnerTubeItems(
+      json,
+      songs,
+      seen,
+      source: 'youtube',
+      excludeCompilations: excludeCompilations,
+      excludeRemixesAndAi: excludeRemixesAndAi,
+    );
+
+    if (songs.isEmpty && continuationToken == null) return null;
+
+    return YouTubePageResult(
+      songs: songs,
+      continuationToken: nextToken,
+      title: plTitle,
+      description: plDesc,
+      coverUrl: songs.isNotEmpty ? songs.first.artworkUrl : null,
+    );
+  }
+
+  /// Fetches a YouTube Music editorial/chart playlist page via `WEB_REMIX` (`gl: US`, `hl: en`).
+  static Future<YouTubePageResult?> fetchMusicPlaylistPage(
+    String playlistId, {
+    String? continuationToken,
+    Set<String>? seenIds,
+    bool excludeCompilations = true,
+    bool excludeRemixesAndAi = true,
+  }) async {
+    try {
+      final cleanPid = playlistId.replaceFirst('yt_pl_', '').replaceFirst('yt_mix_', '').trim();
+      return await _postInnerTubeBrowse(
+        cleanPid,
+        useMusicRemix: true,
+        continuationToken: continuationToken,
+        seenIds: seenIds,
+        excludeCompilations: excludeCompilations,
+        excludeRemixesAndAi: excludeRemixesAndAi,
+      );
+    } catch (e) {
+      debugPrint('[YouTubeImporterService] fetchMusicPlaylistPage error for $playlistId: $e');
+      return null;
+    }
+  }
+
   /// NewPipe `YoutubePlaylistExtractor` implementation via InnerTube `browse` (`VL<playlistId>` + continuation).
   /// Supports standard playlists of ANY length (100, 500, 5,000+ songs) page by page!
   static Future<YouTubePageResult?> fetchPlaylistPage(
@@ -1511,49 +1904,28 @@ class YouTubeImporterService {
   }) async {
     try {
       final cleanPid = playlistId.replaceFirst('yt_pl_', '').replaceFirst('yt_mix_', '').trim();
-      final Map<String, dynamic> body = {
-        "context": _webClientContext,
-      };
+      final preferMusicFirst = cleanPid.startsWith('RDCLAK') ||
+          cleanPid.startsWith('VLRDCLAK') ||
+          cleanPid.startsWith('OLAK') ||
+          cleanPid.startsWith('VLOLAK');
 
-      if (continuationToken != null && continuationToken.isNotEmpty) {
-        body["continuation"] = continuationToken;
-      } else {
-        body["browseId"] = cleanPid.startsWith('VL') ? cleanPid : 'VL$cleanPid';
-      }
-
-      final resp = await http.post(
-        Uri.parse('https://www.youtube.com/youtubei/v1/browse?prettyPrint=false'),
-        headers: _innerTubeJsonHeaders,
-        body: jsonEncode(body),
-      ).timeout(const Duration(seconds: 8));
-
-      if (resp.statusCode != 200) return null;
-
-      final json = jsonDecode(resp.body) as Map<String, dynamic>;
-      final seen = seenIds ?? <String>{};
-      final songs = <Song>[];
-
-      String? plTitle;
-      String? plDesc;
-      if (continuationToken == null) {
-        plTitle = json['metadata']?['playlistMetadataRenderer']?['title']?.toString() ??
-            _extractFullText(json['header']?['playlistHeaderRenderer']?['title']) ??
-            _extractFullText(
-              json['header']?['pageHeaderRenderer']?['pageTitle'],
-            );
-        plDesc = json['metadata']?['playlistMetadataRenderer']?['description']?.toString() ??
-            _extractFullText(json['header']?['playlistHeaderRenderer']?['description']);
-      }
-
-      final nextToken = _walkInnerTubeItems(json, songs, seen, source: 'youtube');
-
-      return YouTubePageResult(
-        songs: songs,
-        continuationToken: nextToken,
-        title: plTitle,
-        description: plDesc,
-        coverUrl: songs.isNotEmpty ? songs.first.artworkUrl : null,
+      final primary = await _postInnerTubeBrowse(
+        cleanPid,
+        useMusicRemix: preferMusicFirst,
+        continuationToken: continuationToken,
+        seenIds: seenIds,
       );
+      if (primary != null && primary.songs.isNotEmpty) {
+        return primary;
+      }
+
+      final secondary = await _postInnerTubeBrowse(
+        cleanPid,
+        useMusicRemix: !preferMusicFirst,
+        continuationToken: continuationToken,
+        seenIds: seenIds,
+      );
+      return secondary;
     } catch (e) {
       debugPrint('[YouTubeImporterService] fetchPlaylistPage error for $playlistId: $e');
       return null;
@@ -1573,15 +1945,15 @@ class YouTubeImporterService {
         return const YouTubeImportResult(type: YouTubeImportType.unknown, error: 'Invalid YouTube Playlist URL');
       }
 
-      // 1. YouTube Mixes (RD..., RDMM, RDAMVM, RDCLAK..., UL...) -> Infinite Mix Engine
-      if (playlistId.startsWith('RD') || playlistId.startsWith('UL') || clean.contains('list=RD')) {
+      // 1. Only true endless YouTube Mixes (`RD...` excluding `RDCLAK`, and `UL...`) use Infinite Mix Engine.
+      if (isMixPlaylistId(playlistId)) {
         final mixPlaylist = await _importYouTubeMix(videoId, playlistId);
         if (mixPlaylist != null && mixPlaylist.songs.isNotEmpty) {
           return YouTubeImportResult(type: YouTubeImportType.playlist, playlist: mixPlaylist);
         }
       }
 
-      // 2. Standard Playlist / Album via NewPipe InnerTube `browse` + continuation token
+      // 2. Finite Standard / Curated / Album Playlists (`PL...`, `OLAK5uy_...`, `RDCLAK5uy_...`, `UU...`)
       try {
         final seenIds = <String>{};
         final firstPage = await fetchPlaylistPage(playlistId, seenIds: seenIds);
@@ -1590,7 +1962,7 @@ class YouTubeImporterService {
           String? nextToken = firstPage.continuationToken;
 
           // Fetch one extra page eagerly so up to ~200 tracks are immediately ready,
-          // while preserving `nextToken` on the Playlist for infinite scroll of 1,000+ track playlists!
+          // while preserving `nextToken` on the Playlist for finite scroll-to-end pagination!
           if (nextToken != null && nextToken.isNotEmpty) {
             final secondPage = await fetchPlaylistPage(
               playlistId,
@@ -1614,6 +1986,7 @@ class YouTubeImporterService {
             createdAt: DateTime.now(),
             coverUrl: allSongs.first.artworkUrl,
             continuationToken: nextToken,
+            isMix: false,
           );
           return YouTubeImportResult(type: YouTubeImportType.playlist, playlist: playlist);
         }
@@ -1621,7 +1994,7 @@ class YouTubeImporterService {
         debugPrint('[YouTubeImporterService] InnerTube browse playlist fallback: $e');
       }
 
-      // 3. Fallback: youtube_explode_dart stream (unlimited, no .take(500) truncation!)
+      // 3. Fallback: youtube_explode_dart stream (finite playlist only — never convert to a Mix!)
       try {
         String title = 'YouTube Playlist';
         String description = 'Imported YouTube Playlist';
@@ -1658,9 +2031,11 @@ class YouTubeImporterService {
         }
 
         if (songs.isEmpty) {
-          final fallbackMix = await _importYouTubeMix(videoId, playlistId);
-          if (fallbackMix != null && fallbackMix.songs.isNotEmpty) {
-            return YouTubeImportResult(type: YouTubeImportType.playlist, playlist: fallbackMix);
+          if (isMixPlaylistId(playlistId)) {
+            final fallbackMix = await _importYouTubeMix(videoId, playlistId);
+            if (fallbackMix != null && fallbackMix.songs.isNotEmpty) {
+              return YouTubeImportResult(type: YouTubeImportType.playlist, playlist: fallbackMix);
+            }
           }
           return const YouTubeImportResult(type: YouTubeImportType.playlist, error: 'No playable tracks found in playlist');
         }
@@ -1673,6 +2048,7 @@ class YouTubeImporterService {
           songs: songs,
           createdAt: DateTime.now(),
           coverUrl: songs.first.artworkUrl,
+          isMix: false,
         );
 
         return YouTubeImportResult(type: YouTubeImportType.playlist, playlist: playlist);
@@ -1721,6 +2097,7 @@ class YouTubeImporterService {
     int? maxItems,
     bool videosOnly = true,
     bool excludeCompilations = false,
+    bool excludeRemixesAndAi = false,
   }) async {
     final seen = seenIds ?? <String>{};
     try {
@@ -1738,7 +2115,7 @@ class YouTubeImporterService {
         }
       }
 
-      final resp = await http.post(
+      final resp = await HttpClientPool.client.post(
         Uri.parse('https://www.youtube.com/youtubei/v1/search?prettyPrint=false'),
         headers: _innerTubeJsonHeaders,
         body: jsonEncode(reqMap),
@@ -1754,6 +2131,7 @@ class YouTubeImporterService {
           source: 'youtube',
           maxItems: maxItems,
           excludeCompilations: excludeCompilations,
+          excludeRemixesAndAi: excludeRemixesAndAi,
         );
 
         if (songs.isNotEmpty || continuationToken != null) {
@@ -1781,10 +2159,12 @@ class YouTubeImporterService {
       for (final video in searchList.take(effectiveLimit)) {
         if (!seen.add(video.id.value)) continue;
         if (excludeCompilations && isCompilationOrCountdownTitle(video.title)) continue;
+        if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(video.title, video.author)) continue;
         final dur = video.duration;
         if (excludeCompilations && dur != null && (dur.inSeconds < 25 || dur.inSeconds > 600)) continue;
         final meta = parseYouTubeMetadata(video.title, video.author);
         if (excludeCompilations && isCompilationOrCountdownTitle(meta.cleanTitle)) continue;
+        if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(meta.cleanTitle, meta.cleanArtist)) continue;
         fallbackSongs.add(
           Song(
             id: 'yt_${video.id.value}',
@@ -1823,8 +2203,10 @@ class YouTubeImporterService {
                   (durSecs > 0 && (durSecs < 25 || durSecs > 600)))) {
             continue;
           }
+          if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(rawTitle, rawAuthor)) continue;
           final meta = parseYouTubeMetadata(rawTitle, rawAuthor);
           if (excludeCompilations && isCompilationOrCountdownTitle(meta.cleanTitle)) continue;
+          if (excludeRemixesAndAi && isRemixOrAiTitleOrArtist(meta.cleanTitle, meta.cleanArtist)) continue;
           pipedSongs.add(
             Song(
               id: 'yt_$vid',

@@ -9,6 +9,7 @@ import '../models/playlist.dart';
 import '../providers/player_provider.dart';
 import '../services/youtube_importer_service.dart';
 import '../theme/ember_theme.dart';
+import '../widgets/sine_toast.dart';
 
 class SineQrScannerScreen extends StatefulWidget {
   const SineQrScannerScreen({super.key});
@@ -74,9 +75,11 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
         final ytId = uri.queryParameters['ytId'] ?? '';
         final tracksParam = uri.queryParameters['tracks'] ?? '';
         final bool isMix = uri.queryParameters['mix'] == '1' ||
-            playlistId.startsWith('yt_mix_') ||
-            playlistId.startsWith('RD') ||
-            ytId.startsWith('RD');
+            (!Playlist.isFiniteYouTubePlaylistId(playlistId) &&
+                !Playlist.isFiniteYouTubePlaylistId(ytId) &&
+                (playlistId.startsWith('yt_mix_') ||
+                    Playlist.isInfiniteYouTubeMixId(playlistId) ||
+                    Playlist.isInfiniteYouTubeMixId(ytId)));
         String? continuationToken;
         String? nextVideoId;
         String? nextParams;
@@ -342,16 +345,11 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                         }
                         if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
                         if (context.mounted) {
+                          final toastHost = SineToast.capture(context);
                           Navigator.of(context).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              backgroundColor: EmberColors.elevatedSurface(isOled),
-                              content: Text(
-                                'Added "${song.title}" to Liked Songs in Library!',
-                                style: const TextStyle(color: EmberColors.textPrimary),
-                              ),
-                            ),
+                          toastHost.show(
+                            message: 'Added "${song.title}" to Liked Songs in Library!',
+                            backgroundColor: EmberColors.elevatedSurface(isOled),
                           );
                         }
                       },
@@ -572,16 +570,11 @@ class _SineQrScannerScreenState extends State<SineQrScannerScreen> with SingleTi
                         await player.importScannedPlaylist(playlist);
                         if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
                         if (context.mounted) {
+                          final toastHost = SineToast.capture(context);
                           Navigator.of(context).pop();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              backgroundColor: EmberColors.elevatedSurface(isOled),
-                              content: Text(
-                                'Saved "${playlist.title}" to Library!',
-                                style: const TextStyle(color: EmberColors.textPrimary),
-                              ),
-                            ),
+                          toastHost.show(
+                            message: 'Saved "${playlist.title}" to Library!',
+                            backgroundColor: EmberColors.elevatedSurface(isOled),
                           );
                         }
                       },

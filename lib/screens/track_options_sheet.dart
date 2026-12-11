@@ -7,6 +7,7 @@ import '../models/playlist.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
 import '../widgets/sine_qr_code_sheet.dart';
+import '../widgets/sine_toast.dart';
 import 'sound_shaping_sheet.dart';
 import '../widgets/track_metadata_sheet.dart';
 
@@ -174,14 +175,12 @@ class TrackOptionsSheet extends StatelessWidget {
                             title: Text(p.title, style: const TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.w600)),
                             subtitle: Text('${p.songs.length} tracks', style: const TextStyle(color: EmberColors.textMuted, fontSize: 12)),
                             onTap: () {
+                              final toastHost = SineToast.capture(context);
                               player.addSongToPlaylist(p.id, song);
                               Navigator.pop(ctx);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  behavior: SnackBarBehavior.floating,
-                                  backgroundColor: EmberColors.elevatedSurface(isOled),
-                                  content: Text('Added to "${p.title}"', style: const TextStyle(color: EmberColors.textPrimary)),
-                                ),
+                              toastHost.show(
+                                message: 'Added to "${p.title}"',
+                                backgroundColor: EmberColors.elevatedSurface(isOled),
                               );
                             },
                           ),
@@ -329,15 +328,12 @@ class TrackOptionsSheet extends StatelessWidget {
                 title: 'Stop Playback / Cut Song',
                 subtitle: 'Immediately stop playing and dismiss active song',
                 onTap: () {
-                  final messenger = ScaffoldMessenger.of(hostContext);
+                  final toastHost = SineToast.capture(hostContext);
                   Navigator.pop(context);
                   player.stopPlayback();
-                  messenger.showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      backgroundColor: EmberColors.elevatedSurface(isOled),
-                      content: const Text('Playback stopped', style: TextStyle(color: EmberColors.textPrimary)),
-                    ),
+                  toastHost.show(
+                    message: 'Playback stopped',
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
                   );
                 },
               ),
@@ -371,15 +367,13 @@ class TrackOptionsSheet extends StatelessWidget {
                 title: 'Remove Download',
                 subtitle: 'Delete offline audio file from device storage',
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(hostContext);
+                  final toastHost = SineToast.capture(hostContext);
                   Navigator.pop(context);
                   await player.deleteDownload(song.id);
-                  messenger.showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      backgroundColor: EmberColors.elevatedSurface(isOled),
-                      content: const Text('Removed track from downloads', style: TextStyle(color: EmberColors.error)),
-                    ),
+                  toastHost.show(
+                    message: 'Removed track from downloads',
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    textColor: EmberColors.error,
                   );
                 },
               )
@@ -390,31 +384,23 @@ class TrackOptionsSheet extends StatelessWidget {
                 title: 'Download Audio (MP3/M4A)',
                 subtitle: 'Save high-bitrate audio to Sine-Music folder',
                 onTap: () async {
-                  final messenger = ScaffoldMessenger.of(hostContext);
+                  final toastHost = SineToast.capture(hostContext);
                   Navigator.pop(context);
-                  messenger.showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      backgroundColor: EmberColors.elevatedSurface(isOled),
-                      content: Text('Downloading "${song.title}" audio...', style: const TextStyle(color: EmberColors.textPrimary)),
-                    ),
+                  toastHost.show(
+                    message: 'Downloading "${song.title}" audio...',
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
                   );
                   final path = await player.downloadAudio(song);
                   if (path != null) {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: EmberColors.elevatedSurface(isOled),
-                        content: const Text('Saved to Sine-Music folder!', style: TextStyle(color: EmberColors.textPrimary)),
-                      ),
+                    toastHost.show(
+                      message: 'Saved to Sine-Music folder!',
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
                     );
                   } else {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: EmberColors.elevatedSurface(isOled),
-                        content: const Text('Audio download failed. Check network or storage.', style: TextStyle(color: EmberColors.error)),
-                      ),
+                    toastHost.show(
+                      message: 'Audio download failed. Check network or storage.',
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      textColor: EmberColors.error,
                     );
                   }
                 },
@@ -424,31 +410,23 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Download Video (MP4)',
               subtitle: 'Save HD video directly to Movies/Sine-Videos folder',
               onTap: () async {
-                final messenger = ScaffoldMessenger.of(hostContext);
+                final toastHost = SineToast.capture(hostContext);
                 Navigator.pop(context);
-                messenger.showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: EmberColors.elevatedSurface(isOled),
-                    content: Text('Downloading MP4 video for "${song.title}"...', style: const TextStyle(color: EmberColors.textPrimary)),
-                  ),
+                toastHost.show(
+                  message: 'Downloading MP4 video for "${song.title}"...',
+                  backgroundColor: EmberColors.elevatedSurface(isOled),
                 );
                 final path = await player.downloadVideo(song);
                 if (path != null) {
-                  messenger.showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      backgroundColor: EmberColors.elevatedSurface(isOled),
-                      content: const Text('Video saved to Movies/Sine-Videos folder!', style: TextStyle(color: EmberColors.textPrimary)),
-                    ),
+                  toastHost.show(
+                    message: 'Video saved to Movies/Sine-Videos folder!',
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
                   );
                 } else {
-                  messenger.showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      backgroundColor: EmberColors.elevatedSurface(isOled),
-                      content: const Text('Video download failed. Check network or storage.', style: TextStyle(color: EmberColors.error)),
-                    ),
+                  toastHost.show(
+                    message: 'Video download failed. Check network or storage.',
+                    backgroundColor: EmberColors.elevatedSurface(isOled),
+                    textColor: EmberColors.error,
                   );
                 }
               },
@@ -458,15 +436,12 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Start Song Radio',
               subtitle: 'Infinite algorithmic station seeded from this track',
               onTap: () {
-                final messenger = ScaffoldMessenger.of(hostContext);
+                final toastHost = SineToast.capture(hostContext);
                 Navigator.pop(context);
                 player.startRadio(song, isArtistRadio: false);
-                messenger.showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: EmberColors.elevatedSurface(isOled),
-                    content: Text('Started Song Radio based on "${song.title}"', style: const TextStyle(color: EmberColors.textPrimary)),
-                  ),
+                toastHost.show(
+                  message: 'Started Song Radio based on "${song.title}"',
+                  backgroundColor: EmberColors.elevatedSurface(isOled),
                 );
               },
             ),
@@ -475,15 +450,12 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Start Artist Radio',
               subtitle: 'Explore music from ${song.artist} & similar artists',
               onTap: () {
-                final messenger = ScaffoldMessenger.of(hostContext);
+                final toastHost = SineToast.capture(hostContext);
                 Navigator.pop(context);
                 player.startRadio(song, isArtistRadio: true);
-                messenger.showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: EmberColors.elevatedSurface(isOled),
-                    content: Text('Started Artist Radio for "${song.artist}"', style: const TextStyle(color: EmberColors.textPrimary)),
-                  ),
+                toastHost.show(
+                  message: 'Started Artist Radio for "${song.artist}"',
+                  backgroundColor: EmberColors.elevatedSurface(isOled),
                 );
               },
             ),
@@ -492,15 +464,12 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Play Next',
               subtitle: 'Insert track right after current song',
               onTap: () {
-                final messenger = ScaffoldMessenger.of(hostContext);
+                final toastHost = SineToast.capture(hostContext);
                 Navigator.pop(context);
                 player.playNext(song);
-                messenger.showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: EmberColors.elevatedSurface(isOled),
-                    content: Text('"${song.title}" will play next', style: const TextStyle(color: EmberColors.textPrimary)),
-                  ),
+                toastHost.show(
+                  message: '"${song.title}" will play next',
+                  backgroundColor: EmberColors.elevatedSurface(isOled),
                 );
               },
             ),
@@ -509,15 +478,12 @@ class TrackOptionsSheet extends StatelessWidget {
               title: 'Add to Queue',
               subtitle: 'Append track to the bottom of the queue',
               onTap: () {
-                final messenger = ScaffoldMessenger.of(hostContext);
+                final toastHost = SineToast.capture(hostContext);
                 Navigator.pop(context);
                 player.addToQueue(song);
-                messenger.showSnackBar(
-                  SnackBar(
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: EmberColors.elevatedSurface(isOled),
-                    content: Text('Added "${song.title}" to queue', style: const TextStyle(color: EmberColors.textPrimary)),
-                  ),
+                toastHost.show(
+                  message: 'Added "${song.title}" to queue',
+                  backgroundColor: EmberColors.elevatedSurface(isOled),
                 );
               },
             ),

@@ -27,9 +27,48 @@ class Playlist {
     this.isMix = false,
   });
 
+  /// Canonical check distinguishing YouTube finite playlists (`PL`, `OLAK5uy_`, `RDCLAK5uy_`, etc.)
+  /// from endless personalized YouTube Mixes (`RD<vid>`, `RDMM`, `RDAMVM`, `UL...`).
+  static bool isFiniteYouTubePlaylistId(String rawId) {
+    final stripped = rawId
+        .replaceFirst('yt_mix_', '')
+        .replaceFirst('yt_pl_', '')
+        .replaceFirst(RegExp(r'^VL'), '')
+        .trim();
+    return stripped.startsWith('PL') ||
+        stripped.startsWith('OLAK') ||
+        stripped.startsWith('UU') ||
+        stripped.startsWith('LL') ||
+        stripped.startsWith('FL') ||
+        stripped.startsWith('WL') ||
+        stripped.startsWith('EL') ||
+        stripped.startsWith('RDCLAK');
+  }
+
+  /// Returns true only for true endless YouTube Mix / Radio IDs (`RD...` excluding `RDCLAK`, and `UL...`).
+  static bool isInfiniteYouTubeMixId(String rawId) {
+    final stripped = rawId
+        .replaceFirst('yt_mix_', '')
+        .replaceFirst('yt_pl_', '')
+        .replaceFirst(RegExp(r'^VL'), '')
+        .trim();
+    if (stripped.isEmpty || isFiniteYouTubePlaylistId(stripped)) {
+      return false;
+    }
+    return stripped.startsWith('RD') || stripped.startsWith('UL');
+  }
+
   /// True for dynamically expanding YouTube Mixes (infinite queue / sliding-window cursor),
-  /// distinguishing them cleanly from finite user/standard playlists.
-  bool get isInfiniteMix => isMix || id.startsWith('yt_mix_') || id.startsWith('RD');
+  /// distinguishing them cleanly from finite user/standard/curated YouTube playlists.
+  bool get isInfiniteMix {
+    if (isFiniteYouTubePlaylistId(id)) {
+      return false;
+    }
+    if (id.startsWith('yt_mix_')) {
+      return true;
+    }
+    return isMix || isInfiniteYouTubeMixId(id);
+  }
 
   static const Object _unset = Object();
 
@@ -100,10 +139,12 @@ class Playlist {
     final rawNextParams = (map['nextParams'] ?? map['next_params'])?.toString();
     final rawTitle = (map['title'] ?? map['name'])?.toString();
     final rawIsMix = map['isMix'] ?? map['is_mix'];
-    final inferredMix = rawIsMix == true ||
-        rawIsMix?.toString().toLowerCase() == 'true' ||
-        id.startsWith('yt_mix_') ||
-        id.startsWith('RD');
+    final inferredMix = isFiniteYouTubePlaylistId(id)
+        ? false
+        : (rawIsMix == true ||
+            rawIsMix?.toString().toLowerCase() == 'true' ||
+            id.startsWith('yt_mix_') ||
+            isInfiniteYouTubeMixId(id));
 
     return Playlist(
       id: id,

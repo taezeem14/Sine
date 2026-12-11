@@ -11,6 +11,7 @@ import '../widgets/ambient_glow.dart';
 import '../widgets/vinyl_disc.dart';
 import '../widgets/synchronized_lyrics_view.dart';
 import '../widgets/sine_qr_code_sheet.dart';
+import '../widgets/sine_toast.dart';
 import '../widgets/fluid_mesh_gradient.dart';
 import 'car_mode_screen.dart';
 import 'equalizer_screen.dart';
@@ -827,31 +828,15 @@ class _SpotifyHeartButtonState extends State<_SpotifyHeartButton> with SingleTic
 
     final accent = Theme.of(context).colorScheme.primary;
     final isOled = EmberTheme.isOled(context);
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: EmberColors.elevatedSurface(isOled),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        content: Row(
-          children: [
-            FaIcon(
-              !isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
-              color: !isFav ? accent : EmberColors.textMuted,
-              size: 15,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                !isFav ? 'Added to Liked Songs' : 'Removed from Liked Songs',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
+    SineToast.show(
+      context,
+      message: !isFav ? 'Added to Liked Songs' : 'Removed from Liked Songs',
+      backgroundColor: EmberColors.elevatedSurface(isOled),
+      duration: const Duration(seconds: 2),
+      leading: FaIcon(
+        !isFav ? FontAwesomeIcons.solidHeart : FontAwesomeIcons.heart,
+        color: !isFav ? accent : EmberColors.textMuted,
+        size: 15,
       ),
     );
   }

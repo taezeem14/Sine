@@ -9,6 +9,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../models/song.dart';
 import '../services/lyrics_service.dart';
 import '../theme/ember_theme.dart';
+import 'sine_toast.dart';
 
 enum LyricStoryTheme {
   oledGlass,
@@ -77,34 +78,22 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
           _selectedLines.removeAt(idx);
         } else {
           final isOled = EmberTheme.isOled(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: EmberColors.elevatedSurface(isOled),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              content: const Text(
-                'At least 1 lyric line must be selected',
-                style: TextStyle(color: EmberColors.textPrimary, fontSize: 13),
-              ),
-              duration: const Duration(milliseconds: 1000),
-            ),
+          SineToast.show(
+            context,
+            message: 'At least 1 lyric line must be selected',
+            backgroundColor: EmberColors.elevatedSurface(isOled),
+            duration: const Duration(milliseconds: 1000),
           );
         }
       } else {
         if (_selectedLines.length >= 4) {
           HapticFeedback.heavyImpact();
           final isOled = EmberTheme.isOled(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: EmberColors.elevatedSurface(isOled),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              content: const Text(
-                'Maximum 4 lyric lines can be selected',
-                style: TextStyle(color: EmberColors.textPrimary, fontSize: 13),
-              ),
-              duration: const Duration(milliseconds: 1200),
-            ),
+          SineToast.show(
+            context,
+            message: 'Maximum 4 lyric lines can be selected',
+            backgroundColor: EmberColors.elevatedSurface(isOled),
+            duration: const Duration(milliseconds: 1200),
           );
           return;
         }
@@ -245,61 +234,28 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
       if (mounted) {
         final accent = Theme.of(context).colorScheme.primary;
         final isOled = EmberTheme.isOled(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: EmberColors.elevatedSurface(isOled),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            content: Row(
-              children: [
-                Icon(Icons.check_circle_rounded, color: accent, size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Saved to Pictures/Sine',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: EmberColors.textPrimary, fontSize: 13),
-                      ),
-                      Text(
-                        fileName,
-                        style: const TextStyle(color: EmberColors.textSecondary, fontSize: 11),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            action: SnackBarAction(
-              label: 'OPEN',
-              textColor: accent,
-              onPressed: () {
-                try {
-                  const channel = MethodChannel('com.taezeem.spotify_newpipe/widget');
-                  channel.invokeMethod('openImage', {'filePath': file.path});
-                } catch (_) {}
-              },
-            ),
-          ),
+        SineToast.show(
+          context,
+          message: 'Saved to Pictures/Sine ($fileName)',
+          backgroundColor: EmberColors.elevatedSurface(isOled),
+          leading: Icon(Icons.check_circle_rounded, color: accent, size: 20),
+          actionLabel: 'OPEN',
+          onAction: () {
+            try {
+              const channel = MethodChannel('com.taezeem.spotify_newpipe/widget');
+              channel.invokeMethod('openImage', {'filePath': file.path});
+            } catch (_) {}
+          },
         );
       }
     } catch (e) {
       if (mounted) {
         final isOled = EmberTheme.isOled(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: EmberColors.elevatedSurface(isOled),
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            content: Text(
-              'Failed to export card: $e',
-              style: const TextStyle(color: EmberColors.error, fontSize: 13),
-            ),
-          ),
+        SineToast.show(
+          context,
+          message: 'Failed to export card: $e',
+          backgroundColor: EmberColors.elevatedSurface(isOled),
+          textColor: EmberColors.error,
         );
       }
     } finally {
@@ -314,25 +270,12 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
     HapticFeedback.selectionClick();
     final accent = Theme.of(context).colorScheme.primary;
     final isOled = EmberTheme.isOled(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: EmberColors.elevatedSurface(isOled),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: accent, size: 18),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text(
-                'Lyrics copied to clipboard!',
-                style: TextStyle(color: EmberColors.textPrimary, fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-        duration: const Duration(seconds: 2),
-      ),
+    SineToast.show(
+      context,
+      message: 'Lyrics copied to clipboard!',
+      backgroundColor: EmberColors.elevatedSurface(isOled),
+      leading: Icon(Icons.check_circle_rounded, color: accent, size: 18),
+      duration: const Duration(seconds: 2),
     );
   }
 

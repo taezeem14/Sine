@@ -148,6 +148,19 @@ class EmberTheme {
     useGoogleFonts: true,
   );
 
+  /// Eagerly registers & downloads GoogleFonts styles at startup so notifications
+  /// and modals never render in unstyled fallback system fonts.
+  static void prewarmFonts() {
+    if (!GoogleFonts.config.allowRuntimeFetching) return;
+    try {
+      GoogleFonts.pendingFonts([
+        GoogleFonts.sora(),
+        GoogleFonts.plusJakartaSans(),
+        GoogleFonts.spaceGrotesk(),
+      ]).ignore();
+    } catch (_) {}
+  }
+
   static TextTheme? _cachedGoogleTextTheme;
 
   static TextTheme _resolveTextTheme(bool useGoogleFonts) {
@@ -249,7 +262,10 @@ class EmberTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: elevatedBg,
-        contentTextStyle: const TextStyle(color: EmberColors.textPrimary, fontSize: 13.5),
+        contentTextStyle: (mergedTextTheme.bodyMedium ?? const TextStyle()).copyWith(
+          color: EmberColors.textPrimary,
+          fontSize: 13.5,
+        ),
         actionTextColor: activeAccent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -263,12 +279,12 @@ class EmberTheme {
           borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: EmberColors.outlineVariant),
         ),
-        titleTextStyle: const TextStyle(
+        titleTextStyle: (mergedTextTheme.titleLarge ?? mergedTextTheme.headlineSmall ?? const TextStyle()).copyWith(
           color: EmberColors.textPrimary,
           fontSize: 18,
           fontWeight: FontWeight.bold,
         ),
-        contentTextStyle: const TextStyle(
+        contentTextStyle: (mergedTextTheme.bodyMedium ?? const TextStyle()).copyWith(
           color: EmberColors.textSecondary,
           fontSize: 14,
         ),

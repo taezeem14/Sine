@@ -14,6 +14,7 @@ import '../playlist_detail_sheet.dart';
 import '../track_options_sheet.dart';
 import '../settings_screen.dart';
 import '../../widgets/sine_qr_code_sheet.dart';
+import '../../widgets/sine_toast.dart';
 import '../../widgets/aesthetic_playlist_cover.dart';
 
 typedef SineLibraryTab = PulsePipeLibraryTab;
@@ -104,7 +105,7 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
     final accent = Theme.of(context).colorScheme.primary;
     final onAccent = EmberColors.onAccent(accent);
     final isOled = EmberTheme.isOled(context);
-    final messenger = ScaffoldMessenger.of(context);
+    final toastHost = SineToast.capture(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -172,45 +173,28 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
               if (url.isNotEmpty) {
                 Navigator.pop(ctx);
                 final isExternal = url.contains('spotify.com') || url.contains('music.apple.com');
-                messenger.showSnackBar(
-                  SnackBar(
-                    backgroundColor: EmberColors.elevatedSurface(isOled),
-                    behavior: SnackBarBehavior.floating,
-                    content: Text(
-                      isExternal ? 'Importing playlist & matching tracks...' : 'Importing stream metadata...',
-                      style: const TextStyle(color: EmberColors.textPrimary),
-                    ),
-                    duration: const Duration(seconds: 2),
-                  ),
+                toastHost.show(
+                  message: isExternal ? 'Importing playlist & matching tracks...' : 'Importing stream metadata...',
+                  backgroundColor: EmberColors.elevatedSurface(isOled),
+                  duration: const Duration(seconds: 2),
                 );
                 if (isExternal) {
                   final res = await player.importExternalPlaylist(url);
                   if (context.mounted) {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        backgroundColor: res.error != null ? EmberColors.error : EmberColors.elevatedSurface(isOled),
-                        behavior: SnackBarBehavior.floating,
-                        content: Text(
-                          res.error != null
-                              ? 'Import error: ${res.error}'
-                              : 'Imported "${res.title}" (${res.resolvedSongs.length} tracks resolved)',
-                          style: TextStyle(color: res.error != null ? Colors.white : EmberColors.textPrimary),
-                        ),
-                      ),
+                    toastHost.show(
+                      message: res.error != null
+                          ? 'Import error: ${res.error}'
+                          : 'Imported "${res.title}" (${res.resolvedSongs.length} tracks resolved)',
+                      isError: res.error != null,
+                      backgroundColor: res.error != null ? EmberColors.error : EmberColors.elevatedSurface(isOled),
                     );
                   }
                 } else {
                   final res = await player.importMediaUrl(url);
                   if (context.mounted) {
-                    messenger.showSnackBar(
-                      SnackBar(
-                        backgroundColor: EmberColors.elevatedSurface(isOled),
-                        behavior: SnackBarBehavior.floating,
-                        content: Text(
-                          res ?? 'Import complete',
-                          style: const TextStyle(color: EmberColors.textPrimary),
-                        ),
-                      ),
+                    toastHost.show(
+                      message: res ?? 'Import complete',
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
                     );
                   }
                 }
@@ -229,7 +213,7 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
     bool isScanning = true;
     bool scanStarted = false;
     List<File> localJsonFiles = [];
-    final messenger = ScaffoldMessenger.of(context);
+    final toastHost = SineToast.capture(context);
 
     showDialog(
       context: context,
@@ -316,15 +300,10 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                                   }
                                   if (pickedRes.cancelled) return;
                                   if (dCtx.mounted) nav.pop();
-                                  messenger.showSnackBar(
-                                    SnackBar(
-                                      behavior: SnackBarBehavior.floating,
-                                      backgroundColor: pickedRes.ok ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
-                                      content: Text(
-                                        pickedRes.message,
-                                        style: TextStyle(color: pickedRes.ok ? EmberColors.textPrimary : Colors.white),
-                                      ),
-                                    ),
+                                  toastHost.show(
+                                    message: pickedRes.message,
+                                    isError: !pickedRes.ok,
+                                    backgroundColor: pickedRes.ok ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
                                   );
                                 },
                         ),
@@ -379,31 +358,20 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                                             final pl = await player.importPlaylistFromJson(rawContent);
                                             if (pl != null) {
                                               if (dCtx.mounted) nav.pop();
-                                              messenger.showSnackBar(
-                                                SnackBar(
-                                                  behavior: SnackBarBehavior.floating,
-                                                  backgroundColor: EmberColors.elevatedSurface(isOled),
-                                                  content: Text(
-                                                    'Imported "${pl.title}" (${pl.songs.length} tracks)!',
-                                                    style: const TextStyle(color: EmberColors.textPrimary),
-                                                  ),
-                                                ),
+                                              toastHost.show(
+                                                message: 'Imported "${pl.title}" (${pl.songs.length} tracks)!',
+                                                backgroundColor: EmberColors.elevatedSurface(isOled),
                                               );
                                               return;
                                             }
                                             final res = await player.importLibraryBackupFromFile(f, merge: true);
                                             if (dCtx.mounted) nav.pop();
-                                            messenger.showSnackBar(
-                                              SnackBar(
-                                                behavior: SnackBarBehavior.floating,
-                                                backgroundColor: res != null ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
-                                                content: Text(
-                                                  res != null
-                                                      ? 'Restored ${res.playlistsCount} playlist(s) & ${res.favoritesCount} favorite(s)!'
-                                                      : 'Could not parse JSON file.',
-                                                  style: TextStyle(color: res != null ? EmberColors.textPrimary : Colors.white),
-                                                ),
-                                              ),
+                                            toastHost.show(
+                                              message: res != null
+                                                  ? 'Restored ${res.playlistsCount} playlist(s) & ${res.favoritesCount} favorite(s)!'
+                                                  : 'Could not parse JSON file.',
+                                              isError: res == null,
+                                              backgroundColor: res != null ? EmberColors.elevatedSurface(isOled) : EmberColors.error,
                                             );
                                           } catch (_) {
                                             if (dCtx.mounted) setDialogState(() => isImporting = false);
@@ -486,15 +454,9 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                             setDialogState(() => isImporting = false);
                             Navigator.of(dCtx).pop();
                           }
-                          messenger.showSnackBar(
-                            SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              backgroundColor: EmberColors.elevatedSurface(isOled),
-                              content: Text(
-                                'Imported playlist "${pl.title}" (${pl.songs.length} tracks)!',
-                                style: const TextStyle(color: EmberColors.textPrimary),
-                              ),
-                            ),
+                          toastHost.show(
+                            message: 'Imported playlist "${pl.title}" (${pl.songs.length} tracks)!',
+                            backgroundColor: EmberColors.elevatedSurface(isOled),
                           );
                           return;
                         }
@@ -505,33 +467,21 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                           Navigator.of(dCtx).pop();
                         }
                         if (backupRes != null) {
-                          messenger.showSnackBar(
-                            SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              backgroundColor: EmberColors.elevatedSurface(isOled),
-                              content: Text(
-                                'Restored ${backupRes.playlistsCount} playlists, ${backupRes.favoritesCount} favorites!',
-                                style: const TextStyle(color: EmberColors.textPrimary),
-                              ),
-                            ),
+                          toastHost.show(
+                            message: 'Restored ${backupRes.playlistsCount} playlists, ${backupRes.favoritesCount} favorites!',
+                            backgroundColor: EmberColors.elevatedSurface(isOled),
                           );
                         } else {
                           final settingsRes = await player.importSettingsFromJson(raw);
                           if (settingsRes) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                behavior: SnackBarBehavior.floating,
-                                backgroundColor: EmberColors.elevatedSurface(isOled),
-                                content: const Text('Restored settings successfully!', style: TextStyle(color: EmberColors.textPrimary)),
-                              ),
+                            toastHost.show(
+                              message: 'Restored settings successfully!',
+                              backgroundColor: EmberColors.elevatedSurface(isOled),
                             );
                           } else {
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                behavior: SnackBarBehavior.floating,
-                                backgroundColor: EmberColors.error,
-                                content: Text('Invalid JSON. Please verify the playlist/backup format.', style: TextStyle(color: Colors.white)),
-                              ),
+                            toastHost.show(
+                              message: 'Invalid JSON. Please verify the playlist/backup format.',
+                              isError: true,
                             );
                           }
                         }
@@ -1002,23 +952,16 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                           ),
                           onDismissed: (_) async {
                             HapticFeedback.mediumImpact();
+                            final toastHost = SineToast.capture(context);
                             final deletedSong = song;
                             await player.deleteDownload(song.id);
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Removed "${deletedSong.title}" from downloads'),
-                                backgroundColor: EmberColors.surfaceContainerHigh,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                action: SnackBarAction(
-                                  label: 'UNDO',
-                                  textColor: EmberColors.primaryBlue,
-                                  onPressed: () {
-                                    player.restoreDownloadedSong(deletedSong);
-                                  },
-                                ),
-                              ),
+                            toastHost.show(
+                              message: 'Removed "${deletedSong.title}" from downloads',
+                              backgroundColor: EmberColors.surfaceContainerHigh,
+                              actionLabel: 'UNDO',
+                              onAction: () {
+                                player.restoreDownloadedSong(deletedSong);
+                              },
                             );
                           },
                           child: ListTile(
@@ -1136,16 +1079,12 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                           ),
                           onDismissed: (_) async {
                             HapticFeedback.mediumImpact();
+                            final toastHost = SineToast.capture(context);
                             final deletedVideo = video;
                             await player.deleteDownloadedVideo(video.id);
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Deleted video "${deletedVideo.title}"'),
-                                backgroundColor: EmberColors.surfaceContainerHigh,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
+                            toastHost.show(
+                              message: 'Deleted video "${deletedVideo.title}"',
+                              backgroundColor: EmberColors.surfaceContainerHigh,
                             );
                           },
                           child: ListTile(
@@ -1212,11 +1151,9 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                             onTap: () async {
                               final ok = await player.openDownloadedVideo(video.filePath);
                               if (!ok && context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Could not open video file in external player'),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
+                                SineToast.show(
+                                  context,
+                                  message: 'Could not open video file in external player',
                                 );
                               }
                             },
@@ -1333,13 +1270,10 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                           final deletedPl = pl;
                           player.deletePlaylist(pl.id);
                           if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Deleted playlist "${deletedPl.title}"'),
-                              backgroundColor: EmberColors.surfaceContainerHigh,
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
+                          SineToast.show(
+                            context,
+                            message: 'Deleted playlist "${deletedPl.title}"',
+                            backgroundColor: EmberColors.surfaceContainerHigh,
                           );
                         },
                         child: _PlaylistRowItem(

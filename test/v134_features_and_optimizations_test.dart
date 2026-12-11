@@ -96,10 +96,10 @@ void main() {
       expect(manifest.contains('android.appwidget.action.APPWIDGET_UPDATE'), isTrue);
     });
 
-    test('T6. Trending Section electric dance curation & anti-spam filter', () {
+    test('T6. Trending Section English real-hits curation & anti-spam filter', () {
       final catalog = CatalogService.categories.firstWhere((c) => c.key == 'trending');
-      expect(catalog.title, 'Trending Electric Hits');
-      expect(catalog.searchQuery.contains('electronic dance'), isTrue);
+      expect(catalog.title, "Today's Top Hits");
+      expect(catalog.searchQuery.contains('english'), isTrue);
     });
   });
 }

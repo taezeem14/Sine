@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../models/song.dart';
 import '../models/playlist.dart';
 import '../theme/ember_theme.dart';
+import 'sine_toast.dart';
 
 class SineQrCodeSheet extends StatelessWidget {
   final Song? song;
@@ -279,20 +280,15 @@ class SineQrCodeSheet extends StatelessWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: () {
+                    final toastHost = SineToast.capture(context);
                     Clipboard.setData(ClipboardData(text: _qrPayload));
                     Navigator.of(context).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: EmberColors.elevatedSurface(isOled),
-                        content: Text(
-                          playlist != null
-                              ? 'Sine playlist QR link copied to clipboard!'
-                              : 'Sine track QR link copied to clipboard!',
-                          style: const TextStyle(color: EmberColors.textPrimary),
-                        ),
-                        duration: const Duration(seconds: 2),
-                      ),
+                    toastHost.show(
+                      message: playlist != null
+                          ? 'Sine playlist QR link copied to clipboard!'
+                          : 'Sine track QR link copied to clipboard!',
+                      backgroundColor: EmberColors.elevatedSurface(isOled),
+                      duration: const Duration(seconds: 2),
                     );
                   },
                   icon: FaIcon(FontAwesomeIcons.copy, size: 14, color: accent),
