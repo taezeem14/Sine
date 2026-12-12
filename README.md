@@ -413,7 +413,7 @@ flowchart TD
 ## 📲 Installation Guide
 
 ### 1. Direct GitHub Release APK
-1. Download the latest release: [**Sine-v1.3.1.apk**](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.3.1.apk).
+1. Download the latest release: [**Sine-v1.5.3.apk**](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.3.apk).
 2. Open the `.apk` on your Android device (Android 8.0+ Oreo or newer).
 3. If prompted, allow "Install from Unknown Sources" in Android Settings.
 4. Launch Sine and start streaming immediately!
@@ -421,7 +421,7 @@ flowchart TD
 ### 2. ADB CLI Deployment
 If your phone is connected via USB debugging:
 ```bash
-adb install -r Sine-v1.3.1.apk
+adb install -r Sine-v1.5.3.apk
 ```
 
 ---
