@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://taezeem14.github.io/Sine/sitemap.xml
+Sitemap: https://taezeem.is-a.dev/Sine/sitemap.xml
