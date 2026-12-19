@@ -11,6 +11,7 @@ import 'stream_resolver_service.dart';
 import 'sponsorblock_service.dart';
 import 'youtube_importer_service.dart';
 import 'piped_service.dart';
+import 'local_artwork_extractor.dart';
 import 'log_service.dart';
 import 'widget_service.dart';
 
@@ -88,6 +89,44 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   ValueChanged<Song>? _onPlaybackFailed;
   VoidCallback? _onStopped;
   bool _isStopping = false;
+  bool _stopOnTaskRemoved = false;
+
+  bool get stopOnTaskRemoved => _stopOnTaskRemoved;
+
+  void setStopOnTaskRemoved(bool enabled) {
+    _stopOnTaskRemoved = enabled;
+  }
+
+  bool get hasActiveBackgroundPlayback =>
+      _player.playing ||
+      playbackState.value.playing ||
+      _isReconnecting ||
+      _isSwappingStream ||
+      (_currentTrackActive &&
+          (playbackState.value.processingState == AudioProcessingState.loading ||
+              playbackState.value.processingState == AudioProcessingState.buffering));
+
+  @visibleForTesting
+  void simulateActivePlaybackForTest(Song song, {bool playing = true}) {
+    _currentSong = song;
+    _currentTrackActive = playing;
+    _activeStreamUrl = song.streamUrl;
+    mediaItem.add(
+      MediaItem(
+        id: song.id,
+        album: 'Sine',
+        title: song.title,
+        artist: song.artist,
+        duration: song.duration,
+      ),
+    );
+    playbackState.add(
+      playbackState.value.copyWith(
+        playing: playing,
+        processingState: playing ? AudioProcessingState.ready : AudioProcessingState.idle,
+      ),
+    );
+  }
 
   /// Guard to prevent ProcessingState.completed from firing _onCompleted
   /// multiple times or prematurely during loading/transitioning
@@ -668,6 +707,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
       }
     });
 
+    final immediateArtUri = _resolveImmediateArtUri(song.artworkUrl);
     mediaItem.add(
       MediaItem(
         id: song.id,
@@ -675,9 +715,12 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         title: song.title,
         artist: song.artist,
         duration: song.duration,
-        artUri: song.artworkUrl.isNotEmpty ? Uri.tryParse(song.artworkUrl) : null,
+        artUri: immediateArtUri,
       ),
     );
+    if (immediateArtUri == null && LocalArtworkExtractor.isLocalArtworkScheme(song.artworkUrl)) {
+      unawaited(_hydrateLocalArtworkForCurrentSong(song, currentRequestId));
+    }
 
     // Immediately signal loading + playing state so UI and notification show active playing state
     playbackState.add(
@@ -763,7 +806,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
             headers: _headersForPlaybackUrl(url, isYouTubeStream),
             initialPosition: Duration.zero,
             preload: true,
-          ).timeout(const Duration(seconds: 6));
+          ).timeout(isYouTubeStream ? const Duration(seconds: 6) : const Duration(seconds: 12));
           if (currentRequestId != _playRequestId) {
             try { await _player.pause(); } catch (_) {}
             return;
@@ -825,7 +868,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
                 headers: _headersForPlaybackUrl(url, isYouTubeStream),
                 initialPosition: Duration.zero,
                 preload: true,
-              ).timeout(const Duration(seconds: 6));
+              ).timeout(isYouTubeStream ? const Duration(seconds: 6) : const Duration(seconds: 12));
               if (currentRequestId != _playRequestId) {
                 try { await _player.pause(); } catch (_) {}
                 return;
@@ -970,15 +1013,54 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
     await _updateHeadroomGain();
   }
 
-  void _syncWidget({bool force = false}) {
+  Uri? _resolveImmediateArtUri(String rawArtworkUrl) {
+    final trimmed = rawArtworkUrl.trim();
+    if (trimmed.isEmpty) return null;
+    if (LocalArtworkExtractor.isHttpUrl(trimmed)) {
+      return Uri.tryParse(trimmed);
+    }
+    if (LocalArtworkExtractor.isDirectLocalFile(trimmed)) {
+      return Uri.file(LocalArtworkExtractor.toFilePath(trimmed));
+    }
+    final sync = LocalArtworkExtractor.lookupSync(trimmed);
+    if (sync.hit && sync.path != null && sync.path!.isNotEmpty) {
+      return Uri.file(sync.path!);
+    }
+    if (trimmed.startsWith('content://')) {
+      return Uri.tryParse(trimmed);
+    }
+    return null;
+  }
+
+  Future<void> _hydrateLocalArtworkForCurrentSong(Song song, int requestId) async {
+    try {
+      final path = await LocalArtworkExtractor.resolveToLocalFilePath(song.artworkUrl);
+      if (path == null || path.isEmpty) return;
+      if (requestId != _playRequestId || _currentSong?.id != song.id) return;
+      final current = mediaItem.value;
+      if (current != null) {
+        mediaItem.add(current.copyWith(artUri: Uri.file(path)));
+      }
+      _syncWidget(resolvedArtworkPath: path, force: true);
+    } catch (_) {}
+  }
+
+  void _syncWidget({String? resolvedArtworkPath, bool force = false}) {
     try {
       final title = _currentSong?.title ?? mediaItem.value?.title;
       final artist = _currentSong?.artist ?? mediaItem.value?.artist;
+      String? effectiveArtwork = resolvedArtworkPath ?? _currentSong?.artworkUrl;
+      if (effectiveArtwork != null && LocalArtworkExtractor.isLocalArtworkScheme(effectiveArtwork)) {
+        final sync = LocalArtworkExtractor.lookupSync(effectiveArtwork);
+        if (sync.hit && sync.path != null && sync.path!.isNotEmpty) {
+          effectiveArtwork = sync.path;
+        }
+      }
       SineWidgetService.updateWidget(
         title: title,
         artist: artist,
         isPlaying: _player.playing,
-        artworkUrl: _currentSong?.artworkUrl,
+        artworkUrl: effectiveArtwork,
         force: force,
       );
     } catch (_) {}
@@ -1757,7 +1839,7 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
         current.copyWith(
           title: song.title,
           artist: song.artist,
-          artUri: song.artworkUrl.isNotEmpty ? Uri.tryParse(song.artworkUrl) : current.artUri,
+          artUri: _resolveImmediateArtUri(song.artworkUrl) ?? current.artUri,
         ),
       );
     }
@@ -1818,7 +1900,17 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   @override
   Future<void> onTaskRemoved() async {
-    LogService.i('AudioHandler', 'Task removed from recents — stopping playback and foreground service');
+    if (!_stopOnTaskRemoved && hasActiveBackgroundPlayback) {
+      LogService.i(
+        'AudioHandler',
+        'Task removed from recents — keeping active playback running in background',
+      );
+      return;
+    }
+    LogService.i(
+      'AudioHandler',
+      'Task removed from recents (idle/paused or stopOnTaskRemoved=true) — stopping playback and foreground service',
+    );
     await stop();
     await super.onTaskRemoved();
   }

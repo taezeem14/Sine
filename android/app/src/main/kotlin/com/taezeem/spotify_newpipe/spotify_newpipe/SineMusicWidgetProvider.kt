@@ -14,6 +14,8 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
+import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -118,18 +120,53 @@ class SineMusicWidgetProvider : AppWidgetProvider() {
         private fun loadArtworkBitmap(context: Context, pathOrUrl: String): Bitmap? {
             var connection: HttpURLConnection? = null
             try {
-                val bytes: ByteArray? = if (pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://")) {
-                    connection = (URL(pathOrUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 4000
-                        readTimeout = 4000
-                        doInput = true
-                        instanceFollowRedirects = true
+                val bytes: ByteArray? = when {
+                    pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://") -> {
+                        connection = (URL(pathOrUrl).openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 4000
+                            readTimeout = 4000
+                            doInput = true
+                            instanceFollowRedirects = true
+                        }
+                        connection.connect()
+                        connection.inputStream?.use { it.readBytes() }
                     }
-                    connection.connect()
-                    connection.inputStream?.use { it.readBytes() }
-                } else {
-                    val file = File(pathOrUrl)
-                    if (file.exists()) file.readBytes() else null
+                    pathOrUrl.startsWith("content://") -> {
+                        context.contentResolver.openInputStream(Uri.parse(pathOrUrl))?.use { it.readBytes() }
+                    }
+                    pathOrUrl.startsWith("sine-local-art://") -> {
+                        val parsed = Uri.parse(pathOrUrl)
+                        val trackId = (parsed.host ?: "").replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                        val cached = File(File(context.cacheDir, "local_artwork"), "track_$trackId.jpg")
+                        if (cached.exists() && cached.length() > 64L) {
+                            cached.readBytes()
+                        } else {
+                            val cUri = parsed.getQueryParameter("uri")
+                            val fPath = parsed.getQueryParameter("path")
+                            val retriever = MediaMetadataRetriever()
+                            try {
+                                if (!cUri.isNullOrBlank()) {
+                                    retriever.setDataSource(context, Uri.parse(cUri))
+                                } else if (!fPath.isNullOrBlank()) {
+                                    retriever.setDataSource(fPath)
+                                }
+                                retriever.embeddedPicture
+                            } catch (_: Exception) {
+                                null
+                            } finally {
+                                try { retriever.release() } catch (_: Exception) {}
+                            }
+                        }
+                    }
+                    pathOrUrl.startsWith("file://") -> {
+                        val fPath = Uri.parse(pathOrUrl).path
+                        val file = if (!fPath.isNullOrBlank()) File(fPath) else null
+                        if (file != null && file.exists()) file.readBytes() else null
+                    }
+                    else -> {
+                        val file = File(pathOrUrl)
+                        if (file.exists()) file.readBytes() else null
+                    }
                 }
 
                 if (bytes != null && bytes.isNotEmpty()) {

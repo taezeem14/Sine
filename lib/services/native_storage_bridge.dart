@@ -52,6 +52,41 @@ class NativeStorageBridge {
     }
   }
 
+  /// Extracts and disk-caches embedded/MediaStore/folder album artwork for a local track,
+  /// returning the local cached JPEG file path (or null if the track has no artwork).
+  static Future<String?> extractLocalArtwork({
+    required String id,
+    String? contentUri,
+    String? filePath,
+    int? albumId,
+  }) async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      final res = await _channel.invokeMethod<String>(
+        'extractLocalArtwork',
+        {
+          'id': id,
+          if (contentUri != null && contentUri.isNotEmpty) 'contentUri': contentUri,
+          if (filePath != null && filePath.isNotEmpty) 'filePath': filePath,
+          if (albumId != null && albumId > 0) 'albumId': albumId,
+        },
+      );
+      if (res == null || res.trim().isEmpty) return null;
+      return res.trim();
+    } catch (e) {
+      debugPrint('[NativeStorageBridge] extractLocalArtwork error: $e');
+      return null;
+    }
+  }
+
+  /// Clears negative lookup markers (or the full local artwork disk cache when [full] is true).
+  static Future<void> clearLocalArtworkCache({bool full = false}) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('clearLocalArtworkCache', {'full': full});
+    } catch (_) {}
+  }
+
   /// Opens Android's native system "Save As..." dialog (ACTION_CREATE_DOCUMENT) so the user
   /// can save a JSON playlist, backup, or settings file anywhere (Downloads, Drive, SD card).
   static Future<SavedJsonDocumentResult?> saveJsonViaSystemPicker({

@@ -2,7 +2,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../services/local_artwork_extractor.dart';
 import '../theme/ember_theme.dart';
+import 'song_artwork.dart';
 
 class AestheticPlaylistTheme {
   final String id;
@@ -119,13 +121,24 @@ class AestheticPlaylistCover extends StatelessWidget {
       );
     }
 
-    // 2. Local File Image (zero synchronous existsSync() on UI thread; errorBuilder handles missing paths)
+    // 2. Local File or Local Artwork Descriptor Image
     if (rawCover.isNotEmpty && !rawCover.startsWith('http')) {
       final cacheDim = (size * 2).round().clamp(64, 320);
+      if (LocalArtworkExtractor.isLocalArtworkScheme(rawCover)) {
+        return SongArtwork(
+          artworkUrl: rawCover,
+          width: size,
+          height: size,
+          memCacheWidth: cacheDim,
+          memCacheHeight: cacheDim,
+          borderRadius: borderRadius,
+          fallback: _buildDefaultFallback(isOled: isOled, accent: accent),
+        );
+      }
       return ClipRRect(
         borderRadius: BorderRadius.circular(borderRadius),
         child: Image.file(
-          File(rawCover),
+          File(LocalArtworkExtractor.toFilePath(rawCover)),
           width: size,
           height: size,
           cacheWidth: cacheDim,

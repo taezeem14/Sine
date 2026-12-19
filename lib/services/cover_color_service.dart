@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../models/song.dart';
+import 'local_artwork_extractor.dart';
 
 /// Immutable, dark-UI-calibrated color palette extracted directly from a track's album artwork.
 @immutable
@@ -170,10 +171,18 @@ class CoverColorService {
       }
     }
 
-    var path = url.replaceFirst('file://', '');
-    if (Platform.isWindows && path.startsWith('/') && path.length > 2 && path[2] == ':') {
-      path = path.substring(1);
+    if (LocalArtworkExtractor.isLocalArtworkScheme(url)) {
+      final resolvedPath = await LocalArtworkExtractor.resolveToLocalFilePath(url);
+      if (resolvedPath != null && resolvedPath.isNotEmpty) {
+        final resolvedFile = File(resolvedPath);
+        if (await resolvedFile.exists()) {
+          return await _decodeAndExtract(FileImage(resolvedFile), song);
+        }
+      }
+      return _neutralFallbackPalette(song);
     }
+
+    var path = LocalArtworkExtractor.toFilePath(url);
     final file = File(path);
     if (await file.exists()) {
       return await _decodeAndExtract(FileImage(file), song);

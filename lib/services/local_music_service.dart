@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../models/song.dart';
 import 'app_lock_service.dart';
+import 'local_artwork_extractor.dart';
 import 'native_storage_bridge.dart';
 
 class LocalMusicService {
@@ -12,8 +13,11 @@ class LocalMusicService {
   static const List<String> supportedExtensions = [
     '.mp3',
     '.m4a',
+    '.alac',
     '.flac',
     '.wav',
+    '.aiff',
+    '.aif',
     '.aac',
     '.ogg',
     '.opus',
@@ -137,6 +141,8 @@ class LocalMusicService {
           final rawArtist = row['artist']?.toString().trim() ?? '';
           final durationMs = (row['durationMs'] as num?)?.toInt() ?? 0;
           final sizeBytes = (row['sizeBytes'] as num?)?.toInt() ?? 0;
+          final albumId = (row['albumId'] as num?)?.toInt() ?? 0;
+          final preCachedArtPath = row['artworkPath']?.toString().trim() ?? '';
 
           if (contentUri.isEmpty && filePath.isEmpty) continue;
           if (id.isNotEmpty && !visitedIds.add(id)) continue;
@@ -195,13 +201,23 @@ class LocalMusicService {
           final effectiveArtist = cleanArtist.isEmpty ? 'Device Music' : cleanArtist;
           visitedTitleArtist.add('${effectiveTitle.toLowerCase()}|${effectiveArtist.toLowerCase()}');
 
+          final effectiveId = id.isNotEmpty ? id : 'local_${playableStream.hashCode.abs()}';
+          final resolvedArtworkUrl = preCachedArtPath.isNotEmpty
+              ? preCachedArtPath
+              : LocalArtworkExtractor.buildLocalArtUri(
+                  id: effectiveId,
+                  contentUri: contentUri,
+                  filePath: filePath,
+                  albumId: albumId,
+                );
+
           foundSongs.add(
             Song(
-              id: id.isNotEmpty ? id : 'local_${playableStream.hashCode.abs()}',
+              id: effectiveId,
               title: effectiveTitle,
               artist: effectiveArtist,
               duration: Duration(milliseconds: effectiveDurationMs),
-              artworkUrl: '',
+              artworkUrl: resolvedArtworkUrl,
               streamUrl: playableStream,
               source: 'device',
             ),
@@ -314,7 +330,10 @@ class LocalMusicService {
         title: title.isEmpty ? 'Untitled Track' : title,
         artist: artist.isEmpty ? 'Local Artist' : artist,
         duration: Duration(seconds: estimatedSecs),
-        artworkUrl: '',
+        artworkUrl: LocalArtworkExtractor.buildLocalArtUri(
+          id: cleanId,
+          filePath: file.path,
+        ),
         streamUrl: file.path,
         source: 'device',
       );

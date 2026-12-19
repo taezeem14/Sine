@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../models/song.dart';
 import '../models/playlist.dart';
@@ -12,6 +11,7 @@ import '../constants/app_constants.dart';
 import '../widgets/sine_qr_code_sheet.dart';
 import '../widgets/sine_toast.dart';
 import '../widgets/aesthetic_playlist_cover.dart';
+import '../widgets/song_artwork.dart';
 import '../widgets/text_controller_builder.dart';
 import 'track_options_sheet.dart';
 
@@ -461,7 +461,6 @@ class PlaylistDetailSheet extends StatelessWidget {
                     itemBuilder: (context, index) {
                       final song = currentPl.songs[index];
                       final isCurrent = player.currentSong?.id == song.id;
-                      final hasHttpArt = song.artworkUrl.isNotEmpty && !song.artworkUrl.startsWith('content://');
                       int occ = 0;
                       for (int i = 0; i < index; i++) {
                         if (currentPl.songs[i].id == song.id) occ++;
@@ -520,29 +519,19 @@ class PlaylistDetailSheet extends StatelessWidget {
                             clipBehavior: Clip.antiAlias,
                             child: ListTile(
                               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                              leading: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: hasHttpArt
-                                    ? CachedNetworkImage(
-                                        imageUrl: song.artworkUrl,
-                                        width: 44,
-                                        height: 44,
-                                        memCacheWidth: 150,
-                                        memCacheHeight: 150,
-                                        fit: BoxFit.cover,
-                                        errorWidget: (_, _, _) => Container(
-                                          width: 44,
-                                          height: 44,
-                                          color: EmberColors.surfaceContainerHigh,
-                                          child: Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.primaryAmber)),
-                                        ),
-                                      )
-                                    : Container(
-                                        width: 44,
-                                        height: 44,
-                                        color: EmberColors.surfaceContainerHigh,
-                                        child: Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.primaryAmber)),
-                                      ),
+                              leading: SongArtwork(
+                                artworkUrl: song.artworkUrl,
+                                width: 44,
+                                height: 44,
+                                memCacheWidth: 150,
+                                memCacheHeight: 150,
+                                borderRadius: 8,
+                                fallback: Container(
+                                  width: 44,
+                                  height: 44,
+                                  color: EmberColors.surfaceContainerHigh,
+                                  child: Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.primaryAmber)),
+                                ),
                               ),
                               title: Text(
                                 song.title,

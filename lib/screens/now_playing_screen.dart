@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
 import '../services/cover_color_service.dart';
+import '../services/lossless_stream_service.dart';
 import '../widgets/ambient_glow.dart';
+import '../widgets/song_artwork.dart';
 import '../widgets/vinyl_disc.dart';
 import '../widgets/synchronized_lyrics_view.dart';
 import '../widgets/sine_qr_code_sheet.dart';
@@ -165,6 +166,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
     final stemBadge = context.select<PlayerProvider, String?>((p) => p.stemStatusBadgeText);
     final isStemLoading = context.select<PlayerProvider, bool>((p) => p.isLoadingStem);
     final isPlaying = context.select<PlayerProvider, bool>((p) => p.isPlaying);
+    final activeStreamUrl = context.select<PlayerProvider, String?>((p) => p.activeStreamUrl);
+    final codecSpec = LosslessStreamService.describeSongCodec(
+      song,
+      activeStreamUrl: activeStreamUrl,
+    );
 
     return ValueListenableBuilder<double>(
       valueListenable: _dismissDragY,
@@ -304,8 +310,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
                                         child: Text(
                                           stemBadge ??
                                               (isolationMode == IsolationMode.instrumentsOnly
-                                                  ? 'AI Karaoke Active'
-                                                  : 'AI Acapella Active'),
+                                                  ? 'Instrumental'
+                                                  : 'Vocals Only'),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -410,18 +416,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
                                                           ),
                                                         ],
                                                       ),
-                                                      child: song.artworkUrl.isNotEmpty
-                                                          ? CachedNetworkImage(
-                                                              imageUrl: song.artworkUrl,
-                                                              memCacheWidth: 600,
-                                                              fit: BoxFit.cover,
-                                                              errorWidget: (_, _, _) => Center(
-                                                                child: FaIcon(FontAwesomeIcons.music, size: 48, color: EmberColors.primaryBlue),
-                                                              ),
-                                                            )
-                                                          : Center(
-                                                              child: FaIcon(FontAwesomeIcons.music, size: 48, color: EmberColors.primaryBlue),
-                                                            ),
+                                                      child: SongArtwork(
+                                                        artworkUrl: song.artworkUrl,
+                                                        width: 260,
+                                                        height: 260,
+                                                        memCacheWidth: 600,
+                                                        fit: BoxFit.cover,
+                                                        fallback: Center(
+                                                          child: FaIcon(FontAwesomeIcons.music, size: 48, color: EmberColors.primaryBlue),
+                                                        ),
+                                                      ),
                                                     ),
                                                   ),
                                                 ],
@@ -511,6 +515,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with SingleTickerPr
                                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                             color: EmberColors.textSecondary,
                                             fontWeight: FontWeight.w500,
+                                          ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      codecSpec.label.toUpperCase(),
+                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                            color: codecSpec.isLossless ? accent : EmberColors.textMuted,
+                                            fontSize: 10.5,
+                                            fontWeight: codecSpec.isLossless ? FontWeight.w700 : FontWeight.w600,
+                                            letterSpacing: 0.9,
                                           ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -749,10 +765,9 @@ class _TransportControlsSection extends StatelessWidget {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: accent.withValues(alpha: 0.42),
-                      blurRadius: 18,
-                      spreadRadius: 1,
-                      offset: const Offset(0, 5),
+                      color: accent.withValues(alpha: 0.22),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),

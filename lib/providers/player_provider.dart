@@ -23,7 +23,9 @@ import '../services/widget_service.dart';
 import '../services/performance_service.dart';
 import '../services/metadata_correction_service.dart';
 import '../services/gesture_service.dart';
+import '../services/local_artwork_extractor.dart';
 import '../services/local_music_service.dart';
+import '../services/lossless_stream_service.dart';
 import '../services/native_storage_bridge.dart';
 import '../services/playlist_import_service.dart';
 import '../services/cover_color_service.dart';
@@ -231,6 +233,30 @@ class PlayerProvider extends ChangeNotifier {
   bool _flipToPause = false;
   bool get isFlipToPauseEnabled => _flipToPause;
 
+  bool _stopOnTaskRemoved = false;
+  bool get stopOnTaskRemoved => _stopOnTaskRemoved;
+  bool get keepPlayingOnTaskRemoved => !_stopOnTaskRemoved;
+
+  String _subsonicUrl = '';
+  String _subsonicUsername = '';
+  String _subsonicPassword = '';
+  bool _preferLosslessServer = true;
+
+  String get subsonicUrl => _subsonicUrl;
+  String get subsonicUsername => _subsonicUsername;
+  String get subsonicPassword => _subsonicPassword;
+  bool get preferLosslessServer => _preferLosslessServer;
+  bool get hasSubsonicServer =>
+      _subsonicUrl.trim().isNotEmpty && _subsonicUsername.trim().isNotEmpty;
+
+  String get searchEngine => _searchEngine;
+  String? get activeStreamUrl => _audioHandler.activeStreamUrl;
+
+  AudioCodecSpec get currentCodecSpec => LosslessStreamService.describeSongCodec(
+        currentSong,
+        activeStreamUrl: _audioHandler.activeStreamUrl,
+      );
+
   List<Song> _deviceSongs = [];
   List<Song> get deviceSongs => _deviceSongs;
   bool _isScanningDevice = false;
@@ -362,7 +388,6 @@ class PlayerProvider extends ChangeNotifier {
   String get activeHomeCategory => _activeHomeCategory;
   bool get hasMoreYouTubeTracks =>
       _homeContinuationToken != null && _homeContinuationToken!.isNotEmpty;
-  String get searchEngine => _searchEngine;
   bool get isLoadingMoreSearch => _isLoadingMoreSearch;
   bool get hasMoreSearchResults =>
       _searchContinuationToken != null && _searchContinuationToken!.isNotEmpty;
@@ -371,15 +396,6 @@ class PlayerProvider extends ChangeNotifier {
   bool canLoadMorePlaylist(Playlist pl) =>
       pl.isInfiniteMix ||
       (pl.continuationToken != null && pl.continuationToken!.isNotEmpty);
-
-  void setSearchEngine(String engine) {
-    _searchEngine = engine;
-    if (_searchQuery.trim().isNotEmpty) {
-      search(_searchQuery);
-    } else {
-      notifyListeners();
-    }
-  }
 
   String get eqPreset => _eqPreset;
   bool get eqEnabled => _eqEnabled;
@@ -459,6 +475,13 @@ class PlayerProvider extends ChangeNotifier {
 
     _shakeToSkip = _storageService.loadShakeToSkip();
     _flipToPause = _storageService.loadFlipToPause();
+    _stopOnTaskRemoved = _storageService.loadStopOnTaskRemoved();
+    _audioHandler.setStopOnTaskRemoved(_stopOnTaskRemoved);
+
+    _subsonicUrl = _storageService.loadSubsonicUrl();
+    _subsonicUsername = _storageService.loadSubsonicUsername();
+    _subsonicPassword = _storageService.loadSubsonicPassword();
+    _preferLosslessServer = _storageService.loadPreferLosslessServer();
     SineGestureService.init(
       onShake: () {
         if (_shakeToSkip) skipNext();
@@ -1562,6 +1585,21 @@ class PlayerProvider extends ChangeNotifier {
   // Backward-compatible alias
   Future<void> selectMood(String moodKey) => selectCategory(moodKey);
 
+  void setSearchEngine(String engine) {
+    if (_searchEngine == engine) return;
+    _searchEngine = engine;
+    if (_searchQuery.trim().isNotEmpty) {
+      search(_searchQuery, engine: engine);
+    } else if (engine == 'Lossless') {
+      _searchResults = <Song>[
+        ...LosslessStreamService.curatedFlacRadioStreams,
+      ];
+      notifyListeners();
+    } else {
+      notifyListeners();
+    }
+  }
+
   void search(String query, {String? engine}) {
     if (engine != null) {
       _searchEngine = engine;
@@ -1576,12 +1614,14 @@ class PlayerProvider extends ChangeNotifier {
       _isLoadingMoreSearch = false;
       _searchContinuationToken = null;
       _searchSeenIds.clear();
-      _searchResults = CatalogService.getAllTracks();
+      _searchResults = _searchEngine == 'Lossless'
+          ? List<Song>.from(LosslessStreamService.curatedFlacRadioStreams)
+          : CatalogService.getAllTracks();
       notifyListeners();
       return;
     }
 
-    // Auto-detect pasted YouTube URLs for zero-friction importing
+    // Auto-detect pasted YouTube or direct Lossless FLAC/ALAC stream URLs for zero-friction playback
     if (trimmed.startsWith('http://') ||
         trimmed.startsWith('https://') ||
         trimmed.contains('youtube.com') ||
@@ -1602,17 +1642,75 @@ class PlayerProvider extends ChangeNotifier {
     _searchSeenIds.clear();
     notifyListeners();
 
-    // Debounce 250ms before firing live YouTube NewPipe paged search
+    // Debounce 250ms before firing live search (Lossless FLAC/ALAC mode or All Music + Subsonic)
     _searchDebounce = Timer(const Duration(milliseconds: 250), () async {
       try {
+        if (_searchEngine == 'Lossless') {
+          final lowerQ = trimmed.toLowerCase();
+          final radioMatches = LosslessStreamService.curatedFlacRadioStreams
+              .where(
+                (s) =>
+                    s.title.toLowerCase().contains(lowerQ) ||
+                    s.artist.toLowerCase().contains(lowerQ) ||
+                    lowerQ == 'flac' ||
+                    lowerQ == 'radio',
+              )
+              .toList();
+
+          final futures = <Future<List<Song>>>[
+            if (hasSubsonicServer)
+              LosslessStreamService.searchSubsonicLossless(
+                trimmed,
+                baseUrl: _subsonicUrl,
+                username: _subsonicUsername,
+                password: _subsonicPassword,
+              ),
+            LosslessStreamService.searchArchiveLossless(trimmed),
+          ];
+          final batches = await Future.wait(futures);
+          final combined = <Song>[];
+          final seenIds = <String>{};
+          for (final list in [...batches.take(hasSubsonicServer ? 1 : 0), radioMatches, ...batches.skip(hasSubsonicServer ? 1 : 0)]) {
+            for (final song in list) {
+              if (seenIds.add(song.id)) {
+                combined.add(song);
+              }
+            }
+          }
+
+          if (reqId == _searchRequestId && _searchQuery == query) {
+            _searchResults = combined;
+            _searchContinuationToken = null;
+            _isSearching = false;
+            notifyListeners();
+          }
+          return;
+        }
+
         final seen = <String>{};
-        final page = await CatalogService.searchOnlinePaged(
+        final pageFuture = CatalogService.searchOnlinePaged(
           trimmed,
           seenIds: seen,
         );
+        final subsonicFuture = (hasSubsonicServer && _preferLosslessServer)
+            ? LosslessStreamService.searchSubsonicLossless(
+                trimmed,
+                baseUrl: _subsonicUrl,
+                username: _subsonicUsername,
+                password: _subsonicPassword,
+                limit: 6,
+              )
+            : Future.value(const <Song>[]);
+
+        final page = await pageFuture;
+        final subsonicSongs = await subsonicFuture;
 
         if (reqId == _searchRequestId && _searchQuery == query) {
-          _searchResults = page.songs;
+          final merged = <Song>[
+            ...subsonicSongs,
+            ...page.songs,
+          ];
+          _searchResults = merged;
           _searchContinuationToken = page.continuationToken;
           _searchSeenIds
             ..clear()
@@ -2928,10 +3026,55 @@ class PlayerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> scanDeviceMusic() async {
+  Future<void> setStopOnTaskRemoved(bool enabled) async {
+    _stopOnTaskRemoved = enabled;
+    _audioHandler.setStopOnTaskRemoved(enabled);
+    await _storageService.saveStopOnTaskRemoved(enabled);
+    notifyListeners();
+  }
+
+  Future<void> saveSubsonicServerConfig({
+    required String url,
+    required String username,
+    required String password,
+    bool? preferLossless,
+  }) async {
+    _subsonicUrl = url.trim();
+    _subsonicUsername = username.trim();
+    _subsonicPassword = password;
+    if (preferLossless != null) {
+      _preferLosslessServer = preferLossless;
+    }
+    await _storageService.saveSubsonicConfig(
+      url: _subsonicUrl,
+      username: _subsonicUsername,
+      password: _subsonicPassword,
+      preferLossless: preferLossless,
+    );
+    notifyListeners();
+  }
+
+  Future<void> clearSubsonicServerConfig() async {
+    _subsonicUrl = '';
+    _subsonicUsername = '';
+    _subsonicPassword = '';
+    await _storageService.clearSubsonicConfig();
+    notifyListeners();
+  }
+
+  Future<void> setPreferLosslessServer(bool prefer) async {
+    _preferLosslessServer = prefer;
+    await _storageService.savePreferLosslessServer(prefer);
+    notifyListeners();
+  }
+
+  Future<void> scanDeviceMusic({bool refreshArtworkCache = true}) async {
     _isScanningDevice = true;
     notifyListeners();
     try {
+      if (refreshArtworkCache) {
+        await LocalArtworkExtractor.clearCache();
+      }
       final permitted = await LocalMusicService.requestStoragePermission();
       if (permitted) {
         final songs = await LocalMusicService.scanDeviceAudioFiles();
@@ -3110,6 +3253,19 @@ class PlayerProvider extends ChangeNotifier {
         return 'Playing "${res.song!.title}"';
       }
       return res.error ?? 'Could not parse YouTube link';
+    }
+
+    // Direct Lossless FLAC / ALAC / WAV / Radio HTTP(S) stream URLs
+    final directSong = LosslessStreamService.songFromDirectStreamUrl(clean);
+    if (directSong != null) {
+      addToQueue(directSong);
+      final spec = LosslessStreamService.describeSongCodec(directSong);
+      await playSong(
+        directSong,
+        playingFrom: spec.isLossless ? 'Lossless Stream (${spec.codec})' : 'Direct Stream',
+      );
+      notifyListeners();
+      return 'Streaming "${directSong.title}" (${spec.codec})';
     }
 
     return null;

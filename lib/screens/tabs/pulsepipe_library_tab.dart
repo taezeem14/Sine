@@ -2,12 +2,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../models/song.dart';
 import '../../models/playlist.dart';
 import '../../providers/player_provider.dart';
 import '../../services/local_music_service.dart';
+import '../../services/lossless_stream_service.dart';
 import '../../services/storage_service.dart';
 import '../../theme/ember_theme.dart';
 import '../playlist_detail_sheet.dart';
@@ -16,6 +16,7 @@ import '../settings_screen.dart';
 import '../../widgets/sine_qr_code_sheet.dart';
 import '../../widgets/sine_toast.dart';
 import '../../widgets/aesthetic_playlist_cover.dart';
+import '../../widgets/song_artwork.dart';
 import '../../widgets/text_controller_builder.dart';
 
 typedef SineLibraryTab = PulsePipeLibraryTab;
@@ -95,6 +96,92 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                 }
               },
               child: const Text('Create'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showDirectStreamUrlDialog(BuildContext context, PlayerProvider player) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = EmberColors.onAccent(accent);
+    final isOled = EmberTheme.isOled(context);
+    final toastHost = SineToast.capture(context);
+    showDialog(
+      context: context,
+      builder: (ctx) => TextControllerBuilder(
+        builder: (dialogCtx, controller) => AlertDialog(
+          backgroundColor: EmberColors.dialogSurface(isOled),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: EmberColors.outlineVariant),
+          ),
+          title: Row(
+            children: [
+              FaIcon(FontAwesomeIcons.waveSquare, size: 16, color: accent),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Play Direct Stream URL',
+                  style: TextStyle(color: EmberColors.textPrimary, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Paste a direct .flac, .alac, .wav, .aiff, or lossless HTTP(S) stream URL:',
+                style: TextStyle(color: EmberColors.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13),
+                decoration: InputDecoration(
+                  hintText: 'https://example.com/track.flac',
+                  hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 12),
+                  filled: true,
+                  fillColor: EmberColors.elevatedSurface(isOled),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: accent, width: 1.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+                shape: const StadiumBorder(),
+              ),
+              onPressed: () async {
+                final url = controller.text.trim();
+                if (url.isEmpty) return;
+                Navigator.pop(dialogCtx);
+                final res = await player.importMediaUrl(url);
+                toastHost.show(
+                  message: res ?? 'Unsupported stream URL',
+                  isError: res == null,
+                );
+              },
+              child: const Text('Stream'),
             ),
           ],
         ),
@@ -536,6 +623,14 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
               },
             ),
             ListTile(
+              leading: FaIcon(FontAwesomeIcons.waveSquare, color: accent),
+              title: const Text('Play Direct Stream URL (FLAC / ALAC)', style: TextStyle(color: EmberColors.textPrimary)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showDirectStreamUrlDialog(context, player);
+              },
+            ),
+            ListTile(
               leading: FaIcon(FontAwesomeIcons.fileImport, color: accent),
               title: const Text('Import Playlist / Backup from JSON', style: TextStyle(color: EmberColors.textPrimary)),
               onTap: () {
@@ -972,27 +1067,20 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                             leading: ClipRRect(
                               borderRadius: BorderRadius.circular(8),
-                              child: song.artworkUrl.isNotEmpty
-                                  ? CachedNetworkImage(
-                                      imageUrl: song.artworkUrl,
-                                      width: 48,
-                                      height: 48,
-                                      memCacheWidth: 150,
-                                      memCacheHeight: 150,
-                                      fit: BoxFit.cover,
-                                      errorWidget: (_, _, _) => Container(
-                                        width: 48,
-                                        height: 48,
-                                        color: EmberColors.surfaceContainerHigh,
-                                        child: Icon(Icons.music_note_rounded, color: EmberColors.primaryBlue),
-                                      ),
-                                    )
-                                  : Container(
-                                      width: 48,
-                                      height: 48,
-                                      color: EmberColors.surfaceContainerHigh,
-                                      child: Icon(Icons.music_note_rounded, color: EmberColors.primaryBlue),
-                                    ),
+                              child: SongArtwork(
+                                artworkUrl: song.artworkUrl,
+                                width: 48,
+                                height: 48,
+                                memCacheWidth: 150,
+                                memCacheHeight: 150,
+                                fit: BoxFit.cover,
+                                fallback: Container(
+                                  width: 48,
+                                  height: 48,
+                                  color: EmberColors.surfaceContainerHigh,
+                                  child: Icon(Icons.music_note_rounded, color: EmberColors.primaryBlue),
+                                ),
+                              ),
                             ),
                             title: Text(
                               song.title,
@@ -1098,27 +1186,20 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                               children: [
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(8),
-                                  child: video.artworkUrl.isNotEmpty
-                                      ? CachedNetworkImage(
-                                          imageUrl: video.artworkUrl,
-                                          width: 54,
-                                          height: 54,
-                                          memCacheWidth: 150,
-                                          memCacheHeight: 150,
-                                          fit: BoxFit.cover,
-                                          errorWidget: (_, _, _) => Container(
-                                            width: 54,
-                                            height: 54,
-                                            color: EmberColors.surfaceContainerHigh,
-                                            child: Icon(Icons.videocam_rounded, color: EmberColors.primaryBlue),
-                                          ),
-                                        )
-                                      : Container(
-                                          width: 54,
-                                          height: 54,
-                                          color: EmberColors.surfaceContainerHigh,
-                                          child: Icon(Icons.videocam_rounded, color: EmberColors.primaryBlue),
-                                        ),
+                                  child: SongArtwork(
+                                    artworkUrl: video.artworkUrl,
+                                    width: 54,
+                                    height: 54,
+                                    memCacheWidth: 150,
+                                    memCacheHeight: 150,
+                                    fit: BoxFit.cover,
+                                    fallback: Container(
+                                      width: 54,
+                                      height: 54,
+                                      color: EmberColors.surfaceContainerHigh,
+                                      child: Icon(Icons.videocam_rounded, color: EmberColors.primaryBlue),
+                                    ),
+                                  ),
                                 ),
                                 Container(
                                   width: 22,
@@ -1504,41 +1585,99 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                       (context, index) {
                         final song = player.deviceSongs[index];
                         final isCurrent = player.currentSong?.id == song.id;
+                        final spec = LosslessStreamService.describeSongCodec(song);
+                        final accent = Theme.of(context).colorScheme.primary;
+                        final isOled = EmberTheme.isOled(context);
                         return RepaintBoundary(
                           key: ValueKey(song.id),
                           child: ListTile(
                             dense: true,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            leading: Container(
-                              width: 44,
-                              height: 44,
-                                decoration: BoxDecoration(
-                                  color: EmberColors.cardSurface(EmberTheme.isOled(context)),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Center(
-                                  child: Icon(
-                                    isCurrent && player.isPlaying
-                                        ? Icons.equalizer_rounded
-                                        : Icons.audio_file_rounded,
-                                    color: isCurrent ? Theme.of(context).colorScheme.primary : EmberColors.textMuted,
-                                  ),
+                            leading: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: SizedBox(
+                                width: 46,
+                                height: 46,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    SongArtwork(
+                                      artworkUrl: song.artworkUrl,
+                                      width: 46,
+                                      height: 46,
+                                      memCacheWidth: 150,
+                                      memCacheHeight: 150,
+                                      fit: BoxFit.cover,
+                                      backgroundColor: EmberColors.cardSurface(isOled),
+                                      fallback: Container(
+                                        color: EmberColors.cardSurface(isOled),
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.audio_file_rounded,
+                                            color: isCurrent ? accent : EmberColors.textMuted,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    if (isCurrent && player.isPlaying)
+                                      Container(
+                                        color: Colors.black.withValues(alpha: 0.48),
+                                        child: Center(
+                                          child: Icon(Icons.equalizer_rounded, color: accent, size: 20),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
+                            ),
                               title: Text(
                                 song.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: isCurrent ? Theme.of(context).colorScheme.primary : EmberColors.textPrimary,
+                                  color: isCurrent ? accent : EmberColors.textPrimary,
                                   fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                                 ),
                               ),
-                              subtitle: Text(
-                                '${song.artist} • ${LocalMusicService.formatDuration(song.duration)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
+                              subtitle: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      '${song.artist} • ${LocalMusicService.formatDuration(song.duration)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: EmberColors.textMuted, fontSize: 11),
+                                    ),
+                                  ),
+                                  if (spec.codec.isNotEmpty) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: spec.isLossless
+                                            ? accent.withValues(alpha: 0.14)
+                                            : EmberColors.surfaceContainerHigh,
+                                        borderRadius: BorderRadius.circular(4),
+                                        border: Border.all(
+                                          color: spec.isLossless
+                                              ? accent.withValues(alpha: 0.35)
+                                              : EmberColors.outlineVariant.withValues(alpha: 0.5),
+                                          width: 0.7,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        spec.codec,
+                                        style: TextStyle(
+                                          color: spec.isLossless ? accent : EmberColors.textMuted,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: 0.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                               trailing: IconButton(
                                 icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 15, color: EmberColors.textMuted),
@@ -1640,36 +1779,27 @@ class _PulsePipeLibraryTabState extends State<PulsePipeLibraryTab> {
                               children: [
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(6),
-                                  child: (song.artworkUrl.isNotEmpty && !song.artworkUrl.startsWith('content://'))
-                                      ? CachedNetworkImage(
-                                          imageUrl: song.artworkUrl,
-                                          width: 48,
-                                          height: 48,
-                                          memCacheWidth: 150,
-                                          memCacheHeight: 150,
-                                          fit: BoxFit.cover,
-                                          placeholder: (_, _) => Container(
-                                            width: 48,
-                                            height: 48,
-                                            color: EmberColors.charcoalCard,
-                                          ),
-                                          errorWidget: (_, _, _) => Container(
-                                            width: 48,
-                                            height: 48,
-                                            color: EmberColors.charcoalCard,
-                                            child: const Center(
-                                              child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted),
-                                            ),
-                                          ),
-                                        )
-                                      : Container(
-                                          width: 48,
-                                          height: 48,
-                                          color: EmberColors.charcoalCard,
-                                          child: const Center(
-                                            child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted),
-                                          ),
-                                        ),
+                                  child: SongArtwork(
+                                    artworkUrl: song.artworkUrl,
+                                    width: 48,
+                                    height: 48,
+                                    memCacheWidth: 150,
+                                    memCacheHeight: 150,
+                                    fit: BoxFit.cover,
+                                    placeholder: Container(
+                                      width: 48,
+                                      height: 48,
+                                      color: EmberColors.charcoalCard,
+                                    ),
+                                    fallback: Container(
+                                      width: 48,
+                                      height: 48,
+                                      color: EmberColors.charcoalCard,
+                                      child: const Center(
+                                        child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(

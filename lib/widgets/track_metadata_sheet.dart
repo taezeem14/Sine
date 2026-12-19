@@ -6,8 +6,10 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
+import '../services/local_artwork_extractor.dart';
 import '../theme/ember_theme.dart';
 import 'sine_toast.dart';
+import 'song_artwork.dart';
 
 /// Offline metadata viewer and tag editor sheet for Sine tracks (inspired by Metrolist)
 class TrackMetadataSheet extends StatefulWidget {
@@ -160,7 +162,7 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: s.artworkUrl.isNotEmpty
+                    child: LocalArtworkExtractor.isHttpUrl(s.artworkUrl)
                         ? CachedNetworkImage(
                             imageUrl: s.artworkUrl,
                             width: 44,
@@ -175,11 +177,18 @@ class _TrackMetadataSheetState extends State<TrackMetadataSheet> {
                               child: const Icon(Icons.music_note, color: EmberColors.textMuted, size: 20),
                             ),
                           )
-                        : Container(
+                        : SongArtwork(
+                            artworkUrl: s.artworkUrl,
                             width: 44,
                             height: 44,
-                            color: EmberColors.surfaceContainerHigh,
-                            child: const Icon(Icons.music_note, color: EmberColors.textMuted, size: 20),
+                            memCacheWidth: 150,
+                            memCacheHeight: 150,
+                            fallback: Container(
+                              width: 44,
+                              height: 44,
+                              color: EmberColors.surfaceContainerHigh,
+                              child: const Icon(Icons.music_note, color: EmberColors.textMuted, size: 20),
+                            ),
                           ),
                   ),
                   const SizedBox(width: 12),

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../models/song.dart';
 import 'http_client_pool.dart';
+import 'lossless_stream_service.dart';
 import 'youtube_importer_service.dart';
 
 class MusicCategory {
@@ -27,57 +28,64 @@ class CatalogService {
       key: 'trending',
       icon: FontAwesomeIcons.bolt,
       title: "Today's Top Hits",
-      subtitle: 'Real trending English hits • Official studio releases',
+      subtitle: 'Charting singles, updated daily',
       searchQuery: 'billboard hot 100 trending english songs official audio',
     ),
     MusicCategory(
       key: 'top_hits',
       icon: FontAwesomeIcons.headphones,
       title: 'Global Top 50',
-      subtitle: 'The hottest English chart-toppers right now',
+      subtitle: 'Most played tracks worldwide',
       searchQuery: 'billboard hot pop hits english songs official audio',
     ),
     MusicCategory(
       key: 'pop',
       icon: FontAwesomeIcons.compactDisc,
       title: 'Pop Anthems',
-      subtitle: 'Upbeat English pop melodies & chart hits',
+      subtitle: 'Contemporary pop & crossover hits',
       searchQuery: 'pop certified trending english songs official audio',
     ),
     MusicCategory(
       key: 'hiphop',
       icon: FontAwesomeIcons.microphoneLines,
       title: 'Hip-Hop & Rap',
-      subtitle: 'Real hip-hop, bars & urban hits',
+      subtitle: 'Rap, melodic trap & lyricism',
       searchQuery: 'hip hop rap trending english singles official audio',
     ),
     MusicCategory(
       key: 'lofi',
       icon: FontAwesomeIcons.headphones,
       title: 'Lo-Fi Chill',
-      subtitle: 'Atmospheric study & relax instrumentals',
+      subtitle: 'Late-night beats & instrumentals',
       searchQuery: 'lofi loft chill beats instrumental track',
     ),
     MusicCategory(
       key: 'electronic',
       icon: FontAwesomeIcons.bolt,
       title: 'Electronic & Dance',
-      subtitle: 'Original EDM, Synthwave & Club releases',
+      subtitle: 'Club, house & synth productions',
       searchQuery: 'dance electronic hits official audio single',
     ),
     MusicCategory(
       key: 'rock',
       icon: FontAwesomeIcons.guitar,
       title: 'Rock & Alternative',
-      subtitle: 'Anthems, guitars & indie rock',
+      subtitle: 'Guitar rock, alt & indie',
       searchQuery: 'rock alternative hits official audio',
     ),
     MusicCategory(
       key: 'acoustic',
       icon: FontAwesomeIcons.music,
       title: 'Acoustic & Calm',
-      subtitle: 'Soothing English vocals and acoustic singles',
+      subtitle: 'Unplugged sessions & acoustic songwriting',
       searchQuery: 'acoustic indie folk english song official audio',
+    ),
+    MusicCategory(
+      key: 'lossless',
+      icon: FontAwesomeIcons.waveSquare,
+      title: 'Lossless FLAC',
+      subtitle: '16-bit & 24-bit FLAC streams & audiophile radio',
+      searchQuery: 'jazz acoustic classical piano',
     ),
   ];
 
@@ -156,6 +164,11 @@ class CatalogService {
         return 'rock';
       case 'acoustic':
         return 'acoustic';
+      case 'lossless':
+      case 'lossless_flac':
+      case 'flac':
+      case 'alac':
+        return 'lossless';
       default:
         return raw.toLowerCase().trim();
     }
@@ -337,6 +350,28 @@ class CatalogService {
   }) async {
     final normKey = normalizeCategoryKey(categoryKeyOrTitle);
     final isInitialPage = continuationToken == null || continuationToken.isEmpty;
+
+    if (normKey == 'lossless') {
+      if (!isInitialPage) {
+        return const YouTubePageResult(songs: <Song>[], continuationToken: null);
+      }
+      if (!forceRefresh && _categoryPageCache.containsKey('lossless')) {
+        final cached = _categoryPageCache['lossless']!;
+        if (cached.songs.isNotEmpty) return cached;
+      }
+      final archiveTracks = await LosslessStreamService.searchArchiveLossless(
+        customQuery?.trim().isNotEmpty == true ? customQuery!.trim() : 'jazz acoustic classical',
+        maxItems: 5,
+        maxTracks: 18,
+      );
+      final combined = <Song>[
+        ...LosslessStreamService.curatedFlacRadioStreams,
+        ...archiveTracks,
+      ];
+      final res = YouTubePageResult(songs: combined, continuationToken: null);
+      _cacheCategoryPage('lossless', res);
+      return res;
+    }
 
     if (isInitialPage && !forceRefresh && _categoryPageCache.containsKey(normKey)) {
       final cached = _categoryPageCache[normKey]!;

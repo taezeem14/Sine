@@ -12,8 +12,10 @@ import 'diagnostics_log_screen.dart';
 import 'app_lock_screen.dart';
 import 'car_mode_screen.dart';
 import '../services/app_lock_service.dart';
+import '../services/lossless_stream_service.dart';
 import '../services/storage_service.dart';
 import '../constants/app_constants.dart';
+import '../widgets/sine_toast.dart';
 import '../widgets/text_controller_builder.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -282,15 +284,15 @@ class _SettingsContentState extends State<SettingsContent> {
                       ),
                     ),
                   ),
-                  const Text('Neural Stem Separation Engine', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+                  const Text('Stem Separation Engine', style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
-                  Text('Prioritize AI models or local matching for Karaoke & Acapella isolation.', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
+                  Text('Choose how vocal and instrumental isolation is processed.', style: TextStyle(color: EmberColors.textMuted, fontSize: 12)),
                   const SizedBox(height: 14),
-                  _buildOptionTile('Automatic SOTA (Recommended)', 'BS-RoFormer (12.97dB SDR) -> Demucs v4 -> Studio', player.stemEnginePreference == 'auto', () {
+                  _buildOptionTile('Automatic (Recommended)', 'BS-RoFormer (12.97dB SDR) -> Demucs v4 -> Studio', player.stemEnginePreference == 'auto', () {
                     player.setStemEnginePreference('auto');
                     Navigator.pop(sheetCtx);
                   }),
-                  _buildOptionTile('Force BS-RoFormer Only', 'Exclusive world-record SDR neural space', player.stemEnginePreference == 'bsRoformer', () {
+                  _buildOptionTile('Force BS-RoFormer Only', 'High-precision vocal & instrumental model', player.stemEnginePreference == 'bsRoformer', () {
                     player.setStemEnginePreference('bsRoformer');
                     Navigator.pop(sheetCtx);
                   }),
@@ -298,7 +300,7 @@ class _SettingsContentState extends State<SettingsContent> {
                     player.setStemEnginePreference('demucs');
                     Navigator.pop(sheetCtx);
                   }),
-                  _buildOptionTile('YouTube Studio Match Only', 'Bypass AI spaces; match verified backing tracks', player.stemEnginePreference == 'youtube', () {
+                  _buildOptionTile('YouTube Studio Match Only', 'Match official instrumental & acapella uploads', player.stemEnginePreference == 'youtube', () {
                     player.setStemEnginePreference('youtube');
                     Navigator.pop(sheetCtx);
                   }),
@@ -369,6 +371,17 @@ class _SettingsContentState extends State<SettingsContent> {
           ),
         );
       },
+    );
+  }
+
+  void _showLosslessServerSheet(BuildContext context, PlayerProvider player) {
+    final isOled = EmberTheme.isOled(context);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _LosslessServerSheetContent(player: player, isOled: isOled),
     );
   }
 
@@ -1998,12 +2011,45 @@ class _SettingsContentState extends State<SettingsContent> {
     if (matches('stem') || matches('neural') || matches('vocal') || matches('karaoke') || matches('acapella') || matches('demucs') || matches('roformer')) {
       items.add(
         _SettingsTile(
-          icon: FontAwesomeIcons.brain,
+          icon: FontAwesomeIcons.sliders,
           iconColor: activeAccent,
-          title: 'Neural Stem Engine Preference',
-          subtitle: 'AI Model: ${player.stemEnginePreference.toUpperCase()} • SOTA Vocal & Backing Separation',
+          title: 'Stem Engine Preference',
+          subtitle: 'Engine: ${player.stemEnginePreference.toUpperCase()} • Vocal & instrumental stem isolation',
           trailing: const FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: EmberColors.textMuted),
           onTap: () => _showStemEngineSheet(context, player),
+        ),
+      );
+    }
+
+    if (matches('flac') || matches('alac') || matches('lossless') || matches('subsonic') || matches('navidrome') || matches('hi-res') || matches('hires')) {
+      items.add(
+        _SettingsTile(
+          icon: FontAwesomeIcons.waveSquare,
+          iconColor: activeAccent,
+          title: 'Lossless Streaming (FLAC / ALAC)',
+          subtitle: player.hasSubsonicServer
+              ? 'Connected: ${player.subsonicUrl} • Bit-perfect raw stream'
+              : 'Internet Archive, FLAC radio, or connect Navidrome / OpenSubsonic',
+          trailing: const FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: EmberColors.textMuted),
+          onTap: () => _showLosslessServerSheet(context, player),
+        ),
+      );
+    }
+
+    if (matches('recent') || matches('background') || matches('close') || matches('exit') || matches('swipe') || matches('task')) {
+      items.add(
+        _SettingsTile(
+          icon: FontAwesomeIcons.play,
+          iconColor: activeAccent,
+          title: 'Keep Playing When Closed from Recents',
+          subtitle: 'Continue active playback after swiping Sine away; paused audio still closes cleanly',
+          trailing: Switch(
+            value: player.keepPlayingOnTaskRemoved,
+            activeThumbColor: EmberColors.onAccent(activeAccent),
+            activeTrackColor: activeAccent,
+            onChanged: (val) => player.setStopOnTaskRemoved(!val),
+          ),
+          onTap: () => player.setStopOnTaskRemoved(player.keepPlayingOnTaskRemoved),
         ),
       );
     }
@@ -2209,7 +2255,7 @@ class _SettingsContentState extends State<SettingsContent> {
           iconColor: activeAccent,
           title: 'NewPipe YouTube Audio Engine',
           subtitle: 'Hardware-accelerated Opus (160 kbps) & AAC (128 kbps) stream extraction',
-          trailing: Text('Lossless/HD', style: TextStyle(color: activeAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+          trailing: Text('Opus 48 kHz / AAC', style: TextStyle(color: EmberColors.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
           onTap: null,
         ),
       );
@@ -2266,7 +2312,7 @@ class _SettingsContentState extends State<SettingsContent> {
     // Surgical selector: ONLY rebuild Settings when an actual setting changes
     // (NEVER on track change, buffering, lyrics, queue, or playback progress!)
     final activeAccent = context.select<PlayerProvider, Color>((p) => p.activeAccentColor);
-    context.select<PlayerProvider, (bool, SineThemePreset, String, double, bool, bool, bool, String, String, bool, bool, bool, bool, bool)>(
+    context.select<PlayerProvider, (bool, SineThemePreset, String, double, bool, bool, bool, String, String, bool, bool, bool, bool, bool, bool, bool, String)>(
       (p) => (
         p.isOledBlack,
         p.activeThemePreset,
@@ -2282,6 +2328,9 @@ class _SettingsContentState extends State<SettingsContent> {
         p.isAutoplayEnabled,
         p.isShakeToSkipEnabled,
         p.isFlipToPauseEnabled,
+        p.stopOnTaskRemoved,
+        p.hasSubsonicServer,
+        p.subsonicUrl,
       ),
     );
 
@@ -2334,18 +2383,11 @@ class _SettingsContentState extends State<SettingsContent> {
                 child: Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        activeAccent.withValues(alpha: 0.18),
-                        EmberColors.surfaceContainerHigh.withValues(alpha: 0.8),
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: EmberColors.cardSurface(EmberTheme.isOled(context)),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: activeAccent.withValues(alpha: 0.45),
-                      width: 1.2,
+                      color: EmberColors.outlineVariant.withValues(alpha: 0.7),
+                      width: 1,
                     ),
                   ),
                   child: Column(
@@ -2632,10 +2674,33 @@ class _SettingsContentState extends State<SettingsContent> {
                           onTap: () => player.setSkipSilenceEnabled(!player.isSkipSilenceEnabled),
                         ),
                         _SettingsTile(
-                          icon: FontAwesomeIcons.brain,
+                          icon: FontAwesomeIcons.waveSquare,
                           iconColor: activeAccent,
-                          title: 'Neural Stem Engine Preference',
-                          subtitle: 'AI Model: ${player.stemEnginePreference.toUpperCase()} • SOTA Vocal & Backing Separation',
+                          title: 'Lossless Streaming (FLAC / ALAC)',
+                          subtitle: player.hasSubsonicServer
+                              ? 'Connected: ${player.subsonicUrl} • Bit-perfect raw stream'
+                              : 'Internet Archive, FLAC radio, or connect Navidrome / OpenSubsonic',
+                          trailing: const FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: EmberColors.textMuted),
+                          onTap: () => _showLosslessServerSheet(context, player),
+                        ),
+                        _SettingsTile(
+                          icon: FontAwesomeIcons.play,
+                          iconColor: activeAccent,
+                          title: 'Keep Playing When Closed from Recents',
+                          subtitle: 'Continue active playback after swiping Sine away; paused audio still closes cleanly',
+                          trailing: Switch(
+                            value: player.keepPlayingOnTaskRemoved,
+                            activeThumbColor: EmberColors.onAccent(activeAccent),
+                            activeTrackColor: activeAccent,
+                            onChanged: (val) => player.setStopOnTaskRemoved(!val),
+                          ),
+                          onTap: () => player.setStopOnTaskRemoved(player.keepPlayingOnTaskRemoved),
+                        ),
+                        _SettingsTile(
+                          icon: FontAwesomeIcons.sliders,
+                          iconColor: activeAccent,
+                          title: 'Stem Engine Preference',
+                          subtitle: 'Engine: ${player.stemEnginePreference.toUpperCase()} • Vocal & instrumental stem isolation',
                           trailing: const FaIcon(FontAwesomeIcons.chevronRight, size: 12, color: EmberColors.textMuted),
                           onTap: () => _showStemEngineSheet(context, player),
                         ),
@@ -2869,7 +2934,7 @@ class _SettingsContentState extends State<SettingsContent> {
                           iconColor: activeAccent,
                           title: 'NewPipe YouTube Audio Engine',
                           subtitle: 'Hardware-accelerated Opus (160 kbps) & AAC (128 kbps) stream extraction',
-                          trailing: Text('Lossless/HD', style: TextStyle(color: activeAccent, fontSize: 12, fontWeight: FontWeight.bold)),
+                          trailing: Text('Opus 48 kHz / AAC', style: TextStyle(color: EmberColors.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
                           onTap: null,
                         ),
                         _SettingsTile(
@@ -3347,6 +3412,270 @@ class _LiveThemePreviewCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LosslessServerSheetContent extends StatefulWidget {
+  final PlayerProvider player;
+  final bool isOled;
+
+  const _LosslessServerSheetContent({
+    required this.player,
+    required this.isOled,
+  });
+
+  @override
+  State<_LosslessServerSheetContent> createState() => _LosslessServerSheetContentState();
+}
+
+class _LosslessServerSheetContentState extends State<_LosslessServerSheetContent> {
+  late final TextEditingController _urlController;
+  late final TextEditingController _userController;
+  late final TextEditingController _passController;
+  late bool _preferLossless;
+  bool _testing = false;
+  bool _saving = false;
+  String? _statusMessage;
+  bool _statusOk = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController(text: widget.player.subsonicUrl);
+    _userController = TextEditingController(text: widget.player.subsonicUsername);
+    _passController = TextEditingController();
+    _preferLossless = widget.player.preferLosslessServer;
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    _userController.dispose();
+    _passController.dispose();
+    super.dispose();
+  }
+
+  InputDecoration _fieldDecoration(String label, String hint, Color accent) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: const TextStyle(color: EmberColors.textSecondary, fontSize: 12),
+      hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 12),
+      filled: true,
+      fillColor: EmberColors.elevatedSurface(widget.isOled),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: EmberColors.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: accent, width: 1.4),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    );
+  }
+
+  Future<void> _testConnection() async {
+    final url = _urlController.text.trim();
+    final user = _userController.text.trim();
+    final pass = _passController.text;
+    if (url.isEmpty || user.isEmpty) {
+      setState(() {
+        _statusOk = false;
+        _statusMessage = 'Enter server URL and username';
+      });
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _statusMessage = null;
+    });
+    final res = await LosslessStreamService.pingSubsonicServer(
+      baseUrl: url,
+      username: user,
+      password: pass,
+    );
+    if (!mounted) return;
+    setState(() {
+      _testing = false;
+      _statusOk = res.ok;
+      _statusMessage = res.message;
+    });
+  }
+
+  Future<void> _saveConfig() async {
+    final url = _urlController.text.trim();
+    final user = _userController.text.trim();
+    final pass = _passController.text;
+    if (url.isEmpty || user.isEmpty) {
+      setState(() {
+        _statusOk = false;
+        _statusMessage = 'Enter server URL and username';
+      });
+      return;
+    }
+    setState(() => _saving = true);
+    await widget.player.saveSubsonicServerConfig(
+      url: url,
+      username: user,
+      password: pass,
+      preferLossless: _preferLossless,
+    );
+    if (!mounted) return;
+    setState(() => _saving = false);
+    Navigator.pop(context);
+    SineToast.show(
+      context,
+      message: 'Lossless server saved ($url)',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Container(
+      decoration: BoxDecoration(
+        color: EmberColors.dialogSurface(widget.isOled),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: EmberColors.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: EmberColors.textMuted.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const Text(
+                'Lossless Streaming (FLAC / ALAC)',
+                style: TextStyle(color: EmberColors.textPrimary, fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Internet Archive & FLAC radio work automatically in Search → Lossless. Connect a self-hosted Navidrome, Gonic, or OpenSubsonic server below for bit-perfect raw streaming.',
+                style: TextStyle(color: EmberColors.textSecondary, fontSize: 12.5, height: 1.4),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _urlController,
+                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13.5),
+                keyboardType: TextInputType.url,
+                decoration: _fieldDecoration('Server URL', 'https://music.example.com', accent),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _userController,
+                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13.5),
+                decoration: _fieldDecoration('Username', 'listener', accent),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _passController,
+                obscureText: true,
+                style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13.5),
+                decoration: _fieldDecoration(
+                  'Password',
+                  widget.player.hasSubsonicServer ? 'Leave blank to keep saved password' : 'Enter password',
+                  accent,
+                ),
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Prioritize server lossless matches',
+                  style: TextStyle(color: EmberColors.textPrimary, fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Surface FLAC / ALAC tracks from your server above standard search results',
+                  style: TextStyle(color: EmberColors.textMuted, fontSize: 11.5),
+                ),
+                value: _preferLossless,
+                activeThumbColor: EmberColors.onAccent(accent),
+                activeTrackColor: accent,
+                onChanged: (val) => setState(() => _preferLossless = val),
+              ),
+              if (_statusMessage != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: (_statusOk ? accent : EmberColors.error).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: (_statusOk ? accent : EmberColors.error).withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    _statusMessage!,
+                    style: TextStyle(
+                      color: _statusOk ? EmberColors.textPrimary : EmberColors.error,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  OutlinedButton(
+                    onPressed: (_testing || _saving) ? null : _testConnection,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: EmberColors.textPrimary,
+                      side: const BorderSide(color: EmberColors.outlineVariant),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(_testing ? 'Testing...' : 'Test'),
+                  ),
+                  const Spacer(),
+                  if (widget.player.hasSubsonicServer) ...[
+                    TextButton(
+                      onPressed: _saving
+                          ? null
+                          : () async {
+                              await widget.player.clearSubsonicServerConfig();
+                              if (!context.mounted) return;
+                              Navigator.pop(context);
+                              SineToast.show(context, message: 'Server disconnected');
+                            },
+                      child: const Text('Disconnect', style: TextStyle(color: EmberColors.error)),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  ElevatedButton(
+                    onPressed: (_testing || _saving) ? null : _saveConfig,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accent,
+                      foregroundColor: EmberColors.onAccent(accent),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(_saving ? 'Saving...' : 'Save'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

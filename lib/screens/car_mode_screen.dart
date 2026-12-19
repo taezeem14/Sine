@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
+import '../widgets/song_artwork.dart';
 
 class CarModeScreen extends StatefulWidget {
   const CarModeScreen({super.key});
@@ -162,12 +162,12 @@ class _CarModeScreenState extends State<CarModeScreen> {
                           ],
                         ),
                         clipBehavior: Clip.antiAlias,
-                        child: CachedNetworkImage(
-                          imageUrl: currentSong.artworkUrl,
+                        child: SongArtwork(
+                          artworkUrl: currentSong.artworkUrl,
                           memCacheWidth: 280,
                           memCacheHeight: 280,
                           fit: BoxFit.cover,
-                          errorWidget: (_, _, _) => Container(
+                          fallback: Container(
                             color: EmberColors.cardSurface(isOled),
                             child: Center(
                               child: FaIcon(FontAwesomeIcons.music, size: 48, color: accent),

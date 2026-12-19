@@ -441,8 +441,8 @@ void main() {
       final themeSrc = File('lib/theme/ember_theme.dart').readAsStringSync();
       expect(themeSrc, contains('(mergedTextTheme.bodyMedium ?? const TextStyle()).copyWith('));
       expect(themeSrc, contains('static void prewarmFonts()'));
-      expect(AppConstants.version, '1.5.3');
-      expect(AppConstants.buildNumber, 54);
+      expect(AppConstants.version, '1.5.4');
+      expect(AppConstants.buildNumber, 55);
     });
   });
 }

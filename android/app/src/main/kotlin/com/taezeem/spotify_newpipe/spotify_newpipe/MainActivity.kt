@@ -9,17 +9,23 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Size
 import androidx.core.content.FileProvider
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 class MainActivity : AudioServiceActivity(), SensorEventListener {
@@ -31,6 +37,14 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
     companion object {
         private const val REQ_SAVE_JSON = 9101
         private const val REQ_PICK_JSON = 9102
+        private val artworkExecutor = Executors.newFixedThreadPool(3) { r ->
+            Thread(r, "sine-local-art").apply { isDaemon = true }
+        }
+        private val COVER_CANDIDATES = arrayOf(
+            "cover.jpg", "cover.jpeg", "cover.png",
+            "folder.jpg", "folder.jpeg", "folder.png",
+            "album.jpg", "album.png", "albumart.jpg", "front.jpg"
+        )
     }
 
     private var gestureChannel: MethodChannel? = null
@@ -196,6 +210,36 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
                             runOnUiThread { result.error("MEDIASTORE_ERROR", e.message, null) }
                         }
                     }.start()
+                }
+                "extractLocalArtwork" -> {
+                    val id = call.argument<String>("id") ?: ""
+                    val contentUri = call.argument<String>("contentUri")
+                    val filePath = call.argument<String>("filePath")
+                    val albumId = (call.argument<Number>("albumId"))?.toLong() ?: 0L
+                    artworkExecutor.execute {
+                        try {
+                            val artPath = extractAndCacheLocalArtwork(id, contentUri, filePath, albumId)
+                            runOnUiThread { result.success(artPath) }
+                        } catch (_: Exception) {
+                            runOnUiThread { result.success(null) }
+                        }
+                    }
+                }
+                "clearLocalArtworkCache" -> {
+                    val full = call.argument<Boolean>("full") ?: false
+                    artworkExecutor.execute {
+                        try {
+                            val artDir = File(context.cacheDir, "local_artwork")
+                            if (artDir.exists()) {
+                                artDir.listFiles()?.forEach { f ->
+                                    if (full || f.name.endsWith(".none")) {
+                                        try { f.delete() } catch (_: Exception) {}
+                                    }
+                                }
+                            }
+                        } catch (_: Exception) {}
+                        runOnUiThread { result.success(true) }
+                    }
                 }
                 "saveDocumentJson" -> {
                     val fileName = call.argument<String>("fileName") ?: "sine_export.json"
@@ -424,6 +468,8 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.MIME_TYPE,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.DISPLAY_NAME,
@@ -439,12 +485,16 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
         val projection = projectionList.toTypedArray()
 
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+        val artDir = File(context.cacheDir, "local_artwork").apply { mkdirs() }
+        val folderCoverCache = HashMap<String, String>()
 
         contentResolver.query(collectionUri, projection, null, null, sortOrder)?.use { cursor ->
             val idCol = cursor.getColumnIndex(MediaStore.Audio.Media._ID)
             val titleCol = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE)
             val artistCol = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
             val albumCol = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM)
+            val albumIdCol = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
+            val mimeCol = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
             val durCol = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION)
             @Suppress("DEPRECATION")
             val dataCol = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
@@ -484,6 +534,8 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
                 val rawTitle = if (titleCol >= 0) (cursor.getString(titleCol) ?: "") else ""
                 val rawArtist = if (artistCol >= 0) (cursor.getString(artistCol) ?: "") else ""
                 val rawAlbum = if (albumCol >= 0) (cursor.getString(albumCol) ?: "") else ""
+                val albumId = if (albumIdCol >= 0) cursor.getLong(albumIdCol) else 0L
+                val mimeType = if (mimeCol >= 0) (cursor.getString(mimeCol) ?: "") else ""
 
                 val baseContentUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && volCol >= 0) {
                     val volName = cursor.getString(volCol)
@@ -497,23 +549,267 @@ class MainActivity : AudioServiceActivity(), SensorEventListener {
                 }
                 val contentUri = ContentUris.withAppendedId(baseContentUri, id).toString()
 
+                // Fast 0-ms pre-check for already-cached track/album artwork or sibling folder cover
+                var cachedArtPath = ""
+                val cachedTrackFile = File(artDir, "track_media_$id.jpg")
+                if (cachedTrackFile.exists() && cachedTrackFile.length() > 64L) {
+                    cachedArtPath = cachedTrackFile.absolutePath
+                } else if (albumId > 0L) {
+                    val cachedAlbumFile = File(artDir, "album_$albumId.jpg")
+                    if (cachedAlbumFile.exists() && cachedAlbumFile.length() > 64L) {
+                        cachedArtPath = cachedAlbumFile.absolutePath
+                    }
+                }
+                if (cachedArtPath.isEmpty() && dataPath.isNotEmpty()) {
+                    try {
+                        val parentPath = File(dataPath).parent
+                        if (!parentPath.isNullOrBlank()) {
+                            val cachedFolder = folderCoverCache.getOrPut(parentPath) {
+                                findSiblingCoverInFolder(File(parentPath)) ?: ""
+                            }
+                            if (cachedFolder.isNotEmpty()) {
+                                cachedArtPath = cachedFolder
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }
+
                 results.add(
                     mapOf(
                         "id" to "media_$id",
                         "title" to rawTitle,
                         "artist" to rawArtist,
                         "album" to rawAlbum,
+                        "albumId" to albumId,
+                        "mimeType" to mimeType,
                         "displayName" to displayName,
                         "durationMs" to durationMs,
                         "sizeBytes" to sizeBytes,
                         "filePath" to dataPath,
-                        "contentUri" to contentUri
+                        "contentUri" to contentUri,
+                        "artworkPath" to cachedArtPath
                     )
                 )
             }
         }
 
         return results
+    }
+
+    private fun findSiblingCoverInFolder(dir: File): String? {
+        try {
+            if (!dir.exists() || !dir.isDirectory) return null
+            for (candidate in COVER_CANDIDATES) {
+                val f = File(dir, candidate)
+                if (f.exists() && f.isFile && f.length() > 128L) {
+                    return f.absolutePath
+                }
+            }
+        } catch (_: Exception) {}
+        return null
+    }
+
+    private fun decodeScaledBitmap(bytes: ByteArray, maxDim: Int = 600): Bitmap? {
+        if (bytes.isEmpty()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > maxDim * 2 || bounds.outHeight / sampleSize > maxDim * 2) {
+            sampleSize *= 2
+        }
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        if (decoded.width <= maxDim && decoded.height <= maxDim) {
+            return decoded
+        }
+        val ratio = minOf(maxDim.toFloat() / decoded.width.toFloat(), maxDim.toFloat() / decoded.height.toFloat())
+        val targetW = (decoded.width * ratio).toInt().coerceAtLeast(1)
+        val targetH = (decoded.height * ratio).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(decoded, targetW, targetH, true)
+        if (scaled != decoded) {
+            decoded.recycle()
+        }
+        return scaled
+    }
+
+    private fun writeBitmapAtomically(bitmap: Bitmap, destFile: File): Boolean {
+        val tmpFile = File(destFile.parentFile, "${destFile.name}.${Thread.currentThread().id}.tmp")
+        return try {
+            FileOutputStream(tmpFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                out.flush()
+            }
+            if (tmpFile.exists() && tmpFile.length() > 64L) {
+                if (destFile.exists()) destFile.delete()
+                if (!tmpFile.renameTo(destFile)) {
+                    tmpFile.copyTo(destFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                true
+            } else {
+                tmpFile.delete()
+                false
+            }
+        } catch (_: Exception) {
+            try { tmpFile.delete() } catch (_: Exception) {}
+            false
+        }
+    }
+
+    private fun extractAndCacheLocalArtwork(
+        rawId: String,
+        contentUri: String?,
+        filePath: String?,
+        albumId: Long
+    ): String? {
+        val appCtx = applicationContext ?: this
+        val artDir = File(appCtx.cacheDir, "local_artwork").apply { mkdirs() }
+        val safeKey = (rawId.ifBlank { contentUri ?: filePath ?: "unknown" })
+            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+            .take(96)
+
+        val trackFile = File(artDir, "track_$safeKey.jpg")
+        if (trackFile.exists() && trackFile.length() > 64L) {
+            return trackFile.absolutePath
+        }
+
+        val albumFile = if (albumId > 0L) File(artDir, "album_$albumId.jpg") else null
+        val noneFile = File(artDir, "track_$safeKey.none")
+        if (noneFile.exists() && (System.currentTimeMillis() - noneFile.lastModified()) < 10 * 60 * 1000L) {
+            if (albumFile != null && albumFile.exists() && albumFile.length() > 64L) {
+                return albumFile.absolutePath
+            }
+            return null
+        }
+
+        // 1. Embedded per-track cover art (FLAC METADATA_BLOCK_PICTURE, MP3 APIC, M4A/ALAC covr, OGG/OPUS)
+        var bitmap: Bitmap? = null
+        val retriever = MediaMetadataRetriever()
+        try {
+            var bound = false
+            if (!contentUri.isNullOrBlank()) {
+                try {
+                    retriever.setDataSource(appCtx, Uri.parse(contentUri))
+                    bound = true
+                } catch (_: Exception) {}
+            }
+            if (!bound && !filePath.isNullOrBlank()) {
+                try {
+                    val f = File(filePath)
+                    if (f.exists()) {
+                        retriever.setDataSource(filePath)
+                        bound = true
+                    }
+                } catch (_: Exception) {}
+            }
+            if (bound) {
+                val pic = retriever.embeddedPicture
+                if (pic != null && pic.isNotEmpty()) {
+                    bitmap = decodeScaledBitmap(pic, 600)
+                }
+            }
+        } catch (_: Exception) {
+        } finally {
+            try { retriever.release() } catch (_: Exception) {}
+        }
+
+        if (bitmap != null) {
+            try {
+                if (writeBitmapAtomically(bitmap, trackFile)) {
+                    if (albumFile != null && !albumFile.exists()) {
+                        try { trackFile.copyTo(albumFile, overwrite = false) } catch (_: Exception) {}
+                    }
+                    return trackFile.absolutePath
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
+
+        // Check shared cached album cover before querying ContentResolver
+        if (albumFile != null && albumFile.exists() && albumFile.length() > 64L) {
+            return albumFile.absolutePath
+        }
+
+        // 2. Android 10+ ContentResolver.loadThumbnail on audio item URI
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !contentUri.isNullOrBlank()) {
+            try {
+                val thumb = appCtx.contentResolver.loadThumbnail(Uri.parse(contentUri), Size(512, 512), null)
+                if (writeBitmapAtomically(thumb, trackFile)) {
+                    if (albumFile != null && !albumFile.exists()) {
+                        try { trackFile.copyTo(albumFile, overwrite = false) } catch (_: Exception) {}
+                    }
+                    thumb.recycle()
+                    return trackFile.absolutePath
+                }
+                thumb.recycle()
+            } catch (_: Exception) {}
+        }
+
+        // 3. MediaStore Album Art URI (content://media/external/audio/albumart/<albumId>)
+        if (albumId > 0L && albumFile != null) {
+            val albumArtUri = ContentUris.withAppendedId(
+                Uri.parse("content://media/external/audio/albumart"),
+                albumId
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    val thumb = appCtx.contentResolver.loadThumbnail(albumArtUri, Size(512, 512), null)
+                    if (writeBitmapAtomically(thumb, albumFile)) {
+                        thumb.recycle()
+                        return albumFile.absolutePath
+                    }
+                    thumb.recycle()
+                } catch (_: Exception) {}
+            }
+            try {
+                val rawBytes = appCtx.contentResolver.openInputStream(albumArtUri)?.use { it.readBytes() }
+                if (rawBytes != null && rawBytes.isNotEmpty()) {
+                    val decoded = decodeScaledBitmap(rawBytes, 600)
+                    if (decoded != null) {
+                        try {
+                            if (writeBitmapAtomically(decoded, albumFile)) {
+                                return albumFile.absolutePath
+                            }
+                        } finally {
+                            decoded.recycle()
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        // 4. Sibling folder artwork (cover.jpg, folder.jpg, album.jpg, front.jpg)
+        if (!filePath.isNullOrBlank()) {
+            try {
+                val parent = File(filePath).parentFile
+                val siblingPath = if (parent != null) findSiblingCoverInFolder(parent) else null
+                if (!siblingPath.isNullOrBlank()) {
+                    val rawBytes = File(siblingPath).readBytes()
+                    val decoded = decodeScaledBitmap(rawBytes, 600)
+                    if (decoded != null) {
+                        try {
+                            val target = albumFile ?: trackFile
+                            if (writeBitmapAtomically(decoded, target)) {
+                                return target.absolutePath
+                            }
+                        } finally {
+                            decoded.recycle()
+                        }
+                    }
+                    return siblingPath
+                }
+            } catch (_: Exception) {}
+        }
+
+        try {
+            noneFile.writeText("0")
+        } catch (_: Exception) {}
+        return null
     }
 
     private fun exportMediaToPublicStore(

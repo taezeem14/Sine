@@ -92,7 +92,9 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
       }
     } else if (state == AppLifecycleState.detached) {
       player.flushPendingPersistence();
-      player.stopPlayback();
+      if (player.stopOnTaskRemoved || (!player.isPlaying && !player.isLoadingStream)) {
+        player.stopPlayback();
+      }
     } else if (state == AppLifecycleState.resumed) {
       if (player.eqEnabled) {
         player.audioHandler.ensureEqualizerSynced(forceRebind: true);

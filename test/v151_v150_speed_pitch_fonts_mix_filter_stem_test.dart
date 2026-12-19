@@ -387,8 +387,8 @@ void main() {
       expect(player.queue, isEmpty);
       expect(player.currentIndex, -1);
 
-      expect(AppConstants.version, '1.5.3');
-      expect(AppConstants.buildNumber, 54);
+      expect(AppConstants.version, '1.5.4');
+      expect(AppConstants.buildNumber, 55);
       player.dispose();
     });
   });

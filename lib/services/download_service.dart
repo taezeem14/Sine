@@ -13,6 +13,7 @@ import 'stream_resolver_service.dart';
 import 'http_client_pool.dart';
 import 'piped_service.dart';
 import 'app_lock_service.dart';
+import 'local_artwork_extractor.dart';
 import 'native_storage_bridge.dart';
 
 class DownloadProgress {
@@ -859,7 +860,9 @@ class DownloadService {
                   title: title.isEmpty ? 'Offline Track' : title,
                   artist: artist.isEmpty ? 'Offline Audio' : artist,
                   duration: const Duration(minutes: 3, seconds: 30),
-                  artworkUrl: '',
+                  artworkUrl: id.startsWith('yt_') || RegExp(r'^[a-zA-Z0-9_-]{11}$').hasMatch(id)
+                      ? 'https://i.ytimg.com/vi/${id.replaceFirst('yt_', '')}/hqdefault.jpg'
+                      : LocalArtworkExtractor.buildLocalArtUri(id: id, filePath: path),
                   streamUrl: path,
                   source: 'download',
                 );

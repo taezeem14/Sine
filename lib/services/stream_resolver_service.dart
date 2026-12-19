@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../models/song.dart';
+import 'lossless_stream_service.dart';
 import 'youtube_importer_service.dart';
 import 'youtube_cipher_service.dart';
 import 'dart:async';
@@ -160,16 +161,11 @@ class StreamResolverService {
       }
     }
 
-    // 2. Direct HTTP/HTTPS audio streams (non-YouTube web pages)
-    if (s.startsWith('http://') || s.startsWith('https://')) {
-      final uri = Uri.tryParse(s);
-      final host = uri?.host.toLowerCase() ?? '';
-      final isYouTubeUrl = host.contains('youtube.com') || host.contains('youtu.be');
-      if (!isYouTubeUrl && (s.contains('.mp3') || s.contains('.m4a') || s.contains('.aac') || s.contains('.opus') || s.contains('.ogg') || s.contains('.webm') || s.contains('.flac') || s.contains('googlevideo.com'))) {
-        LogService.stream('StreamResolver', 'Direct external audio stream URL detected: $s');
-        _cacheStreams(cacheKey, [s]);
-        return [s];
-      }
+    // 2. Direct HTTP/HTTPS audio streams (FLAC, ALAC, WAV, AIFF, Subsonic raw streams, Radio, CDN)
+    if (LosslessStreamService.isDirectAudioStreamUrl(s, source: song.source)) {
+      LogService.stream('StreamResolver', 'Direct audio stream URL detected (${song.source}): $s');
+      _cacheStreams(cacheKey, [s]);
+      return [s];
     }
 
     // 3. Extract YouTube video ID

@@ -1,13 +1,14 @@
 import '../../widgets/music_detector_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../models/song.dart';
 import '../../models/playlist.dart';
 import '../../providers/player_provider.dart';
 import '../../services/catalog_service.dart';
+import '../../services/lossless_stream_service.dart';
 import '../../theme/ember_theme.dart';
+import '../../widgets/song_artwork.dart';
 import '../settings_screen.dart';
 import '../sound_shaping_sheet.dart';
 import '../track_options_sheet.dart';
@@ -31,6 +32,7 @@ class PulsePipeHomeTab extends StatefulWidget {
 class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
   static const Map<String, String> _pillToCategoryKey = {
     'All': 'trending',
+    'Lossless FLAC': 'lossless',
     'Top Hits': 'top_hits',
     'Pop': 'pop',
     'Hip-Hop': 'hiphop',
@@ -159,86 +161,68 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
                 builder: (context) {
                   final accent = Theme.of(context).colorScheme.primary;
                   final onAccent = EmberColors.onAccent(accent);
-                  final surface = EmberColors.elevatedSurface(isOled);
+                  final surface = EmberColors.cardSurface(isOled);
+                  final recoveredSong = player.recoverableSession!.song;
                   return Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          accent.withValues(alpha: 0.18),
-                          surface.withValues(alpha: 0.9),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
+                      color: surface,
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: accent.withValues(alpha: 0.45),
+                        color: EmberColors.outlineVariant.withValues(alpha: 0.7),
                         width: 1,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.1),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: accent,
-                          ),
-                          child: IconButton(
-                            padding: EdgeInsets.zero,
-                            icon: Icon(Icons.play_arrow_rounded, color: onAccent, size: 24),
-                            onPressed: () => player.resumeRecoveredSession(),
-                          ),
+                        SongArtwork(
+                          artworkUrl: recoveredSong.artworkUrl,
+                          width: 40,
+                          height: 40,
+                          memCacheWidth: 120,
+                          memCacheHeight: 120,
+                          borderRadius: 6,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    'RESUME SESSION',
-                                    style: TextStyle(
-                                      color: accent,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '• ${_formatDurationMs(player.recoverableSession!.positionMs)}',
-                                    style: const TextStyle(
-                                      color: EmberColors.textMuted,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
+                              Text(
+                                'Continue listening • ${_formatDurationMs(player.recoverableSession!.positionMs)}',
+                                style: const TextStyle(
+                                  color: EmberColors.textMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                player.recoverableSession!.song.title,
+                                recoveredSong.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: EmberColors.textPrimary,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ],
+                          ),
+                        ),
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: accent,
+                          ),
+                          child: IconButton(
+                            padding: EdgeInsets.zero,
+                            tooltip: 'Resume',
+                            icon: Icon(Icons.play_arrow_rounded, color: onAccent, size: 20),
+                            onPressed: () => player.resumeRecoveredSession(),
                           ),
                         ),
                         IconButton(
@@ -425,13 +409,14 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
 
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
 
-          // 5. Section: Infinite Category / Charts Stream
+          // 5. Section: Category Track List
           SliverToBoxAdapter(
             child: _buildSectionHeader(
               title: activeCatKey == 'trending'
-                  ? 'Global Charts & Fresh Releases'
-                  : '${activeMeta.title} • Full Stream',
-              subtitle: 'Scroll down for infinite tracks streaming via NewPipe (${ytTracks.length}+ loaded)',
+                  ? 'Charting Now'
+                  : (activeCatKey == 'lossless'
+                      ? 'Lossless Radio & Archive Masters'
+                      : 'Tracks'),
             ),
           ),
           SliverPadding(
@@ -553,14 +538,14 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
                   ),
                 )
               else
-                CachedNetworkImage(
-                  imageUrl: imageUrl ?? '',
+                SongArtwork(
+                  artworkUrl: imageUrl ?? '',
                   width: 52,
                   height: double.infinity,
                   memCacheWidth: 150,
                   memCacheHeight: 150,
                   fit: BoxFit.cover,
-                  errorWidget: (context, error, stackTrace) => Container(
+                  fallback: Container(
                     width: 52,
                     color: EmberColors.surfaceContainerHigh,
                     child: const Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted)),
@@ -644,81 +629,81 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
   }
 
   Widget _buildTrackCarouselCard(Song track, VoidCallback onTap) {
+    final spec = LosslessStreamService.describeSongCodec(track);
     return RepaintBoundary(
       key: ValueKey(track.id),
       child: GestureDetector(
         onTap: onTap,
         child: Container(
           width: 135,
-        margin: const EdgeInsets.only(right: 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: CachedNetworkImage(
-                imageUrl: track.artworkUrl,
+          margin: const EdgeInsets.only(right: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SongArtwork(
+                artworkUrl: track.artworkUrl,
                 width: 135,
                 height: 135,
                 memCacheWidth: 300,
                 memCacheHeight: 300,
-                fit: BoxFit.cover,
-                errorWidget: (context, error, stackTrace) => Container(
+                borderRadius: 8,
+                fallback: Container(
                   width: 135,
                   height: 135,
                   color: EmberColors.surfaceContainerHigh,
                   child: const Center(child: FaIcon(FontAwesomeIcons.music, size: 28, color: EmberColors.textMuted)),
                 ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              track.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: EmberColors.textPrimary,
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+              const SizedBox(height: 7),
+              Text(
+                track.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: EmberColors.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  child: Text(
-                    'OPUS',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontSize: 8,
-                      fontWeight: FontWeight.bold,
+              const SizedBox(height: 2),
+              Row(
+                children: [
+                  if (spec.isLossless) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: Text(
+                        spec.codec,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                  Expanded(
+                    child: Text(
+                      track.artist,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EmberColors.textSecondary,
+                        fontSize: 11,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    track.artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: EmberColors.textSecondary,
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -750,21 +735,18 @@ class _HomeTrackTile extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
           dense: true,
           visualDensity: const VisualDensity(horizontal: -1, vertical: -2),
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: CachedNetworkImage(
-              imageUrl: track.artworkUrl,
+          leading: SongArtwork(
+            artworkUrl: track.artworkUrl,
+            width: 44,
+            height: 44,
+            memCacheWidth: 150,
+            memCacheHeight: 150,
+            borderRadius: 5,
+            fallback: Container(
               width: 44,
               height: 44,
-              memCacheWidth: 150,
-              memCacheHeight: 150,
-              fit: BoxFit.cover,
-              errorWidget: (context, error, stackTrace) => Container(
-                width: 44,
-                height: 44,
-                color: EmberColors.surfaceContainerHigh,
-                child: const FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted),
-              ),
+              color: EmberColors.surfaceContainerHigh,
+              child: const Center(child: FaIcon(FontAwesomeIcons.music, size: 16, color: EmberColors.textMuted)),
             ),
           ),
           title: Text(

@@ -26,46 +26,46 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  group('v1.5.3 Version Alignment Checks', () {
-    test('All version artifacts strictly match 1.5.3+54 / v1.5.3', () {
-      expect(AppConstants.version, '1.5.3');
-      expect(AppConstants.buildNumber, 54);
-      expect(AppConstants.fullVersion, '1.5.3+54');
-      expect(AppConstants.releaseTag, 'v1.5.3');
+  group('v1.5.4 Version Alignment Checks', () {
+    test('All version artifacts strictly match 1.5.4+55 / v1.5.4', () {
+      expect(AppConstants.version, '1.5.4');
+      expect(AppConstants.buildNumber, 55);
+      expect(AppConstants.fullVersion, '1.5.4+55');
+      expect(AppConstants.releaseTag, 'v1.5.4');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.3+54'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.4+55'));
       final yml = File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml')
           .readAsStringSync();
-      expect(yml, contains('CurrentVersion: 1.5.3'));
-      expect(yml, contains('CurrentVersionCode: 54'));
+      expect(yml, contains('CurrentVersion: 1.5.4'));
+      expect(yml, contains('CurrentVersionCode: 55'));
       expect(
         File('scripts/fetch_cloud_release.py').readAsStringSync(),
-        contains("'v1.5.3'"),
+        contains("'v1.5.4'"),
       );
       expect(
         File('README.md').readAsStringSync(),
-        allOf(contains('v1.5.3'), contains('Sine-v1.5.3.apk'), contains('Build%2054')),
+        allOf(contains('v1.5.4'), contains('Sine-v1.5.4.apk'), contains('Build%2055')),
       );
       expect(
         File('index.html').readAsStringSync(),
-        allOf(contains('v1.5.3'), contains('Sine-v1.5.3.apk'), contains('Build 54')),
+        allOf(contains('v1.5.4'), contains('Sine-v1.5.4.apk'), contains('Build 55')),
       );
     });
   });
 
-  group('v1.4.9 Background Task Removal & Service Teardown', () {
-    test('AndroidManifest configures AudioService stopWithTask="true"', () {
+  group('v1.5.4 Background Task Removal & Smart Recents Survival', () {
+    test('AndroidManifest configures AudioService stopWithTask="false" for background survival', () {
       final manifest =
           File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       final serviceIdx =
           manifest.indexOf('com.ryanheise.audioservice.AudioService');
       expect(serviceIdx, isNot(-1));
       final serviceBlock = manifest.substring(serviceIdx, serviceIdx + 260);
-      expect(serviceBlock, contains('android:stopWithTask="true"'));
-      expect(serviceBlock, isNot(contains('android:stopWithTask="false"')));
+      expect(serviceBlock, contains('android:stopWithTask="false"'));
+      expect(serviceBlock, isNot(contains('android:stopWithTask="true"')));
     });
 
-    test('AudioServiceConfig and SineAudioHandler enforce clean task-removal shutdown',
+    test('AudioServiceConfig and SineAudioHandler preserve active playback & honor stopOnTaskRemoved',
         () {
       final handlerCode = File('lib/services/audio_handler.dart').readAsStringSync();
       expect(handlerCode, contains('androidStopForegroundOnPause: true'));
@@ -77,10 +77,10 @@ void main() {
           File('lib/screens/pulsepipe_shell_screen.dart').readAsStringSync();
       expect(shellCode, contains('AppLifecycleState.detached'));
       expect(shellCode, contains('flushPendingPersistence()'));
-      expect(shellCode, contains('stopPlayback()'));
+      expect(shellCode, contains('player.stopOnTaskRemoved'));
     });
 
-    test('onTaskRemoved and onNotificationDeleted halt playback, notify provider & clear active media',
+    test('onTaskRemoved keeps active playback alive when disabled, stops when idle or opted in, and onNotificationDeleted always halts',
         () async {
       SharedPreferences.setMockInitialValues({});
       _mockDspMethodChannel();
@@ -89,20 +89,27 @@ void main() {
       final player = PlayerProvider(handler, storage);
       addTearDown(player.dispose);
 
-      player.seedQueueForTest(
-        const [
-          Song(
-            id: 'yt_task_test',
-            title: 'Task Removal Verification',
-            artist: 'Sine',
-            duration: Duration(minutes: 3),
-            artworkUrl: '',
-            streamUrl: 'file:///tmp/sine_task_test.m4a',
-          ),
-        ],
-        currentIndex: 0,
+      const testSong = Song(
+        id: 'yt_task_test',
+        title: 'Task Removal Verification',
+        artist: 'Sine',
+        duration: Duration(minutes: 3),
+        artworkUrl: '',
+        streamUrl: 'file:///tmp/sine_task_test.m4a',
       );
 
+      player.seedQueueForTest(const [testSong], currentIndex: 0);
+      await Future<void>.delayed(Duration.zero);
+
+      // 1. Default (stopOnTaskRemoved == false) while actively playing -> survives Recents swipe
+      expect(handler.stopOnTaskRemoved, isFalse);
+      handler.simulateActivePlaybackForTest(testSong, playing: true);
+      await handler.onTaskRemoved();
+      expect(handler.playbackState.value.playing, isTrue);
+      expect(handler.mediaItem.value?.id, testSong.id);
+
+      // 2. When paused/idle -> cleans up even when stopOnTaskRemoved == false
+      handler.simulateActivePlaybackForTest(testSong, playing: false);
       await handler.onTaskRemoved();
       expect(handler.playbackState.value.processingState, AudioProcessingState.idle);
       expect(handler.playbackState.value.playing, isFalse);
@@ -110,6 +117,17 @@ void main() {
       expect(handler.activeStreamUrl, isNull);
       expect(player.isPlaying, isFalse);
 
+      // 3. When user opts into stopOnTaskRemoved == true -> stops active playback immediately
+      handler.setStopOnTaskRemoved(true);
+      handler.simulateActivePlaybackForTest(testSong, playing: true);
+      await handler.onTaskRemoved();
+      expect(handler.playbackState.value.processingState, AudioProcessingState.idle);
+      expect(handler.playbackState.value.playing, isFalse);
+      expect(handler.mediaItem.value, isNull);
+
+      // 4. Notification dismissal always stops playback regardless of toggle
+      handler.setStopOnTaskRemoved(false);
+      handler.simulateActivePlaybackForTest(testSong, playing: true);
       await handler.onNotificationDeleted();
       expect(handler.playbackState.value.processingState, AudioProcessingState.idle);
       expect(handler.playbackState.value.playing, isFalse);

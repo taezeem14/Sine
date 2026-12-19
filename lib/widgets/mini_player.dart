@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../screens/now_playing_screen.dart';
 import '../theme/ember_theme.dart';
+import 'song_artwork.dart';
 import 'vinyl_disc.dart';
 
 /// Original Classic Sine MiniPlayer (v1.3.x visual design) upgraded with
@@ -91,17 +91,17 @@ class _MiniPlayerState extends State<MiniPlayer> {
 
   Widget _buildArtworkPeek(Song song, Color accentColor) {
     final art = song.artworkUrl.trim();
-    if (art.isEmpty || art.startsWith('content://')) {
+    if (art.isEmpty) {
       return Center(child: _buildFallbackNote(accentColor));
     }
-    return CachedNetworkImage(
-      imageUrl: art,
+    return SongArtwork(
+      artworkUrl: art,
       width: 28,
       height: 28,
       memCacheWidth: 80,
       memCacheHeight: 80,
       fit: BoxFit.cover,
-      errorWidget: (_, _, _) => Center(child: _buildFallbackNote(accentColor)),
+      fallback: Center(child: _buildFallbackNote(accentColor)),
     );
   }
 

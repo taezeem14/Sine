@@ -59,6 +59,11 @@ class StorageService {
   static const String _vocalBoostKey = 'sine_vocal_boost';
   static const String _shakeToSkipKey = 'sine_shake_to_skip';
   static const String _flipToPauseKey = 'sine_flip_to_pause';
+  static const String _stopOnTaskRemovedKey = 'sine_stop_on_task_removed';
+  static const String _subsonicUrlKey = 'sine_subsonic_url_v1';
+  static const String _subsonicUserKey = 'sine_subsonic_user_v1';
+  static const String _subsonicPassKey = 'sine_subsonic_pass_v1';
+  static const String _preferLosslessServerKey = 'sine_prefer_lossless_server_v1';
 
   final SharedPreferences? _prefs;
   final List<Song> _memFavorites = [];
@@ -681,6 +686,45 @@ class StorageService {
     await _prefs?.setBool(_flipToPauseKey, enabled);
   }
 
+  // Stop Playback When Closed from Recents (default false => keep playing in background like ReVanced/Spotify)
+  bool loadStopOnTaskRemoved() {
+    return _prefs?.getBool(_stopOnTaskRemovedKey) ?? false;
+  }
+
+  Future<void> saveStopOnTaskRemoved(bool enabled) async {
+    await _prefs?.setBool(_stopOnTaskRemovedKey, enabled);
+  }
+
+  // OpenSubsonic / Navidrome Self-Hosted Lossless (FLAC / ALAC) Server Config
+  String loadSubsonicUrl() => _prefs?.getString(_subsonicUrlKey) ?? '';
+  String loadSubsonicUsername() => _prefs?.getString(_subsonicUserKey) ?? '';
+  String loadSubsonicPassword() => _prefs?.getString(_subsonicPassKey) ?? '';
+  bool loadPreferLosslessServer() => _prefs?.getBool(_preferLosslessServerKey) ?? true;
+
+  Future<void> saveSubsonicConfig({
+    required String url,
+    required String username,
+    required String password,
+    bool? preferLossless,
+  }) async {
+    await _prefs?.setString(_subsonicUrlKey, url.trim());
+    await _prefs?.setString(_subsonicUserKey, username.trim());
+    await _prefs?.setString(_subsonicPassKey, password);
+    if (preferLossless != null) {
+      await _prefs?.setBool(_preferLosslessServerKey, preferLossless);
+    }
+  }
+
+  Future<void> clearSubsonicConfig() async {
+    await _prefs?.remove(_subsonicUrlKey);
+    await _prefs?.remove(_subsonicUserKey);
+    await _prefs?.remove(_subsonicPassKey);
+  }
+
+  Future<void> savePreferLosslessServer(bool prefer) async {
+    await _prefs?.setBool(_preferLosslessServerKey, prefer);
+  }
+
   /// Collects ALL app settings into a strictly JSON-safe Map (all Map keys are String).
   Map<String, dynamic> _collectSettingsMap() {
     // CRITICAL FIX: Map<int, double> from loadBandGains() MUST have String keys for JSON encoding!
@@ -711,6 +755,8 @@ class StorageService {
       'oledBlack': loadOledBlack(),
       'flipToPause': loadFlipToPause(),
       'shakeToSkip': loadShakeToSkip(),
+      'stopOnTaskRemoved': loadStopOnTaskRemoved(),
+      'preferLosslessServer': loadPreferLosslessServer(),
     };
   }
 
@@ -776,6 +822,10 @@ class StorageService {
     if (flip != null) await saveFlipToPause(flip);
     final shake = toBool(settings['shakeToSkip']);
     if (shake != null) await saveShakeToSkip(shake);
+    final stopOnTaskRemoved = toBool(settings['stopOnTaskRemoved']);
+    if (stopOnTaskRemoved != null) await saveStopOnTaskRemoved(stopOnTaskRemoved);
+    final preferLossless = toBool(settings['preferLosslessServer']);
+    if (preferLossless != null) await savePreferLosslessServer(preferLossless);
   }
 
   /// Cleans UTF-8 BOM, markdown code fences, and surrounding chat wrapper text before JSON decoding.

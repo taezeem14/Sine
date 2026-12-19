@@ -3,12 +3,15 @@ import '../../widgets/category_detail_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../models/song.dart';
 import '../../providers/player_provider.dart';
+import '../../services/lossless_stream_service.dart';
 import '../../theme/ember_theme.dart';
+import '../../widgets/sine_toast.dart';
+import '../../widgets/song_artwork.dart';
 import '../../widgets/spectrum_bars.dart';
+import '../../widgets/text_controller_builder.dart';
 import '../track_options_sheet.dart';
 import '../sine_qr_scanner_screen.dart';
 
@@ -28,76 +31,76 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
 
   final List<GenreBrowseCardData> _browseCategories = const [
     GenreBrowseCardData(
+      title: 'Today\'s Top Hits',
+      gradient: [Color(0xFF1E293B), Color(0xFF334155)],
+      icon: FontAwesomeIcons.chartLine,
+      query: 'Top Hits',
+    ),
+    GenreBrowseCardData(
       title: 'Electric & Dance',
-      gradient: [Color(0xFF1565C0), Color(0xFF2979FF)],
+      gradient: [Color(0xFF172554), Color(0xFF1E40AF)],
       icon: FontAwesomeIcons.bolt,
       query: 'Dance Electronic',
     ),
     GenreBrowseCardData(
-      title: 'Today\'s Top Hits',
-      gradient: [Color(0xFF304FFE), Color(0xFF536DFE)],
-      icon: FontAwesomeIcons.fire,
-      query: 'Top Hits',
-    ),
-    GenreBrowseCardData(
       title: 'Pop Global',
-      gradient: [Color(0xFFE91E63), Color(0xFFFF4081)],
-      icon: FontAwesomeIcons.star,
+      gradient: [Color(0xFF4C1D3D), Color(0xFF702459)],
+      icon: FontAwesomeIcons.compactDisc,
       query: 'Pop',
     ),
     GenreBrowseCardData(
       title: 'Hip-Hop & Rap',
-      gradient: [Color(0xFFFF6D00), Color(0xFFFF9100)],
+      gradient: [Color(0xFF431407), Color(0xFF7C2D12)],
       icon: FontAwesomeIcons.microphoneLines,
       query: 'Hip Hop',
     ),
     GenreBrowseCardData(
       title: 'Rock & Alt',
-      gradient: [Color(0xFFD50000), Color(0xFFFF1744)],
+      gradient: [Color(0xFF450A0A), Color(0xFF7F1D1D)],
       icon: FontAwesomeIcons.guitar,
       query: 'Rock',
     ),
     GenreBrowseCardData(
       title: 'Indie Vibes',
-      gradient: [Color(0xFF6200EA), Color(0xFF7C4DFF)],
+      gradient: [Color(0xFF2E1065), Color(0xFF4C1D95)],
       icon: FontAwesomeIcons.headphones,
       query: 'Indie',
     ),
     GenreBrowseCardData(
       title: 'Chill & Lo-Fi',
-      gradient: [Color(0xFF00BFA5), Color(0xFF1DE9B6)],
+      gradient: [Color(0xFF113537), Color(0xFF1F5456)],
       icon: FontAwesomeIcons.mugSaucer,
       query: 'Chill Lofi',
     ),
     GenreBrowseCardData(
-      title: 'Bollywood Hits',
-      gradient: [Color(0xFFC51162), Color(0xFFF50057)],
-      icon: FontAwesomeIcons.compactDisc,
-      query: 'Bollywood',
-    ),
-    GenreBrowseCardData(
-      title: 'Pakistani Hits',
-      gradient: [Color(0xFF00C853), Color(0xFF69F0AE)],
-      icon: FontAwesomeIcons.music,
-      query: 'Pakistani Music',
-    ),
-    GenreBrowseCardData(
-      title: 'Workout & Hype',
-      gradient: [Color(0xFFFFAB00), Color(0xFFFFD740)],
-      icon: FontAwesomeIcons.dumbbell,
-      query: 'Workout',
-    ),
-    GenreBrowseCardData(
       title: 'Classical & Piano',
-      gradient: [Color(0xFF37474F), Color(0xFF78909C)],
+      gradient: [Color(0xFF27272A), Color(0xFF3F3F46)],
       icon: FontAwesomeIcons.recordVinyl,
       query: 'Classical',
     ),
     GenreBrowseCardData(
       title: 'Acoustic & Folk',
-      gradient: [Color(0xFF4E342E), Color(0xFF8D6E63)],
+      gradient: [Color(0xFF3B261D), Color(0xFF5C3D2E)],
       icon: FontAwesomeIcons.featherPointed,
       query: 'Acoustic',
+    ),
+    GenreBrowseCardData(
+      title: 'Workout & Focus',
+      gradient: [Color(0xFF3F2E05), Color(0xFF71500B)],
+      icon: FontAwesomeIcons.dumbbell,
+      query: 'Workout',
+    ),
+    GenreBrowseCardData(
+      title: 'Bollywood',
+      gradient: [Color(0xFF4A1525), Color(0xFF7A223D)],
+      icon: FontAwesomeIcons.music,
+      query: 'Bollywood',
+    ),
+    GenreBrowseCardData(
+      title: 'South Asian Studio',
+      gradient: [Color(0xFF0F3524), Color(0xFF1B5E3F)],
+      icon: FontAwesomeIcons.sliders,
+      query: 'Pakistani Music',
     ),
   ];
 
@@ -180,6 +183,85 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
     CategoryDetailSheet.show(context, category);
   }
 
+  void _showDirectStreamUrlDialog(PlayerProvider player) {
+    final isOled = EmberTheme.isOled(context);
+    final accent = Theme.of(context).colorScheme.primary;
+    final toastHost = SineToast.capture(context);
+    showDialog(
+      context: context,
+      builder: (dCtx) => TextControllerBuilder(
+        builder: (dCtx, urlController) {
+          bool isLoading = false;
+          return StatefulBuilder(
+            builder: (dCtx, setDialogState) => AlertDialog(
+              backgroundColor: EmberColors.dialogSurface(isOled),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: const BorderSide(color: EmberColors.outlineVariant),
+              ),
+              title: const Text(
+                'Play Direct Stream URL',
+                style: TextStyle(color: EmberColors.textPrimary, fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Paste a direct FLAC, ALAC (.m4a/.alac), WAV, radio, or YouTube URL to stream immediately.',
+                    style: TextStyle(color: EmberColors.textSecondary, fontSize: 12.5, height: 1.35),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: urlController,
+                    autofocus: true,
+                    style: const TextStyle(color: EmberColors.textPrimary, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'https://example.com/master.flac',
+                      hintStyle: const TextStyle(color: EmberColors.textMuted, fontSize: 12.5),
+                      filled: true,
+                      fillColor: EmberColors.cardSurface(isOled),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dCtx).pop(),
+                  child: const Text('Cancel', style: TextStyle(color: EmberColors.textMuted)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: EmberColors.onAccent(accent),
+                  ),
+                  onPressed: isLoading
+                      ? null
+                      : () async {
+                          final raw = urlController.text.trim();
+                          if (raw.isEmpty) return;
+                          setDialogState(() => isLoading = true);
+                          final res = await player.importMediaUrl(raw);
+                          if (dCtx.mounted) Navigator.of(dCtx).pop();
+                          toastHost.show(
+                            message: res ?? 'Unsupported stream URL',
+                            isError: res == null,
+                          );
+                        },
+                  child: Text(isLoading ? 'Loading...' : 'Stream'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
 
 
   @override
@@ -194,6 +276,9 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
     context.select<PlayerProvider, String?>((p) => p.currentSong?.id);
     context.select<PlayerProvider, bool>((p) => p.isPlaying);
     final isOled = context.select<PlayerProvider, bool>((p) => p.isOledBlack);
+    final searchEngine = context.select<PlayerProvider, String>((p) => p.searchEngine);
+    final hasSubsonic = context.select<PlayerProvider, bool>((p) => p.hasSubsonicServer);
+    final isLosslessMode = searchEngine == 'Lossless';
 
     return Scaffold(
       backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
@@ -237,40 +322,18 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                     ),
                     IconButton(
                       icon: FaIcon(FontAwesomeIcons.microphoneLines, color: EmberColors.primaryBlue, size: 18),
-                      tooltip: 'Audile Music Detector',
+                      tooltip: 'Identify Song',
                       onPressed: () => MusicDetectorSheet.show(context),
                     ),
                     IconButton(
-                      icon: FaIcon(FontAwesomeIcons.camera, color: EmberColors.textPrimary, size: 18),
+                      icon: const FaIcon(FontAwesomeIcons.link, color: EmberColors.textSecondary, size: 16),
+                      tooltip: 'Play Direct FLAC / ALAC / Stream URL',
+                      onPressed: () => _showDirectStreamUrlDialog(player),
+                    ),
+                    IconButton(
+                      icon: const FaIcon(FontAwesomeIcons.camera, color: EmberColors.textPrimary, size: 18),
                       tooltip: 'Scan QR Code',
                       onPressed: _openQrScanner,
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          FaIcon(FontAwesomeIcons.bolt, size: 11, color: Theme.of(context).colorScheme.primary),
-                          const SizedBox(width: 5),
-                          Text(
-                            'Sine Hi-Fi',
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
                   ],
                 ),
@@ -311,9 +374,11 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                             fontSize: 15,
                             fontWeight: FontWeight.w500,
                           ),
-                          decoration: const InputDecoration(
-                            hintText: 'Search songs, artists, albums...',
-                            hintStyle: TextStyle(
+                          decoration: InputDecoration(
+                            hintText: isLosslessMode
+                                ? 'Search FLAC / ALAC tracks or paste stream URL...'
+                                : 'Search songs, artists, albums...',
+                            hintStyle: const TextStyle(
                               color: EmberColors.textMuted,
                               fontSize: 14,
                               fontWeight: FontWeight.w400,
@@ -363,6 +428,40 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                             ),
                           ),
                         ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // 2B. Source Selector Pills (All Music vs Lossless FLAC/ALAC + Direct URL)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      _SearchSourceChip(
+                        label: 'All Music',
+                        selected: !isLosslessMode,
+                        onTap: () => player.setSearchEngine('YouTube'),
+                      ),
+                      const SizedBox(width: 8),
+                      _SearchSourceChip(
+                        label: hasSubsonic ? 'Lossless (FLAC • Server)' : 'Lossless (FLAC / ALAC)',
+                        icon: FontAwesomeIcons.waveSquare,
+                        selected: isLosslessMode,
+                        onTap: () => player.setSearchEngine('Lossless'),
+                      ),
+                      const SizedBox(width: 8),
+                      _SearchSourceChip(
+                        label: 'Stream URL',
+                        icon: FontAwesomeIcons.link,
+                        selected: false,
+                        onTap: () => _showDirectStreamUrlDialog(player),
+                      ),
                     ],
                   ),
                 ),
@@ -615,6 +714,42 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                   ),
                 ),
               ],
+              if (isLosslessMode) ...[
+                const SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, 10, 16, 6),
+                  sliver: SliverToBoxAdapter(
+                    child: Text(
+                      'Lossless FLAC Radio (16-bit & 24-bit)',
+                      style: TextStyle(
+                        color: EmberColors.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final station = LosslessStreamService.curatedFlacRadioStreams[index];
+                      final isCurrent = player.currentSong?.id == station.id;
+                      return _SearchResultRow(
+                        song: station,
+                        isCurrent: isCurrent,
+                        isPlaying: isCurrent && player.isPlaying,
+                        onTap: () => player.playCategoryTracks(
+                          LosslessStreamService.curatedFlacRadioStreams,
+                          startIndex: index,
+                          targetSong: station,
+                          playingFrom: 'Lossless FLAC Radio',
+                        ),
+                        onOptions: () => TrackOptionsSheet.show(context, station),
+                      );
+                    },
+                    childCount: LosslessStreamService.curatedFlacRadioStreams.length,
+                  ),
+                ),
+              ],
               const SliverPadding(
                 padding: EdgeInsets.fromLTRB(16, 16, 16, 12),
                 sliver: SliverToBoxAdapter(
@@ -758,6 +893,7 @@ class _SearchResultRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final spec = LosslessStreamService.describeSongCodec(song);
     return InkWell(
       onTap: onTap,
       splashColor: EmberColors.electricBlue.withValues(alpha: 0.15),
@@ -771,22 +907,13 @@ class _SearchResultRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(6),
               child: Stack(
                 children: [
-                  CachedNetworkImage(
-                    imageUrl: song.artworkUrl,
+                  SongArtwork(
+                    artworkUrl: song.artworkUrl,
                     width: 48,
                     height: 48,
                     memCacheWidth: 150,
                     memCacheHeight: 150,
-                    fit: BoxFit.cover,
-                    placeholder: (_, _) => Container(
-                      width: 48,
-                      height: 48,
-                      color: EmberColors.charcoalCard,
-                      child: const Center(
-                        child: FaIcon(FontAwesomeIcons.music, size: 18, color: EmberColors.textMuted),
-                      ),
-                    ),
-                    errorWidget: (_, _, _) => Container(
+                    fallback: Container(
                       width: 48,
                       height: 48,
                       color: EmberColors.charcoalCard,
@@ -834,22 +961,24 @@ class _SearchResultRow extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                        child: Text(
-                          'Opus HQ',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
+                      if (spec.isLossless) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                          child: Text(
+                            spec.codec,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
+                        const SizedBox(width: 6),
+                      ],
                       Expanded(
                         child: Text(
                           song.artist,
@@ -869,7 +998,7 @@ class _SearchResultRow extends StatelessWidget {
 
             // Options Button
             IconButton(
-              icon: FaIcon(FontAwesomeIcons.ellipsisVertical, size: 15, color: EmberColors.textMuted),
+              icon: const FaIcon(FontAwesomeIcons.ellipsisVertical, size: 15, color: EmberColors.textMuted),
               onPressed: onOptions,
             ),
           ],
@@ -923,21 +1052,18 @@ class _SpotifyTopResultCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: CachedNetworkImage(
-                        imageUrl: song.artworkUrl,
+                    SongArtwork(
+                      artworkUrl: song.artworkUrl,
+                      width: 76,
+                      height: 76,
+                      memCacheWidth: 200,
+                      memCacheHeight: 200,
+                      borderRadius: 12,
+                      fallback: Container(
                         width: 76,
                         height: 76,
-                        memCacheWidth: 200,
-                        memCacheHeight: 200,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => Container(
-                          width: 76,
-                          height: 76,
-                          color: EmberColors.surfaceContainerHigh,
-                          child: Icon(Icons.music_note_rounded, color: accent),
-                        ),
+                        color: EmberColors.surfaceContainerHigh,
+                        child: Icon(Icons.music_note_rounded, color: accent),
                       ),
                     ),
                     const Spacer(),
@@ -1024,6 +1150,61 @@ class _SpotifyTopResultCard extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchSourceChip extends StatelessWidget {
+  final String label;
+  final FaIconData? icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SearchSourceChip({
+    required this.label,
+    this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final isOled = EmberTheme.isOled(context);
+    final fg = selected ? EmberColors.onAccent(accent) : EmberColors.textSecondary;
+    return Material(
+      color: selected ? accent : EmberColors.cardSurface(isOled),
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: selected ? accent : EmberColors.outlineVariant.withValues(alpha: 0.7),
+          width: 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                FaIcon(icon!, size: 11, color: fg),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  letterSpacing: 0.1,
+                ),
+              ),
+            ],
           ),
         ),
       ),

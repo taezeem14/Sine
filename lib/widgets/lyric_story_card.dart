@@ -5,11 +5,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import '../models/song.dart';
 import '../services/lyrics_service.dart';
 import '../theme/ember_theme.dart';
 import 'sine_toast.dart';
+import 'song_artwork.dart';
 
 enum LyricStoryTheme {
   oledGlass,
@@ -415,21 +415,18 @@ class _LyricStoryCardSheetState extends State<LyricStoryCardSheet> {
                     // Song & Artist Meta Row
                     Row(
                       children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: CachedNetworkImage(
-                            imageUrl: widget.song.artworkUrl,
+                        SongArtwork(
+                          artworkUrl: widget.song.artworkUrl,
+                          width: 44,
+                          height: 44,
+                          memCacheWidth: 90,
+                          memCacheHeight: 90,
+                          borderRadius: 8,
+                          fallback: Container(
                             width: 44,
                             height: 44,
-                            memCacheWidth: 90,
-                            memCacheHeight: 90,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, _, _) => Container(
-                              width: 44,
-                              height: 44,
-                              color: Colors.white12,
-                              child: const Icon(Icons.music_note, color: Colors.white),
-                            ),
+                            color: Colors.white12,
+                            child: const Icon(Icons.music_note, color: Colors.white),
                           ),
                         ),
                         const SizedBox(width: 12),

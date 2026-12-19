@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.5.3%20(Build%2054)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.5.4%20(Build%2055)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.5.3)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.3.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.5.4)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.4.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,7 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
-- [What's New in v1.5.3](#-whats-new-in-v153)
+- [What's New in v1.5.4](#-whats-new-in-v154)
 - [What's New in v1.5.2](#-whats-new-in-v152)
 - [What's New in v1.5.1](#-whats-new-in-v151)
 - [What's New in v1.5.0](#-whats-new-in-v150)
@@ -82,6 +82,14 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.5.4
+
+### 🎧 Background Playback on Recents, Local Library Artwork, Lossless FLAC/ALAC Streaming & Editorial UI Polish
+- **Keep Playing When Closed from Recents**: Changed `AudioService` `stopWithTask` to `false` with smart `onTaskRemoved()` handling so active playback survives swiping Sine from Android Recents (while paused/idle playback still shuts down cleanly), plus a **`Keep Playing When Closed from Recents`** toggle in Settings.
+- **Real Local Library Artwork Everywhere**: Added native Android (`MediaMetadataRetriever`, `ContentResolver.loadThumbnail`, MediaStore `albumart`, sibling folder `cover.jpg`/`folder.jpg`) and pure-Dart embedded cover extraction (FLAC `METADATA_BLOCK_PICTURE`, MP3 ID3v2 `APIC`/`PIC`, MP4/ALAC `covr`) rendered through the unified `SongArtwork` widget across Device Library, Downloads, History, Playlists, Queue, Mini Player, Now Playing (with dynamic cover colors), Car Mode, Notifications, and the 4×2 Home Widget.
+- **Lossless FLAC & ALAC Streaming**: Added dedicated **Lossless (FLAC / ALAC)** search & category browsing powered by Internet Archive's public DRM-free FLAC/24-bit FLAC/ALAC catalog, curated 16-bit & 24-bit/96kHz FLAC audiophile radio streams (Radio Paradise & Mother Earth Radio), self-hosted **OpenSubsonic / Navidrome / Gonic** bit-perfect `format=raw` streaming, and direct `.flac`/`.alac`/`.wav`/`.aiff` HTTP(S) stream URL playback with honest live codec specs.
+- **Grounded Editorial UI Refinement**: Removed decorative fake codec badges, shouting neon banners, and AI-buzzword copy while preserving Pure Black `#000000`, accent themes, fast playback, downloads, Romaji/translation lyrics, classic v1.4.3 Mini Player, and Walkman-grade DSP controls.
 
 ## 🌟 What's New in v1.5.3
 
@@ -413,7 +421,7 @@ flowchart TD
 ## 📲 Installation Guide
 
 ### 1. Direct GitHub Release APK
-1. Download the latest release: [**Sine-v1.5.3.apk**](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.3.apk).
+1. Download the latest release: [**Sine-v1.5.4.apk**](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.4.apk).
 2. Open the `.apk` on your Android device (Android 8.0+ Oreo or newer).
 3. If prompted, allow "Install from Unknown Sources" in Android Settings.
 4. Launch Sine and start streaming immediately!
@@ -421,7 +429,7 @@ flowchart TD
 ### 2. ADB CLI Deployment
 If your phone is connected via USB debugging:
 ```bash
-adb install -r Sine-v1.5.3.apk
+adb install -r Sine-v1.5.4.apk
 ```
 
 ---

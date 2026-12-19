@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import '../models/song.dart';
@@ -8,6 +7,7 @@ import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
 import '../widgets/sine_qr_code_sheet.dart';
 import '../widgets/sine_toast.dart';
+import '../widgets/song_artwork.dart';
 import '../widgets/text_controller_builder.dart';
 import 'sound_shaping_sheet.dart';
 import '../widgets/track_metadata_sheet.dart';
@@ -293,19 +293,19 @@ class TrackOptionsSheet extends StatelessWidget {
             // Song Summary Header
             Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: song.artworkUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: song.artworkUrl,
-                          width: 48,
-                          height: 48,
-                          memCacheWidth: 150,
-                          memCacheHeight: 150,
-                          fit: BoxFit.cover,
-                          errorWidget: (_, _, _) => FaIcon(FontAwesomeIcons.music, size: 20, color: accent),
-                        )
-                      : FaIcon(FontAwesomeIcons.music, size: 20, color: accent),
+                SongArtwork(
+                  artworkUrl: song.artworkUrl,
+                  width: 48,
+                  height: 48,
+                  memCacheWidth: 150,
+                  memCacheHeight: 150,
+                  borderRadius: 10,
+                  fallback: Container(
+                    width: 48,
+                    height: 48,
+                    color: EmberColors.surfaceContainerHigh,
+                    child: Center(child: FaIcon(FontAwesomeIcons.music, size: 20, color: accent)),
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

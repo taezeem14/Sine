@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../models/song.dart';
 import '../providers/player_provider.dart';
 import '../theme/ember_theme.dart';
+import '../widgets/song_artwork.dart';
 import '../widgets/spectrum_bars.dart';
 import '../widgets/sine_toast.dart';
 import 'track_options_sheet.dart';
@@ -378,21 +378,18 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                               HapticFeedback.selectionClick();
                               player.playSong(song);
                             },
-                            leading: ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: CachedNetworkImage(
-                                imageUrl: song.artworkUrl,
+                            leading: SongArtwork(
+                              artworkUrl: song.artworkUrl,
+                              width: 44,
+                              height: 44,
+                              memCacheWidth: 150,
+                              memCacheHeight: 150,
+                              borderRadius: 6,
+                              fallback: Container(
                                 width: 44,
                                 height: 44,
-                                memCacheWidth: 150,
-                                memCacheHeight: 150,
-                                fit: BoxFit.cover,
-                                errorWidget: (_, _, _) => Container(
-                                  width: 44,
-                                  height: 44,
-                                  color: EmberColors.surfaceContainerHigh,
-                                  child: Icon(Icons.music_note_rounded, color: EmberColors.textMuted, size: 18),
-                                ),
+                                color: EmberColors.surfaceContainerHigh,
+                                child: const Icon(Icons.music_note_rounded, color: EmberColors.textMuted, size: 18),
                               ),
                             ),
                             title: Text(
@@ -510,21 +507,18 @@ class _QueueDiscoveryScreenState extends State<QueueDiscoveryScreen> {
                             HapticFeedback.selectionClick();
                             player.playSong(song);
                           },
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: CachedNetworkImage(
-                              imageUrl: song.artworkUrl,
+                          leading: SongArtwork(
+                            artworkUrl: song.artworkUrl,
+                            width: 44,
+                            height: 44,
+                            memCacheWidth: 150,
+                            memCacheHeight: 150,
+                            borderRadius: 6,
+                            fallback: Container(
                               width: 44,
                               height: 44,
-                              memCacheWidth: 150,
-                              memCacheHeight: 150,
-                              fit: BoxFit.cover,
-                              errorWidget: (_, _, _) => Container(
-                                width: 44,
-                                height: 44,
-                                color: EmberColors.surfaceContainerHigh,
-                                child: Icon(Icons.music_note_rounded, color: EmberColors.textMuted, size: 18),
-                              ),
+                              color: EmberColors.surfaceContainerHigh,
+                              child: const Icon(Icons.music_note_rounded, color: EmberColors.textMuted, size: 18),
                             ),
                           ),
                           title: Text(
@@ -667,14 +661,13 @@ class _NowPlayingHighlightCardState extends State<_NowPlayingHighlightCard>
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      CachedNetworkImage(
-                        imageUrl: widget.currentSong.artworkUrl,
+                      SongArtwork(
+                        artworkUrl: widget.currentSong.artworkUrl,
                         width: 52,
                         height: 52,
                         memCacheWidth: 150,
                         memCacheHeight: 150,
-                        fit: BoxFit.cover,
-                        errorWidget: (_, _, _) => Container(
+                        fallback: Container(
                           width: 52,
                           height: 52,
                           color: EmberColors.surfaceContainerHigh,
