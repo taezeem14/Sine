@@ -1064,12 +1064,22 @@ class YouTubeImporterService {
   }
 
   static final RegExp _compilationOrCountdownRegex = RegExp(
-    r'\btop\s*\d+\b|\bbest\s+of\b|\b\d+\s*(?:hr|hrs|hour|hours)\b|'
-    r'\b(?:full\s*album|jukebox|megamix|full\s*playlist|in-video\s*playlist|'
-    r'video\s*playlist|non[\s-]*stop|continuous\s*mix|all\s*songs|'
+    r'\btop[\s\-]*(?:\d+|ten|twenty|thirty|forty|fifty|hundred)\b|'
+    r'\btop\s+(?:tracks|songs|hits|charts|singles|music|picks)\b|'
+    r'\b(?:#?\d{1,2}\s*[\-–—to]+\s*\d{2,3}\s*(?:songs|tracks|hits|music)?)\b|'
+    r'\b\d+\s*(?:songs|tracks|hits)\b|'
+    r'\b(?:greatest|biggest|ultimate|essential|best|throwback|party)\s+hits\b|'
+    r'\b(?:hits|songs|tracks)\s+(?:of\s+)?20\d{2}\b|'
+    r'\b20\d{2}\s+(?:hits|songs|tracks|playlist|mix)\b|'
+    r'\bbest\s+of\b|\bbest\s+(?:songs|tracks)\b|'
+    r'\b\d+\s*(?:hr|hrs|hour|hours|min|mins|minute|minutes)\b|'
+    r'\b(?:full\s*album|jukebox|megamix|mega\s*mix|full\s*playlist|in-video\s*playlist|'
+    r'video\s*playlist|playlist\s*mix|music\s*mix|songs?\s*mix|hits?\s*mix|'
+    r'workout\s*mix|study\s*mix|chill\s*mix|lofi\s*mix|lo-fi\s*mix|party\s*mix|'
+    r'sleep\s*music|study\s*music|non[\s-]*stop|continuous\s*mix|all\s*songs|'
     r'back\s*to\s*back|video\s*mix|countdown|compilation|mashup|medley|'
-    r'audio\s*jukebox|full\s*set|dj\s*set|live\s*set|playlist\s*mix|'
-    r'breaking\s*news|live\s*news)\b',
+    r'audio\s*jukebox|full\s*set|dj\s*set|live\s*set|mixtape|'
+    r'breaking\s*news|live\s*news|collection)\b',
     caseSensitive: false,
   );
 

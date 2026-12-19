@@ -34,8 +34,8 @@ class CatalogService {
     MusicCategory(
       key: 'top_hits',
       icon: FontAwesomeIcons.headphones,
-      title: 'Global Top 50',
-      subtitle: 'Most played tracks worldwide',
+      title: 'Popular Hits',
+      subtitle: 'Most played singles worldwide',
       searchQuery: 'billboard hot pop hits english songs official audio',
     ),
     MusicCategory(
@@ -215,6 +215,17 @@ class CatalogService {
       'full album',
       'full playlist',
       'nonstop mix',
+      'non-stop',
+      'greatest hits',
+      'compilation',
+      'top 10',
+      'top 20',
+      'top 30',
+      'top 40',
+      'top 50',
+      'top 100',
+      'playlist',
+      'mixtape',
       'breaking news',
       'live news',
     ];
@@ -359,14 +370,17 @@ class CatalogService {
         final cached = _categoryPageCache['lossless']!;
         if (cached.songs.isNotEmpty) return cached;
       }
+      final liveRadio = await LosslessStreamService.fetchCuratedFlacRadioStreams(
+        forceRefresh: forceRefresh,
+      );
       final archiveTracks = await LosslessStreamService.searchArchiveLossless(
         customQuery?.trim().isNotEmpty == true ? customQuery!.trim() : 'jazz acoustic classical',
         maxItems: 5,
         maxTracks: 18,
       );
       final combined = <Song>[
-        ...LosslessStreamService.curatedFlacRadioStreams,
-        ...archiveTracks,
+        ...liveRadio,
+        ...archiveTracks.where((s) => !YouTubeImporterService.isCompilationOrCountdownTitle(s.title)),
       ];
       final res = YouTubePageResult(songs: combined, continuationToken: null);
       _cacheCategoryPage('lossless', res);

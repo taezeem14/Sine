@@ -13,7 +13,7 @@
 
 ### *Pure acoustics. Zero telemetry. No monthly subscription. 🎧✨*
 
-[![Version](https://img.shields.io/badge/Version-v1.5.4%20(Build%2055)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
+[![Version](https://img.shields.io/badge/Version-v1.5.5%20(Build%2056)-00D2FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/taezeem14/Sine/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 [![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry-success?style=for-the-badge&logo=shield&logoColor=white)](https://github.com/taezeem14/Sine)
 [![Ads](https://img.shields.io/badge/Ads-ZERO%20ADS-success?style=for-the-badge&logo=adguard&logoColor=white)](https://github.com/taezeem14/Sine)
@@ -22,7 +22,7 @@
 
 <br/>
 
-### [👉 📲 DOWNLOAD LATEST APK (v1.5.4)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.4.apk) 👈
+### [👉 📲 DOWNLOAD LATEST APK (v1.5.5)](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk) 👈
 
 *Tap above to download the APK, install on Android 8.0+, and enjoy studio-grade ad-free music instantly.*
 
@@ -36,7 +36,7 @@
 
 ## 📖 Table of Contents
 - [What Is Sine?](#-what-is-sine)
-- [What's New in v1.5.4](#-whats-new-in-v154)
+- [What's New in v1.5.5](#-whats-new-in-v155)
 - [What's New in v1.5.2](#-whats-new-in-v152)
 - [What's New in v1.5.1](#-whats-new-in-v151)
 - [What's New in v1.5.0](#-whats-new-in-v150)
@@ -82,6 +82,14 @@ Commercial streaming platforms charge \$11+/month, clutter interfaces with video
 - **Direct Public Storage Vault**: Music downloads publish cleanly to `Music/Sine-Music` via Android Scoped Storage MediaStore.
 
 ---
+
+## 🌟 What's New in v1.5.5
+
+### 🧹 Zero Compilation Spam, Live FLAC Radio Thumbnails, Full-Volume EQ & Cross-Device UI Consistency
+- **Stricter Compilation Filtering in Categories**: Blocked `Top 10`, `Top 20`, `Top 50`, `Top 100`, spelled-out countdowns (`Top Ten` / `Top Twenty`), `Best of`, `Greatest Hits`, `Playlist`, `Hits of 20xx`, `30 min mix`, `Mixtape`, and similar compilation videos across all categories, plus renamed `Global Top 50` → `Popular Hits`.
+- **Live FLAC & ALAC Thumbnails**: Replaced stale Radio Paradise cover URLs and the shut-down Mother Earth Radio stream with active global **JB Radio-2 (FLAC)** plus live Radio Paradise `now_playing` cover art hydration (`api.radioparadise.com/api/now_playing`), improved Internet Archive raster cover detection with iTunes fallback, added HTTP `User-Agent` headers in `SongArtwork`, and upgraded `CategoryDetailSheet` to `SongArtwork`.
+- **Fixed EQ Volume Dimming**: Computed preamp headroom from the true peak gain per frequency band instead of summing non-overlapping bass & vocal boosts, and capped software attenuation at a gentle **−1.5 dB max (`0.84×`)** so EQ stays punchy and loud even on Android OEM HALs that suppress `LoudnessEnhancer`.
+- **Consistent UI Across Every Device**: Clamped global `MediaQuery.textScaler` (`0.90–1.15`), standardized `useMaterial3: true` + `VisualDensity.standard` in `EmberTheme`, and constrained docked `MiniPlayer` width on tablets/foldables.
 
 ## 🌟 What's New in v1.5.4
 
@@ -421,7 +429,7 @@ flowchart TD
 ## 📲 Installation Guide
 
 ### 1. Direct GitHub Release APK
-1. Download the latest release: [**Sine-v1.5.4.apk**](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.4.apk).
+1. Download the latest release: [**Sine-v1.5.5.apk**](https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk).
 2. Open the `.apk` on your Android device (Android 8.0+ Oreo or newer).
 3. If prompted, allow "Install from Unknown Sources" in Android Settings.
 4. Launch Sine and start streaming immediately!
@@ -429,7 +437,7 @@ flowchart TD
 ### 2. ADB CLI Deployment
 If your phone is connected via USB debugging:
 ```bash
-adb install -r Sine-v1.5.4.apk
+adb install -r Sine-v1.5.5.apk
 ```
 
 ---

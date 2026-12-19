@@ -1087,38 +1087,37 @@ class SineAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
 
     if (_eqEnabled) {
       final activePresetLower = _currentPreset.toLowerCase().trim();
+      final List<double> sixBandTarget;
       if (activePresetLower == 'custom') {
-        for (final gain in _userCustomBandGains.values) {
-          if (gain > maxBoost) maxBoost = gain;
-        }
+        sixBandTarget = List<double>.generate(6, (idx) => _userCustomBandGains[idx] ?? 0.0);
       } else if (_spotifyPresetMap.containsKey(activePresetLower)) {
-        final curve = _spotifyPresetMap[activePresetLower]!;
-        for (final g in curve) {
-          if (g > maxBoost) maxBoost = g;
-        }
+        sixBandTarget = _spotifyPresetMap[activePresetLower]!;
+      } else {
+        sixBandTarget = const [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
       }
 
-      if (_bassBoost > 0) {
-        maxBoost += (_bassBoost * 4.5);
-      }
-      if (_vocalBoost > 0) {
-        maxBoost += (_vocalBoost * 3.8);
-      }
-      if (_bassExciter > 0) {
-        maxBoost += (_bassExciter * 2.2);
-      }
-      if (_spatializer > 0) {
-        maxBoost += (_spatializer * 1.4);
+      // Measure the TRUE peak gain per hardware frequency band rather than naively
+      // summing non-overlapping bass (60-150 Hz) and vocal (1-4 kHz) boosts together.
+      for (final freq in uiBandCenterFrequenciesHz) {
+        final bandPeak = computeHardwareTargetGain(
+          freq,
+          sixBandTarget,
+          bassBoost: _bassBoost,
+          vocalBoost: _vocalBoost,
+          bassExciter: _bassExciter,
+          spatializer: _spatializer,
+        );
+        if (bandPeak > maxBoost) maxBoost = bandPeak;
       }
     }
 
-    if (maxBoost > 1.5) {
-      // Gentle logarithmic preamp headroom (-0.0 to -3.2 dB max) so enabling EQ stays punchy and rich
-      // without sounding noticeably quieter than bypass or clipping heavy bass + vocal combos.
-      final excessDb = (maxBoost - 1.5).clamp(0.0, 12.5);
-      final attenuationDb = (excessDb * 0.25).clamp(0.0, 3.2);
+    if (maxBoost > 4.0) {
+      // Ultra-gentle preamp headroom (max -1.5 dB / 0.84x) so EQ stays full-volume and
+      // punchy even on Android OEM HALs where LoudnessEnhancer makeup gain is blocked.
+      final excessDb = (maxBoost - 4.0).clamp(0.0, 10.0);
+      final attenuationDb = (excessDb * 0.15).clamp(0.0, 1.5);
       final linearFactor = math.pow(10.0, -attenuationDb / 20.0).toDouble();
-      _headroomAttenuation = (linearFactor * pitchSpeedHeadroom).clamp(0.66, 1.0);
+      _headroomAttenuation = (linearFactor * pitchSpeedHeadroom).clamp(0.82, 1.0);
     } else {
       _headroomAttenuation = pitchSpeedHeadroom;
     }

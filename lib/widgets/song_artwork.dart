@@ -137,6 +137,7 @@ class _SongArtworkState extends State<SongArtwork> {
       return _wrapClip(
         CachedNetworkImage(
           imageUrl: raw,
+          httpHeaders: const {'User-Agent': 'SineMusicClient/1.5 (Android; GPL-3.0)'},
           width: widget.width,
           height: widget.height,
           memCacheWidth: widget.memCacheWidth,

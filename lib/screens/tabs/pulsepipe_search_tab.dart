@@ -279,6 +279,7 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
     final searchEngine = context.select<PlayerProvider, String>((p) => p.searchEngine);
     final hasSubsonic = context.select<PlayerProvider, bool>((p) => p.hasSubsonicServer);
     final isLosslessMode = searchEngine == 'Lossless';
+    final liveRadioStations = context.select<PlayerProvider, List<Song>>((p) => p.liveFlacRadioStreams);
 
     return Scaffold(
       backgroundColor: isOled ? EmberColors.pitchBlack : EmberColors.obsidianBase,
@@ -731,14 +732,14 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final station = LosslessStreamService.curatedFlacRadioStreams[index];
+                      final station = liveRadioStations[index];
                       final isCurrent = player.currentSong?.id == station.id;
                       return _SearchResultRow(
                         song: station,
                         isCurrent: isCurrent,
                         isPlaying: isCurrent && player.isPlaying,
                         onTap: () => player.playCategoryTracks(
-                          LosslessStreamService.curatedFlacRadioStreams,
+                          liveRadioStations,
                           startIndex: index,
                           targetSong: station,
                           playingFrom: 'Lossless FLAC Radio',
@@ -746,7 +747,7 @@ class _PulsePipeSearchTabState extends State<PulsePipeSearchTab> {
                         onOptions: () => TrackOptionsSheet.show(context, station),
                       );
                     },
-                    childCount: LosslessStreamService.curatedFlacRadioStreams.length,
+                    childCount: liveRadioStations.length,
                   ),
                 ),
               ],

@@ -28,29 +28,29 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  group('v1.5.4 Version Consistency Checks', () {
-    test('All version artifacts strictly match 1.5.4+55 / v1.5.4', () {
-      expect(AppConstants.version, '1.5.4');
-      expect(AppConstants.buildNumber, 55);
-      expect(AppConstants.fullVersion, '1.5.4+55');
-      expect(AppConstants.releaseTag, 'v1.5.4');
+  group('v1.5.5 Version Consistency Checks', () {
+    test('All version artifacts strictly match 1.5.5+56 / v1.5.5', () {
+      expect(AppConstants.version, '1.5.5');
+      expect(AppConstants.buildNumber, 56);
+      expect(AppConstants.fullVersion, '1.5.5+56');
+      expect(AppConstants.releaseTag, 'v1.5.5');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.4+55'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.5+56'));
       final yml = File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml')
           .readAsStringSync();
-      expect(yml, contains('CurrentVersion: 1.5.4'));
-      expect(yml, contains('CurrentVersionCode: 55'));
+      expect(yml, contains('CurrentVersion: 1.5.5'));
+      expect(yml, contains('CurrentVersionCode: 56'));
       expect(
         File('scripts/fetch_cloud_release.py').readAsStringSync(),
-        contains("'v1.5.4'"),
+        contains("'v1.5.5'"),
       );
       expect(
         File('README.md').readAsStringSync(),
-        allOf(contains('v1.5.4'), contains('Sine-v1.5.4.apk'), contains('Build%2055')),
+        allOf(contains('v1.5.5'), contains('Sine-v1.5.5.apk'), contains('Build%2056')),
       );
       expect(
         File('index.html').readAsStringSync(),
-        allOf(contains('v1.5.4'), contains('Sine-v1.5.4.apk'), contains('Build 55')),
+        allOf(contains('v1.5.5'), contains('Sine-v1.5.5.apk'), contains('Build 56')),
       );
     });
   });

@@ -249,6 +249,30 @@ class PlayerProvider extends ChangeNotifier {
   bool get hasSubsonicServer =>
       _subsonicUrl.trim().isNotEmpty && _subsonicUsername.trim().isNotEmpty;
 
+  List<Song> _liveFlacRadioStreams =
+      List<Song>.from(LosslessStreamService.curatedFlacRadioStreams);
+  List<Song> get liveFlacRadioStreams => _liveFlacRadioStreams;
+  bool _hydratingFlacRadio = false;
+
+  Future<void> refreshFlacRadioArtwork({bool forceRefresh = false}) async {
+    if (_hydratingFlacRadio) return;
+    _hydratingFlacRadio = true;
+    try {
+      final hydrated = await LosslessStreamService.fetchCuratedFlacRadioStreams(
+        forceRefresh: forceRefresh,
+      );
+      if (hydrated.isEmpty) return;
+      _liveFlacRadioStreams = hydrated;
+      if (_searchEngine == 'Lossless' && _searchQuery.trim().isEmpty) {
+        _searchResults = List<Song>.from(hydrated);
+      }
+      notifyListeners();
+    } catch (_) {
+    } finally {
+      _hydratingFlacRadio = false;
+    }
+  }
+
   String get searchEngine => _searchEngine;
   String? get activeStreamUrl => _audioHandler.activeStreamUrl;
 
@@ -1591,10 +1615,9 @@ class PlayerProvider extends ChangeNotifier {
     if (_searchQuery.trim().isNotEmpty) {
       search(_searchQuery, engine: engine);
     } else if (engine == 'Lossless') {
-      _searchResults = <Song>[
-        ...LosslessStreamService.curatedFlacRadioStreams,
-      ];
+      _searchResults = List<Song>.from(_liveFlacRadioStreams);
       notifyListeners();
+      refreshFlacRadioArtwork();
     } else {
       notifyListeners();
     }
@@ -1615,8 +1638,11 @@ class PlayerProvider extends ChangeNotifier {
       _searchContinuationToken = null;
       _searchSeenIds.clear();
       _searchResults = _searchEngine == 'Lossless'
-          ? List<Song>.from(LosslessStreamService.curatedFlacRadioStreams)
+          ? List<Song>.from(_liveFlacRadioStreams)
           : CatalogService.getAllTracks();
+      if (_searchEngine == 'Lossless') {
+        refreshFlacRadioArtwork();
+      }
       notifyListeners();
       return;
     }
@@ -1647,7 +1673,7 @@ class PlayerProvider extends ChangeNotifier {
       try {
         if (_searchEngine == 'Lossless') {
           final lowerQ = trimmed.toLowerCase();
-          final radioMatches = LosslessStreamService.curatedFlacRadioStreams
+          final radioMatches = _liveFlacRadioStreams
               .where(
                 (s) =>
                     s.title.toLowerCase().contains(lowerQ) ||

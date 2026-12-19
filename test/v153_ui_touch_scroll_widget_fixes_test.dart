@@ -443,8 +443,8 @@ void main() {
       final passkeySrc = File('lib/screens/passkey_gate_screen.dart').readAsStringSync();
       expect(passkeySrc, contains('if (_loading) return;'));
 
-      expect(AppConstants.version, '1.5.4');
-      expect(AppConstants.buildNumber, 55);
+      expect(AppConstants.version, '1.5.5');
+      expect(AppConstants.buildNumber, 56);
     });
   });
 }

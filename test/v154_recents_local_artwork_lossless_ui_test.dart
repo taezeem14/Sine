@@ -105,31 +105,31 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  group('v1.5.4 Version Consistency Suite', () {
-    test('All release artifacts strictly match v1.5.4+55', () {
-      expect(AppConstants.version, '1.5.4');
-      expect(AppConstants.buildNumber, 55);
-      expect(AppConstants.fullVersion, '1.5.4+55');
-      expect(AppConstants.releaseTag, 'v1.5.4');
+  group('v1.5.5 Version Consistency Suite', () {
+    test('All release artifacts strictly match v1.5.5+56', () {
+      expect(AppConstants.version, '1.5.5');
+      expect(AppConstants.buildNumber, 56);
+      expect(AppConstants.fullVersion, '1.5.5+56');
+      expect(AppConstants.releaseTag, 'v1.5.5');
 
-      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.4+55'));
+      expect(File('pubspec.yaml').readAsStringSync(), contains('version: 1.5.5+56'));
       expect(
         File('metadata/com.taezeem.spotify_newpipe.spotify_newpipe.yml').readAsStringSync(),
-        allOf(contains('CurrentVersion: 1.5.4'), contains('CurrentVersionCode: 55')),
+        allOf(contains('CurrentVersion: 1.5.5'), contains('CurrentVersionCode: 56')),
       );
-      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.5.4'"));
+      expect(File('scripts/fetch_cloud_release.py').readAsStringSync(), contains("'v1.5.5'"));
       expect(
         File('README.md').readAsStringSync(),
-        allOf(contains('v1.5.4'), contains('Sine-v1.5.4.apk'), contains('Build%2055')),
+        allOf(contains('v1.5.5'), contains('Sine-v1.5.5.apk'), contains('Build%2056')),
       );
       final html = File('index.html').readAsStringSync();
       expect(
         html,
         allOf(
-          contains('v1.5.4'),
-          contains('Sine-v1.5.4.apk'),
-          contains('Build 55'),
-          contains('"softwareVersion": "1.5.4"'),
+          contains('v1.5.5'),
+          contains('Sine-v1.5.5.apk'),
+          contains('Build 56'),
+          contains('"softwareVersion": "1.5.5"'),
         ),
       );
     });

@@ -32,14 +32,16 @@ class LosslessStreamService {
 
   static const String _archiveUserAgent = 'SineMusicClient/1.5 (Android; GPL-3.0)';
 
-  /// Verified public zero-login lossless FLAC radio stations (16-bit/44.1kHz & 24-bit/96kHz).
+  /// Verified public zero-login lossless FLAC radio stations.
+  /// Radio Paradise artwork & now-playing metadata are hydrated live via
+  /// [fetchCuratedFlacRadioStreams] (`api.radioparadise.com/api/now_playing`).
   static const List<Song> curatedFlacRadioStreams = <Song>[
     Song(
       id: 'flac_radio_rp_main',
       title: 'Radio Paradise — Main Mix',
       artist: 'Eclectic Rock, Indie & World • 16-bit FLAC',
       duration: Duration.zero,
-      artworkUrl: 'https://img.radioparadise.com/covers/l/B000002U82.jpg',
+      artworkUrl: '',
       streamUrl: 'https://stream.radioparadise.com/flacm',
       source: 'lossless_flac',
     ),
@@ -48,7 +50,7 @@ class LosslessStreamService {
       title: 'Radio Paradise — Mellow Mix',
       artist: 'Acoustic, Folk & Ambient • 16-bit FLAC',
       duration: Duration.zero,
-      artworkUrl: 'https://img.radioparadise.com/covers/l/B000002J09.jpg',
+      artworkUrl: '',
       streamUrl: 'https://stream.radioparadise.com/mellow-flacm',
       source: 'lossless_flac',
     ),
@@ -57,7 +59,7 @@ class LosslessStreamService {
       title: 'Radio Paradise — Rock Mix',
       artist: 'Classic & Modern Guitar Rock • 16-bit FLAC',
       duration: Duration.zero,
-      artworkUrl: 'https://img.radioparadise.com/covers/l/B000002UB3.jpg',
+      artworkUrl: '',
       streamUrl: 'https://stream.radioparadise.com/rock-flacm',
       source: 'lossless_flac',
     ),
@@ -66,29 +68,130 @@ class LosslessStreamService {
       title: 'Radio Paradise — Global Mix',
       artist: 'Global Beats & Leftfield • 16-bit FLAC',
       duration: Duration.zero,
-      artworkUrl: 'https://img.radioparadise.com/covers/l/B00004S7JW.jpg',
+      artworkUrl: '',
       streamUrl: 'https://stream.radioparadise.com/global-flacm',
       source: 'lossless_flac',
     ),
     Song(
-      id: 'flac_radio_mer_main',
-      title: 'Mother Earth Radio — Master',
-      artist: 'Audiophile Vinyl & Acoustic • 24-bit / 96 kHz FLAC',
+      id: 'flac_radio_jbradio2',
+      title: 'JB Radio-2 — Audiophile',
+      artist: 'Commercial-Free Eclectic • 16-bit FLAC',
       duration: Duration.zero,
       artworkUrl: '',
-      streamUrl: 'https://motherearth.streamserver24.com/listen/motherearth/motherearth.flac',
-      source: 'lossless_flac_24',
-    ),
-    Song(
-      id: 'flac_radio_mer_klassik',
-      title: 'Mother Earth Klassik',
-      artist: 'Orchestral & Chamber Masters • 24-bit / 96 kHz FLAC',
-      duration: Duration.zero,
-      artworkUrl: '',
-      streamUrl: 'https://motherearth.streamserver24.com/listen/motherearth_klassik/motherearth.klassik.flac',
-      source: 'lossless_flac_24',
+      streamUrl: 'https://maggie.torontocast.com:8076/flac',
+      source: 'lossless_flac',
     ),
   ];
+
+  static const Map<String, int> _radioParadiseChannelById = <String, int>{
+    'flac_radio_rp_main': 0,
+    'flac_radio_rp_mellow': 1,
+    'flac_radio_rp_rock': 2,
+    'flac_radio_rp_global': 3,
+  };
+
+  static List<Song>? _cachedLiveRadioStreams;
+  static DateTime? _cachedLiveRadioAt;
+  static final Map<String, String> _archiveArtworkFallbackCache = <String, String>{};
+
+  @visibleForTesting
+  static void clearRadioCacheForTest() {
+    _cachedLiveRadioStreams = null;
+    _cachedLiveRadioAt = null;
+    _archiveArtworkFallbackCache.clear();
+  }
+
+  /// Hydrates [curatedFlacRadioStreams] with live current-track cover art and metadata
+  /// from Radio Paradise's official `now_playing` API (`chan=0..3`), cached for 45 seconds.
+  static Future<List<Song>> fetchCuratedFlacRadioStreams({
+    bool forceRefresh = false,
+    http.Client? client,
+  }) async {
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        client == null &&
+        _cachedLiveRadioStreams != null &&
+        _cachedLiveRadioAt != null &&
+        now.difference(_cachedLiveRadioAt!) < const Duration(seconds: 45)) {
+      return _cachedLiveRadioStreams!;
+    }
+
+    final httpClient = client ?? HttpClientPool.client;
+    final hydrated = await Future.wait(
+      curatedFlacRadioStreams.map((station) async {
+        final chan = _radioParadiseChannelById[station.id];
+        if (chan == null) return station;
+        try {
+          final uri = Uri.https('api.radioparadise.com', '/api/now_playing', {'chan': '$chan'});
+          final resp = await httpClient
+              .get(uri, headers: const {'User-Agent': _archiveUserAgent})
+              .timeout(const Duration(seconds: 4));
+          if (resp.statusCode != 200) return station;
+          final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
+          if (decoded is! Map) return station;
+          final rawCover = (decoded['cover_med'] ?? decoded['cover'] ?? '')
+              .toString()
+              .replaceAll(r'\/', '/')
+              .trim();
+          final cover = rawCover.startsWith('http://') || rawCover.startsWith('https://')
+              ? rawCover
+              : station.artworkUrl;
+          final artist = decoded['artist']?.toString().trim() ?? '';
+          final title = decoded['title']?.toString().trim() ?? '';
+          final nowPlayingLine = (artist.isNotEmpty && title.isNotEmpty)
+              ? '$artist — $title • 16-bit FLAC'
+              : station.artist;
+          return station.copyWith(
+            artworkUrl: cover,
+            artist: nowPlayingLine,
+          );
+        } catch (_) {
+          return station;
+        }
+      }),
+    );
+
+    if (client == null) {
+      _cachedLiveRadioStreams = hydrated;
+      _cachedLiveRadioAt = now;
+    }
+    return hydrated;
+  }
+
+  static Future<String> _lookupItunesArtworkFallback(
+    String artist,
+    String albumOrTitle,
+    http.Client client,
+  ) async {
+    final term = '$artist $albumOrTitle'.trim();
+    if (term.isEmpty) return '';
+    final key = term.toLowerCase();
+    final cached = _archiveArtworkFallbackCache[key];
+    if (cached != null) return cached;
+    try {
+      final uri = Uri.https('itunes.apple.com', '/search', <String, String>{
+        'term': term,
+        'media': 'music',
+        'entity': 'album',
+        'limit': '1',
+      });
+      final resp = await client.get(uri).timeout(const Duration(milliseconds: 2500));
+      if (resp.statusCode == 200) {
+        final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
+        final results = decoded is Map ? decoded['results'] : null;
+        if (results is List && results.isNotEmpty && results.first is Map) {
+          final rawArt = (results.first as Map)['artworkUrl100']?.toString().trim() ?? '';
+          if (rawArt.isNotEmpty) {
+            final hd = rawArt.replaceAll('100x100bb', '600x600bb');
+            _archiveArtworkFallbackCache[key] = hd;
+            return hd;
+          }
+        }
+      }
+    } catch (_) {}
+    _archiveArtworkFallbackCache[key] = '';
+    return '';
+  }
 
   /// Returns true when [url] (or [source]) represents a direct HTTP(S) audio stream
   /// (including `.flac`, `.alac`, `.wav`, `.aiff`, `/flacm`, and Subsonic `stream.view`)
@@ -468,25 +571,58 @@ class LosslessStreamService {
           ? itemCreator
           : (fallbackArtist.isNotEmpty ? fallbackArtist : 'Archive Lossless');
 
-      // Find best album cover file in item if present, else use Archive's thumbnail endpoint
-      String coverUrl = 'https://archive.org/services/img/${Uri.encodeComponent(identifier)}';
+      // Find best real raster cover file in item:
+      // 1) Explicit cover / folder / front / itemimage
+      // 2) Any non-thumbnail raster image (.jpg/.jpeg/.png/.webp)
+      // 3) Archive's __ia_thumb.jpg if listed in files
+      // 4) Fast iTunes album artwork fallback when Archive item has no raster cover
+      String preferredCover = '';
+      String secondaryCover = '';
+      String iaThumbCover = '';
       for (final f in files) {
         if (f is! Map) continue;
         final name = f['name']?.toString() ?? '';
         final lower = name.toLowerCase();
         final fmt = f['format']?.toString().toLowerCase() ?? '';
-        if ((lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png')) &&
-            !lower.contains('_thumb') &&
-            (fmt.contains('item image') ||
-                fmt.contains('jpeg') ||
-                fmt.contains('png') ||
-                lower.contains('cover') ||
-                lower.contains('folder') ||
-                lower.contains('front'))) {
-          final encodedPath = name.split('/').map(Uri.encodeComponent).join('/');
-          coverUrl = 'https://archive.org/download/${Uri.encodeComponent(identifier)}/$encodedPath';
+        final isImage = lower.endsWith('.jpg') ||
+            lower.endsWith('.jpeg') ||
+            lower.endsWith('.png') ||
+            lower.endsWith('.webp') ||
+            fmt.contains('item image');
+        if (!isImage) continue;
+
+        final encodedPath = name.split('/').map(Uri.encodeComponent).join('/');
+        final fullUrl =
+            'https://archive.org/download/${Uri.encodeComponent(identifier)}/$encodedPath';
+        if (lower.contains('__ia_thumb')) {
+          if (iaThumbCover.isEmpty) iaThumbCover = fullUrl;
+          continue;
+        }
+        if (lower.contains('_thumb')) continue;
+
+        if (fmt.contains('item image') ||
+            lower.contains('cover') ||
+            lower.contains('folder') ||
+            lower.contains('front') ||
+            lower.contains('itemimage') ||
+            lower.contains('album')) {
+          preferredCover = fullUrl;
           break;
         }
+        if (secondaryCover.isEmpty) {
+          secondaryCover = fullUrl;
+        }
+      }
+
+      String coverUrl = preferredCover.isNotEmpty
+          ? preferredCover
+          : (secondaryCover.isNotEmpty ? secondaryCover : iaThumbCover);
+      if (coverUrl.isEmpty) {
+        coverUrl = await _lookupItunesArtworkFallback(
+          defaultArtist,
+          fallbackAlbumTitle,
+          client,
+        );
       }
 
       final songs = <Song>[];

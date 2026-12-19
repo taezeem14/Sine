@@ -323,7 +323,7 @@ class _PulsePipeHomeTabState extends State<PulsePipeHomeTab> {
                   isPlaying: activeCatKey == 'trending',
                 ),
                 _buildQuickAccessCard(
-                  title: 'Global Top 50',
+                  title: 'Popular Hits',
                   onTap: () => player.loadYouTubeCategory('top_hits'),
                   icon: FontAwesomeIcons.trophy,
                   iconColor: Theme.of(context).colorScheme.primary,

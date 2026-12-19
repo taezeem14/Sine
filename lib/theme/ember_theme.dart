@@ -213,6 +213,8 @@ class EmberTheme {
     final mergedTextTheme = _resolveTextTheme(useGoogleFonts);
 
     return ThemeData(
+      useMaterial3: true,
+      visualDensity: VisualDensity.standard,
       brightness: Brightness.dark,
       fontFamily: mergedTextTheme.bodyMedium?.fontFamily,
       scaffoldBackgroundColor: bg,

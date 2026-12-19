@@ -103,9 +103,21 @@ class SineMobileApp extends StatelessWidget {
             title: 'Sine',
             debugShowCheckedModeBanner: false,
             theme: themeData,
-            builder: (context, child) => PerformanceHudOverlay(
-              child: child ?? const SizedBox.shrink(),
-            ),
+            builder: (context, child) {
+              final mq = MediaQuery.of(context);
+              // Keep typography & layout density visually persistent across devices,
+              // DPIs, and aggressive OEM font-size overrides while preserving accessibility.
+              final clampedScaler = mq.textScaler.clamp(
+                minScaleFactor: 0.90,
+                maxScaleFactor: 1.15,
+              );
+              return MediaQuery(
+                data: mq.copyWith(textScaler: clampedScaler),
+                child: PerformanceHudOverlay(
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              );
+            },
             home: const PulsePipeShellScreen(),
           ),
         ),

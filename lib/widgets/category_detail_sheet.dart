@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +8,7 @@ import '../screens/tabs/pulsepipe_search_tab.dart';
 import '../screens/track_options_sheet.dart';
 import '../services/catalog_service.dart';
 import '../theme/ember_theme.dart';
+import 'song_artwork.dart';
 
 class CategoryDetailSheet extends StatefulWidget {
   final GenreBrowseCardData category;
@@ -306,14 +306,15 @@ class _CategoryDetailSheetState extends State<CategoryDetailSheet> {
                                   visualDensity: const VisualDensity(horizontal: -1, vertical: -1),
                                   leading: ClipRRect(
                                     borderRadius: BorderRadius.circular(6),
-                                    child: CachedNetworkImage(
-                                      imageUrl: song.artworkUrl,
+                                    child: SongArtwork(
+                                      artworkUrl: song.artworkUrl,
                                       width: 44,
                                       height: 44,
                                       memCacheWidth: 150,
                                       memCacheHeight: 150,
                                       fit: BoxFit.cover,
-                                      errorWidget: (_, _, _) => Container(
+                                      backgroundColor: EmberColors.surfaceContainerHigh,
+                                      fallback: Container(
                                         width: 44,
                                         height: 44,
                                         color: EmberColors.surfaceContainerHigh,

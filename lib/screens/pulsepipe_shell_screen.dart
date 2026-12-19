@@ -188,8 +188,13 @@ class _PulsePipeShellScreenState extends State<PulsePipeShellScreen> with Widget
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Floating MiniPlayer docked above nav bar
-                const MiniPlayer(),
+                // Floating MiniPlayer docked above nav bar (constrained cleanly on tablets/foldables)
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: const MiniPlayer(),
+                  ),
+                ),
 
                 // Sine Bottom Navigation Bar (OLED & Theme-Reactive)
                 AnimatedContainer(
