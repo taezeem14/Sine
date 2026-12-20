@@ -89,16 +89,18 @@ code {
   pointer-events: none;
 }
 
-/* Global Analog Film Grain Texture */
+/* Zero-cost GPU Analog Film Grain Texture (static 128x128 PNG tile) */
 .grain-overlay {
   position: fixed;
   inset: 0;
   z-index: 90;
   pointer-events: none;
-  opacity: 0.055;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.04;
+  background-image: url('assets/grain.png');
   background-repeat: repeat;
-  background-size: 180px 180px;
+  background-size: 128px 128px;
+  contain: strict;
+  transform: translateZ(0);
 }
 
 /* Shared Rigid Inner Width */
@@ -247,7 +249,6 @@ code {
   height: 100%;
   object-fit: cover;
   object-position: 72% 45%;
-  filter: contrast(1.18) saturate(1.12);
   opacity: 0.92;
 }
 
@@ -298,7 +299,7 @@ code {
   text-underline-offset: 4px;
 }
 
-/* Colossal Edge-to-Edge Distressed Pink Wordmark + Vertical Blur Echo */
+/* Colossal Edge-to-Edge Brutalist Pink Wordmark (zero-cost GPU vertical echo shadows) */
 .hero-wordmark-wrap {
   position: relative;
   z-index: 3;
@@ -310,8 +311,7 @@ code {
   pointer-events: none;
 }
 
-.hero-wordmark,
-.wordmark-ghost {
+.hero-wordmark {
   display: block;
   width: 100%;
   text-align: center;
@@ -324,47 +324,13 @@ code {
   color: var(--pink);
   transform: scaleX(1.06);
   transform-origin: center top;
-}
-
-.hero-wordmark {
   position: relative;
   z-index: 2;
-  filter: url(#ink-distress);
-  text-shadow: 0 2px 0 rgba(5, 5, 5, 0.28);
-}
-
-.hero-wordmark-echo {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  padding-inline: inherit;
-}
-
-.wordmark-ghost {
-  position: absolute;
-  left: 0;
-  right: 0;
-  filter: blur(4px);
-}
-
-.wordmark-ghost.g1 {
-  top: 0;
-  transform: translateY(10%) scaleX(1.06) scaleY(1.22);
-  opacity: 0.26;
-}
-
-.wordmark-ghost.g2 {
-  top: 0;
-  transform: translateY(20%) scaleX(1.06) scaleY(1.42);
-  opacity: 0.14;
-  filter: blur(9px);
-}
-
-.wordmark-ghost.g3 {
-  top: 0;
-  transform: translateY(30%) scaleX(1.06) scaleY(1.62);
-  opacity: 0.07;
-  filter: blur(16px);
+  /* Pure compositor-cached echo smear — 0ms CPU feTurbulence / blur() raster cost! */
+  text-shadow:
+    0 18px 0 rgba(255, 77, 136, 0.24),
+    0 38px 0 rgba(255, 77, 136, 0.13),
+    0 60px 0 rgba(255, 77, 136, 0.06);
 }
 
 /* Lower Hero Grid: Left Torn-Pink Manifesto Box & Right White Tag CTAs */
@@ -393,19 +359,26 @@ code {
   letter-spacing: 0.04em;
   color: var(--pink);
   margin-bottom: 10px;
-  filter: url(#ink-soft);
 }
 
 .torn-card {
   position: relative;
-  padding: 18px 20px 16px;
+  padding: 20px 22px 18px;
 }
 
+/* Zero-cost GPU polygon torn-paper edge (replaces expensive CPU SVG feDisplacementMap!) */
 .torn-card-bg {
   position: absolute;
   inset: 0;
   background: var(--pink);
-  filter: url(#torn-box);
+  clip-path: polygon(
+    0% 2%, 5% 0.5%, 11% 2.2%, 18% 0.4%, 25% 1.8%, 34% 0.3%, 43% 1.9%, 52% 0.2%,
+    61% 2%, 70% 0.5%, 79% 1.8%, 88% 0.3%, 95% 1.9%, 100% 0.6%,
+    99.3% 14%, 100% 29%, 99.1% 45%, 100% 62%, 99.2% 79%, 100% 97%,
+    94% 99.2%, 86% 97.6%, 78% 99.5%, 69% 97.9%, 60% 99.4%, 50% 97.5%,
+    40% 99.6%, 31% 97.8%, 22% 99.3%, 13% 97.7%, 5% 99.4%, 0% 98%,
+    0.7% 81%, 0% 64%, 0.8% 46%, 0% 27%, 0.6% 12%
+  );
   z-index: 0;
 }
 
@@ -501,7 +474,6 @@ code {
   object-fit: cover;
   object-position: left bottom;
   opacity: 0.92;
-  mix-blend-mode: lighten;
   pointer-events: none;
   z-index: 1;
 }
@@ -590,10 +562,13 @@ code {
 .stamp-block {
   position: relative;
   display: inline-block;
-  padding: 2px 10px 4px;
+  padding: 3px 11px 5px;
   background: var(--pink);
   color: var(--black);
-  filter: url(#ink-soft);
+  clip-path: polygon(
+    0.5% 4%, 22% 0%, 48% 3%, 76% 0%, 99.5% 3%,
+    99% 52%, 100% 97%, 72% 100%, 44% 96%, 16% 100%, 0% 96%, 0.8% 48%
+  );
   box-decoration-break: clone;
 }
 
@@ -725,6 +700,8 @@ code {
   position: relative;
   background: var(--black);
   padding-block: clamp(64px, 9vw, 128px);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
 }
 
 .mark-header {
@@ -744,7 +721,6 @@ code {
   letter-spacing: -0.03em;
   color: var(--pink);
   text-transform: uppercase;
-  filter: url(#ink-soft);
 }
 
 .mark-meta-copy {
@@ -781,7 +757,6 @@ code {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: contrast(1.12);
 }
 
 .vinyl-stamp {
@@ -799,10 +774,9 @@ code {
   font-size: clamp(1.2rem, 2.2vw, 2rem);
   letter-spacing: 0.22em;
   color: var(--black);
-  background: rgba(255, 77, 136, 0.88);
+  background: rgba(255, 77, 136, 0.92);
   padding: 6px 14px;
   border: 1.5px solid var(--black);
-  filter: url(#ink-soft);
 }
 
 /* 3 Oval Distressed Color Swatch Pills (matching reference exactly) */
@@ -926,6 +900,8 @@ code {
   padding-top: clamp(72px, 10vw, 136px);
   padding-bottom: clamp(72px, 10vw, 120px);
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 960px;
 }
 
 .discipline-header {
@@ -941,7 +917,6 @@ code {
   letter-spacing: -0.025em;
   color: var(--pink);
   text-transform: uppercase;
-  filter: url(#ink-soft);
 }
 
 .discipline-subcopy {
@@ -971,7 +946,6 @@ code {
   height: 100%;
   object-fit: cover;
   object-position: center;
-  mix-blend-mode: lighten;
   opacity: 0.96;
   pointer-events: none;
   z-index: 1;
@@ -1139,7 +1113,9 @@ code {
   justify-content: center;
   text-align: center;
   overflow: hidden;
-  background: var(--pink);
+  background: var(--black);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
 }
 
 .finale-bg {
@@ -1153,7 +1129,6 @@ code {
   height: 100%;
   object-fit: cover;
   object-position: center 42%;
-  filter: contrast(1.12);
 }
 
 .finale-ghost-type {
@@ -1166,9 +1141,8 @@ code {
   font-weight: 900;
   font-size: clamp(7rem, 23vw, 21rem);
   letter-spacing: -0.04em;
-  color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.08);
   pointer-events: none;
-  mix-blend-mode: overlay;
   user-select: none;
 }
 
@@ -1201,8 +1175,7 @@ code {
   letter-spacing: -0.03em;
   color: var(--white);
   text-transform: uppercase;
-  text-shadow: 0 4px 28px rgba(5, 5, 5, 0.68);
-  filter: url(#ink-soft);
+  text-shadow: 0 4px 28px rgba(5, 5, 5, 0.72);
 }
 
 .finale-subcopy {
@@ -1248,6 +1221,8 @@ code {
   padding-top: 32px;
   overflow: hidden;
   border-top: 1px solid rgba(255, 77, 136, 0.18);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 500px;
 }
 
 .footer-meta-row {
@@ -1308,7 +1283,6 @@ code {
   letter-spacing: -0.055em;
   color: var(--pink);
   transform: scaleX(1.03);
-  filter: url(#ink-distress);
   margin-bottom: 0;
 }
 
@@ -1349,8 +1323,7 @@ code {
 .modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.84);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.88);
 }
 
 .modal-panel {
@@ -1732,22 +1705,12 @@ code {
     min-height: 92svh;
   }
 
-  .hero-wordmark,
-  .wordmark-ghost {
+  .hero-wordmark {
     font-size: clamp(4.2rem, 22.5vw, 8.6rem);
     transform: scaleX(1);
-  }
-
-  .wordmark-ghost.g1 {
-    transform: translateY(10%) scaleX(1) scaleY(1.22);
-  }
-
-  .wordmark-ghost.g2 {
-    transform: translateY(20%) scaleX(1) scaleY(1.42);
-  }
-
-  .wordmark-ghost.g3 {
-    transform: translateY(30%) scaleX(1) scaleY(1.62);
+    text-shadow:
+      0 10px 0 rgba(255, 77, 136, 0.22),
+      0 22px 0 rgba(255, 77, 136, 0.10);
   }
 
   .hero-footer-grid {

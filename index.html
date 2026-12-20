@@ -102,25 +102,7 @@
 </head>
 <body>
 
-  <!-- Hidden SVG Filter Bank for authentic screenprint / xerox distressed typography & torn edges -->
-  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
-    <defs>
-      <filter id="ink-distress" x="-4%" y="-6%" width="108%" height="112%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.032 0.085" numOctaves="3" seed="11" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-      <filter id="ink-soft" x="-3%" y="-4%" width="106%" height="108%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.045 0.09" numOctaves="2" seed="7" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.9" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-      <filter id="torn-box" x="-4%" y="-4%" width="108%" height="108%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.04 0.05" numOctaves="3" seed="23" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="6.5" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-  </svg>
-
-  <!-- Global Analog Film Grain & Halftone Texture Overlay -->
+  <!-- Zero-cost GPU grain overlay (static 128x128 PNG tile — no live SVG feTurbulence!) -->
   <div class="grain-overlay" aria-hidden="true"></div>
 
   <!-- ======================================================================= -->
@@ -128,7 +110,7 @@
   <!-- ======================================================================= -->
   <section class="hero" id="top" aria-label="Sine Music Client Hero">
     <div class="hero-bg" aria-hidden="true">
-      <img src="site/assets/hero-crowd.jpg" alt="" class="hero-crowd-img" />
+      <img src="site/assets/hero-crowd.webp" alt="" class="hero-crowd-img" width="1344" height="756" fetchpriority="high" decoding="async" />
       <div class="hero-vignette"></div>
     </div>
 
@@ -147,13 +129,8 @@
       </div>
     </header>
 
-    <!-- Colossal Edge-to-Edge Distressed Pink Wordmark + Vertical Echo Blur -->
+    <!-- Colossal Edge-to-Edge Brutalist Pink Wordmark (zero-cost GPU echo smear) -->
     <div class="hero-wordmark-wrap" aria-hidden="false">
-      <div class="hero-wordmark-echo" aria-hidden="true">
-        <span class="wordmark-ghost g1">SINE</span>
-        <span class="wordmark-ghost g2">SINE</span>
-        <span class="wordmark-ghost g3">SINE</span>
-      </div>
       <h1 class="hero-wordmark">SINE</h1>
     </div>
 
@@ -200,7 +177,7 @@
       <div class="manifesto-header reveal">
         <!-- Left brutalist graphic column: fills the void beside the stamped headline -->
         <div class="manifesto-visual-col" aria-hidden="true">
-          <img src="site/assets/botanical-etch.png" alt="" class="botanical-etch" />
+          <img src="site/assets/botanical-etch.webp" alt="" class="botanical-etch" width="720" height="840" loading="lazy" decoding="async" />
           <div class="manifesto-reg-mark">
             <span class="reg-cross">+</span>
             <span class="reg-label">SECTION // 02 — PHILOSOPHY</span>
@@ -406,7 +383,7 @@
         <!-- Left 60%: Distressed Vinyl Strip + 3 Copyable Color Swatch Pills -->
         <div class="mark-left">
           <div class="vinyl-frame">
-            <img src="site/assets/vinyl-strip.jpg" alt="Distressed black and hot-pink vinyl records collage representing Sine's tactile audio aesthetic" class="vinyl-img" />
+            <img src="site/assets/vinyl-strip.webp" alt="Distressed black and hot-pink vinyl records collage representing Sine's tactile audio aesthetic" class="vinyl-img" width="1200" height="472" loading="lazy" decoding="async" />
             <div class="vinyl-stamp" aria-hidden="true">
               <span>SINE</span>
             </div>
@@ -485,7 +462,7 @@
     </div>
 
     <div class="rift-stage reveal">
-      <img src="site/assets/pink-rift.png" alt="" class="rift-img" aria-hidden="true" />
+      <img src="site/assets/pink-rift.webp" alt="" class="rift-img" width="1440" height="612" loading="lazy" decoding="async" aria-hidden="true" />
 
       <!-- SVG leader lines connecting the 4 callout cards to widely spaced anchor nodes along the diagonal pink rift -->
       <svg class="rift-lines" viewBox="0 0 1440 620" preserveAspectRatio="none" aria-hidden="true">
@@ -563,7 +540,7 @@
   <!-- ======================================================================= -->
   <section class="finale-band" id="install">
     <div class="finale-bg" aria-hidden="true">
-      <img src="site/assets/stage-finale.jpg" alt="" class="finale-img" />
+      <img src="site/assets/stage-finale.webp" alt="" class="finale-img" width="1440" height="810" loading="lazy" decoding="async" />
       <div class="finale-ghost-type">SINE</div>
       <div class="finale-scrim"></div>
     </div>
