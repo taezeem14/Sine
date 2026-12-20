@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sine — Open-Source Hi-Fi Music Client for Android</title>
+  <title>Sine — Loud, Open-Source Hi-Fi Music Client for Android</title>
   <meta name="application-name" content="Sine" />
-  <meta name="description" content="Sine is an open-source, telemetry-free Android music client powered by NewPipe YouTube audio extraction, native 6-band hardware DSP equalization, BetterLyrics word-sync karaoke, and local JSON backups." />
-  <meta name="keywords" content="Sine, Sine music app, open-source music client, Android music streaming, YouTube Music client, NewPipe audio player, 6-band hardware equalizer, BetterLyrics karaoke, offline music downloads, GPL-3.0 music app, Muhammad Taezeem Tariq" />
+  <meta name="description" content="Sine is an open-source, telemetry-free Android music client with Lossless FLAC/ALAC streaming, NewPipe Opus 48 kHz extraction, 6-band hardware DSP EQ, synchronized lyrics, and local-first backups." />
+  <meta name="keywords" content="Sine, Sine music app, open-source music client, Android music streaming, YouTube Music client, NewPipe audio player, FLAC ALAC streaming, 6-band hardware equalizer, BetterLyrics karaoke, offline music downloads, GPL-3.0 music app, Muhammad Taezeem Tariq" />
   <meta name="author" content="Muhammad Taezeem Tariq" />
   <meta name="creator" content="Muhammad Taezeem Tariq" />
   <meta name="publisher" content="Muhammad Taezeem Tariq" />
@@ -14,7 +14,7 @@
   <meta name="subject" content="Open-source, telemetry-free high-fidelity Android music streaming client" />
   <meta name="rating" content="general" />
   <meta name="referrer" content="no-referrer-when-downgrade" />
-  <meta name="theme-color" content="#06070a" />
+  <meta name="theme-color" content="#050505" />
   <link rel="canonical" href="https://taezeem.is-a.dev/Sine/" />
 
   <!-- Open Graph / Social -->
@@ -22,14 +22,14 @@
   <meta property="og:site_name" content="Sine" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:url" content="https://taezeem.is-a.dev/Sine/" />
-  <meta property="og:title" content="Sine — Pure Audio for Android" />
-  <meta property="og:description" content="Zero ads. Zero telemetry. 160 kbps Opus extraction, true 6-band Android hardware EQ, synchronized karaoke lyrics, and local-first backups. Free under GPL-3.0." />
+  <meta property="og:title" content="Sine — Pure, Raw Audio for Android" />
+  <meta property="og:description" content="Zero ads. Zero telemetry. Lossless FLAC/ALAC streaming, Opus 48 kHz extraction, 6-band Android hardware EQ, synchronized karaoke lyrics, and local-first backups. Free under GPL-3.0." />
   <meta property="og:image" content="https://raw.githubusercontent.com/taezeem14/Sine/main/assets/icon/sine_logo.png" />
   <meta property="og:image:alt" content="Sine Open-Source Hi-Fi Music Client Logo" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:creator" content="@taezeem14" />
-  <meta name="twitter:title" content="Sine — Pure Audio for Android" />
-  <meta name="twitter:description" content="Open-source Android music client with hardware 6-band DSP EQ, BetterLyrics karaoke, and zero ads." />
+  <meta name="twitter:title" content="Sine — Pure, Raw Audio for Android" />
+  <meta name="twitter:description" content="Open-source Android music client with Lossless FLAC/ALAC, hardware 6-band DSP EQ, BetterLyrics karaoke, and zero ads." />
   <meta name="twitter:image" content="https://raw.githubusercontent.com/taezeem14/Sine/main/assets/icon/sine_logo.png" />
   <meta name="twitter:image:alt" content="Sine Open-Source Hi-Fi Music Client Logo" />
 
@@ -40,7 +40,7 @@
       "@type": "MobileApplication",
       "name": "Sine",
       "alternateName": "Sine Music Client",
-      "description": "Sine is an open-source, telemetry-free music streaming client for Android powered by NewPipe/InnerTube YouTube audio extraction, a hardware 6-band graph equalizer, BetterLyrics word-sync karaoke, and local JSON backups.",
+      "description": "Sine is an open-source, telemetry-free music streaming client for Android powered by NewPipe/InnerTube YouTube audio extraction, Lossless FLAC & ALAC streaming, a hardware 6-band graph equalizer, BetterLyrics word-sync karaoke, and local JSON backups.",
       "url": "https://taezeem.is-a.dev/Sine/",
       "image": "https://raw.githubusercontent.com/taezeem14/Sine/main/assets/icon/sine_logo.png",
       "downloadUrl": "https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk",
@@ -78,12 +78,13 @@
       },
       "codeRepository": "https://github.com/taezeem14/Sine",
       "featureList": [
-        "Direct 160 kbps Opus and 128 kbps AAC YouTube audio extraction",
+        "Lossless FLAC and ALAC streaming via Internet Archive, radio, and OpenSubsonic/Navidrome",
+        "Direct Opus 48 kHz and AAC YouTube audio extraction",
         "6-band hardware graph equalizer with 25 studio presets and Hearth Bass",
-        "Synchronized karaoke lyrics via LRCLIB and BetterLyrics",
+        "Synchronized karaoke lyrics with Romaji and translation support",
         "Zero ads, zero logins, and zero telemetry",
-        "Offline track downloads with ID3 metadata and JSON backup portability",
-        "SponsorBlock skipping and offline QR playlist sharing"
+        "Offline downloads, local embedded artwork extraction, and JSON backup portability",
+        "Background Recents playback, SponsorBlock skipping, and offline QR playlist sharing"
       ]
     }
   </script>
@@ -92,1014 +93,652 @@
   <link rel="apple-touch-icon" href="assets/icon/sine_logo.png" />
   <link rel="sitemap" type="application/xml" title="Sitemap" href="sitemap.xml" />
 
-  <!-- Typography: Sora (Display), Inter (Body), JetBrains Mono (Specs) -->
+  <!-- Brutalist Typography: Unbounded (Heavy Extended Display), IBM Plex Mono (Technical Zine Specs), Space Grotesk (Body) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Unbounded:wght@700;800;900&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="site/styles.css" />
 </head>
 <body>
 
-  <!-- ======================================================================= -->
-  <!-- 1. PRECISION NAVIGATION BAR                                             -->
-  <!-- ======================================================================= -->
-  <header class="navbar">
-    <div class="container navbar-inner">
-      <a href="#" class="brand" aria-label="Sine Home">
-        <img src="assets/icon/sine_logo.png" alt="Sine logo" class="brand-icon" width="34" height="34" />
-        <span class="brand-name">Sine</span>
-        <span class="version-pill">v1.5.5</span>
-      </a>
+  <!-- Hidden SVG Filter Bank for authentic screenprint / xerox distressed typography & torn edges -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="ink-distress" x="-4%" y="-6%" width="108%" height="112%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.032 0.085" numOctaves="3" seed="11" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="ink-soft" x="-3%" y="-4%" width="106%" height="108%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.045 0.09" numOctaves="2" seed="7" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.9" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="torn-box" x="-4%" y="-4%" width="108%" height="108%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.04 0.05" numOctaves="3" seed="23" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="6.5" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
 
-      <nav class="nav-links" aria-label="Primary Navigation">
-        <a href="#capabilities" class="nav-link">Capabilities</a>
-        <a href="#sound-engine" class="nav-link">Sound Engine</a>
-        <a href="#architecture" class="nav-link">Architecture</a>
-        <a href="#changelog" class="nav-link">Changelog</a>
-        <a href="#install" class="nav-link">Install</a>
+  <!-- Global Analog Film Grain & Halftone Texture Overlay -->
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <!-- ======================================================================= -->
+  <!-- BAND 1: FULL-BLEED BRUTALIST HERO POSTER                                -->
+  <!-- ======================================================================= -->
+  <section class="hero" id="top" aria-label="Sine Music Client Hero">
+    <div class="hero-bg" aria-hidden="true">
+      <img src="site/assets/hero-crowd.jpg" alt="" class="hero-crowd-img" />
+      <div class="hero-vignette"></div>
+    </div>
+
+    <!-- Micro-Corner Brutalist Navigation Strip -->
+    <header class="topbar">
+      <nav class="topbar-left" aria-label="Primary">
+        <a href="#manifesto" class="micro-link">MANIFESTO</a>
+        <a href="#mark" class="micro-link">IDENTITY</a>
+        <a href="#discipline" class="micro-link">ENGINE</a>
+        <button type="button" class="micro-link" data-open-modal="modal-eq">6-BAND EQ</button>
       </nav>
+      <div class="topbar-right">
+        <button type="button" class="micro-link" data-open-modal="modal-changelog">V1.5.5 · BUILD 56</button>
+        <button type="button" class="micro-link" data-open-modal="modal-install">ADB INSTALL</button>
+        <a href="https://github.com/taezeem14/Sine" target="_blank" rel="noopener" class="micro-link">GITHUB</a>
+      </div>
+    </header>
 
-      <div class="nav-actions">
-        <a href="https://github.com/taezeem14/Sine" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-          </svg>
-          <span>GitHub</span>
-          <span id="ghStars" class="github-stars" hidden></span>
+    <!-- Colossal Edge-to-Edge Distressed Pink Wordmark + Vertical Echo Blur -->
+    <div class="hero-wordmark-wrap" aria-hidden="false">
+      <div class="hero-wordmark-echo" aria-hidden="true">
+        <span class="wordmark-ghost g1">SINE</span>
+        <span class="wordmark-ghost g2">SINE</span>
+        <span class="wordmark-ghost g3">SINE</span>
+      </div>
+      <h1 class="hero-wordmark">SINE</h1>
+    </div>
+
+    <!-- Lower Hero Grid: Left Torn-Pink Manifesto Box · Right Paper-Tag CTAs -->
+    <div class="hero-footer-grid">
+      <div class="hero-manifesto">
+        <p class="hero-kicker">LOUD. PURE. PHYSICAL.</p>
+        <div class="torn-card">
+          <div class="torn-card-bg" aria-hidden="true"></div>
+          <div class="torn-card-content">
+            <p>
+              Built for listeners who refuse compressed, ad-riddled streams.
+              <strong>Sine v1.5.5</strong> combines lossless FLAC &amp; ALAC streaming,
+              direct Opus 48&nbsp;kHz extraction, native 6-band hardware DSP EQ,
+              word-synced karaoke lyrics, and local-first backups — free under GPL-3.0.
+            </p>
+            <div class="torn-meta">
+              <span>ANDROID 8.0+</span>
+              <span>·</span>
+              <span>0 ADS / 0 TELEMETRY</span>
+              <span>·</span>
+              <span>82.51 MB APK</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-cta-cluster">
+        <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk" class="tag-btn tag-btn-primary">
+          <span>[ ↓ DOWNLOAD SINE-V1.5.5.APK ]</span>
         </a>
-
-        <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk" class="btn btn-primary btn-sm">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-          <span>Download APK</span>
-        </a>
-
-        <button id="menuToggle" class="menu-toggle" aria-label="Toggle Menu" aria-expanded="false" aria-controls="mobileDrawer">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <line x1="4" y1="7" x2="20" y2="7" />
-            <line x1="4" y1="12" x2="20" y2="12" />
-            <line x1="4" y1="17" x2="20" y2="17" />
-          </svg>
+        <button type="button" class="tag-btn tag-btn-secondary" data-open-modal="modal-install">
+          <span>[ INSTALL / CHANGELOG ]</span>
         </button>
       </div>
     </div>
-  </header>
+  </section>
 
-  <!-- Mobile Navigation Drawer -->
-  <div id="mobileDrawer" class="mobile-drawer" role="dialog" aria-label="Mobile Navigation">
-    <nav>
-      <a href="#capabilities" class="nav-link">Capabilities</a>
-      <a href="#sound-engine" class="nav-link">Sound Engine</a>
-      <a href="#architecture" class="nav-link">Architecture</a>
-      <a href="#changelog" class="nav-link">Changelog</a>
-      <a href="#install" class="nav-link">Install &amp; Support</a>
-    </nav>
-    <div class="mobile-drawer-actions">
-      <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk" class="btn btn-primary">
-        Download Sine-v1.5.5.apk (Universal)
-      </a>
-      <a href="https://github.com/taezeem14/Sine" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
-        View Source on GitHub
-      </a>
+  <!-- ======================================================================= -->
+  <!-- BAND 2: MANIFESTO STATEMENT + 3-COLUMN RIGID HOT-PINK POSTER GRID       -->
+  <!-- ======================================================================= -->
+  <section class="manifesto-band" id="manifesto">
+    <img src="site/assets/botanical-etch.png" alt="" class="botanical-etch" aria-hidden="true" />
+
+    <div class="band-inner">
+      <div class="manifesto-header reveal">
+        <div class="stamped-headline-wrap">
+          <h2 class="stamped-headline">
+            <span class="stamp-row"><span class="stamp-block">BUILT</span> <span class="stamp-block">ON</span></span>
+            <span class="stamp-row"><span class="stamp-block">PURE</span> <span class="stamp-block">AUDIO,</span></span>
+            <span class="stamp-row"><span class="stamp-block">ZERO</span> <span class="stamp-block">ADS,</span></span>
+            <span class="stamp-row"><span class="stamp-block">AND</span> <span class="stamp-block">FULL</span> <span class="stamp-block">CONTROL</span></span>
+          </h2>
+          <p class="manifesto-subcopy">
+            No logins, no algorithmic clutter, no telemetry beacons. Every byte goes straight from
+            source audio into Android's hardware audio pipeline — tuned to move air, not farm attention.
+          </p>
+        </div>
+      </div>
+
+      <!-- 3-Column Brutalist Hot-Pink Poster Grid with Black Corner Rivets -->
+      <div class="poster-grid reveal" id="capabilities">
+        <article class="pink-poster rivet-box">
+          <span class="rivet-b" aria-hidden="true"></span>
+          <div class="poster-top">
+            <span class="poster-index">~ 0.01</span>
+            <span class="poster-code">LOSSLESS / OPUS</span>
+          </div>
+          <div class="poster-body">
+            <h3>
+              PURE<br />
+              SIGNAL<br />
+              VS. BLOAT
+            </h3>
+            <p>
+              Stream DRM-free 16-bit &amp; 24-bit FLAC/ALAC via Internet Archive, live Radio Paradise
+              FLAC streams, JB Radio-2, or your own Navidrome / OpenSubsonic server — plus fast
+              VISIONOS Opus 48&nbsp;kHz extraction with 512&nbsp;KiB anti-throttle chunking.
+            </p>
+          </div>
+        </article>
+
+        <article class="pink-poster rivet-box">
+          <span class="rivet-b" aria-hidden="true"></span>
+          <div class="poster-top">
+            <span class="poster-index">~ 0.02</span>
+            <span class="poster-code">HARDWARE DSP</span>
+          </div>
+          <div class="poster-body">
+            <h3>
+              HEARTH<br />
+              BASS VS.<br />
+              FLAT EQ
+            </h3>
+            <p>
+              Real Android AudioEffect binding across 6 sculpted bands with 25 studio presets,
+              Hearth Bass low-shelf boost, Vocal Clarity presence, 3D spatializer, and gentle
+              -1.5&nbsp;dB per-band peak headroom so EQ hits hard without dimming volume.
+            </p>
+          </div>
+        </article>
+
+        <article class="pink-poster rivet-box">
+          <span class="rivet-b" aria-hidden="true"></span>
+          <div class="poster-top">
+            <span class="poster-index">~ 0.03</span>
+            <span class="poster-code">LOCAL-FIRST</span>
+          </div>
+          <div class="poster-body">
+            <h3>
+              OWNED<br />
+              LIBRARY<br />
+              VS. RENTED
+            </h3>
+            <p>
+              Embedded FLAC/MP3/M4A album artwork extraction, offline downloads saved to
+              <code>Music/Sine-Music</code>, word-synced Romaji &amp; translated lyrics, offline
+              QR playlist sharing, and portable JSON backups stored strictly on your device.
+            </p>
+          </div>
+        </article>
+      </div>
     </div>
-  </div>
-
-  <main>
-    <!-- ===================================================================== -->
-    <!-- 2. EDITORIAL HERO + INTERACTIVE ANDROID DEVICE SHOWCASE               -->
-    <!-- ===================================================================== -->
-    <section class="hero">
-      <canvas id="heroWaveCanvas" class="hero-wave-canvas" aria-hidden="true"></canvas>
-
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="hero-badge">
-            <span class="hero-badge-dot" aria-hidden="true"></span>
-            <span><strong>Sine v1.5.5</strong> · Build 56 · GNU GPL-3.0</span>
-          </div>
-
-          <h1 class="hero-title">
-            Pure audio for Android.<br />
-            <span class="hero-title-muted">Zero ads. Zero telemetry.</span>
-          </h1>
-
-          <p class="hero-subtitle">
-            An open-source music streaming client engineered for low-latency playback and acoustic fidelity. Direct YouTube Opus &amp; AAC stream extraction, a true 6-band Android hardware equalizer, synchronized word-by-word karaoke lyrics, and local JSON backups — with no account required.
-          </p>
-
-          <div class="hero-cta">
-            <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk" class="btn btn-accent btn-lg">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Download v1.5.5</span>
-              <span class="btn-meta">Universal APK</span>
-            </a>
-
-            <a href="https://github.com/taezeem14/Sine" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-lg">
-              <span>Inspect Source</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="7" y1="17" x2="17" y2="7" />
-                <polyline points="7 7 17 7 17 17" />
-              </svg>
-            </a>
-          </div>
-
-          <div class="hero-footnote">
-            <span>Android 8.0+ (ARM64 / ARMv7)</span>
-            <span>·</span>
-            <span>Signed via GitHub Actions CI/CD</span>
-            <span>·</span>
-            <a href="#install" style="color: var(--ink-secondary); text-decoration: underline; text-underline-offset: 3px;">Install via ADB</a>
-          </div>
-
-          <div class="spec-strip" aria-label="Technical Specifications">
-            <div>
-              <div class="spec-item-val">160 kbps</div>
-              <div class="spec-item-label">Opus / AAC direct ExoPlayer decode</div>
-            </div>
-            <div>
-              <div class="spec-item-val">6-Band</div>
-              <div class="spec-item-label">Log-frequency Android hardware DSP</div>
-            </div>
-            <div>
-              <div class="spec-item-val">120 FPS</div>
-              <div class="spec-item-label">Zero-blur shaders &amp; surgical rebuilds</div>
-            </div>
-            <div>
-              <div class="spec-item-val">0 Bytes</div>
-              <div class="spec-item-label">Analytics, ads, or account tracking</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Interactive Live Android Device Showcase -->
-        <div class="showcase-wrap">
-          <div class="phone-frame" aria-label="Interactive Sine v1.5.5 Android preview">
-            <div id="phoneScreen" class="phone-screen">
-              <div class="phone-aurora" aria-hidden="true">
-                <div class="aurora-orb aurora-orb-1"></div>
-                <div class="aurora-orb aurora-orb-2"></div>
-                <div class="aurora-orb aurora-orb-3"></div>
-              </div>
-              <div class="phone-scrim" aria-hidden="true"></div>
-
-              <div class="phone-statusbar">
-                <span>9:41</span>
-                <span class="phone-camera" aria-hidden="true"></span>
-                <span>5G · 98%</span>
-              </div>
-
-              <!-- VIEW 1: NOW PLAYING (Cover-Color Fluid Aurora + Peeking Vinyl) -->
-              <div id="view-player" class="phone-view is-active">
-                <div class="np-topbar">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2.2" stroke-linecap="round"><polyline points="6 9 12 15 18 9" /></svg>
-                  <div class="np-source">
-                    <div class="np-source-kicker">PLAYING FROM</div>
-                    <div class="np-source-name">SINE DISCOVERY</div>
-                  </div>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="rgba(255,255,255,0.75)"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
-                </div>
-
-                <div class="np-stage">
-                  <div id="npVinyl" class="np-vinyl" aria-hidden="true"></div>
-                  <div id="npCover" class="np-cover">
-                    <span class="np-cover-tag">OPUS · 48 kHz</span>
-                    <svg class="np-cover-art-graphic" viewBox="0 0 64 64" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="3.2" stroke-linecap="round">
-                      <path d="M8 32 C 16 12, 24 12, 32 32 C 40 52, 48 52, 56 32" />
-                      <circle cx="32" cy="32" r="4" fill="#ffffff" stroke="none" />
-                    </svg>
-                    <span id="npCoverCaption" class="np-cover-caption">BLUE + CYAN · QUANTIZED</span>
-                  </div>
-                </div>
-
-                <!-- Sample Cover Palette Switcher -->
-                <div class="palette-switcher" role="group" aria-label="Sample album cover palettes">
-                  <button type="button" class="palette-chip is-selected" data-palette="cobalt">
-                    <span class="palette-dot" style="background: #2979ff;"></span>Blue
-                  </button>
-                  <button type="button" class="palette-chip" data-palette="crimson">
-                    <span class="palette-dot" style="background: #dc2626;"></span>Crimson
-                  </button>
-                  <button type="button" class="palette-chip" data-palette="noir">
-                    <span class="palette-dot" style="background: #9ca3af;"></span>B&amp;W
-                  </button>
-                </div>
-
-                <div class="np-meta-row" style="margin-top: 14px;">
-                  <div>
-                    <div id="npTrackTitle" class="np-track-title">Midnight Telemetry</div>
-                    <div id="npTrackArtist" class="np-track-artist">Daft Signal · Opus 160 kbps</div>
-                  </div>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="#569dff"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
-                </div>
-
-                <div class="np-scrubber-track">
-                  <div id="npScrubFill" class="np-scrubber-fill"></div>
-                </div>
-                <div class="np-times">
-                  <span id="npElapsed">1:22</span>
-                  <span>3:38</span>
-                </div>
-
-                <div class="np-controls">
-                  <span class="np-icon-btn" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8" /><line x1="4" y1="20" x2="21" y2="3" /><polyline points="21 16 21 21 16 21" /><line x1="15" y1="15" x2="21" y2="21" /></svg>
-                  </span>
-                  <span class="np-icon-btn" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="5" width="2.5" height="14" rx="1" /><polygon points="19,5 8,12 19,19" /></svg>
-                  </span>
-                  <button id="npPlayBtn" type="button" class="np-play-btn" aria-label="Pause preview">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
-                  </button>
-                  <span class="np-icon-btn" aria-hidden="true">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,5 16,12 5,19" /><rect x="17.5" y="5" width="2.5" height="14" rx="1" /></svg>
-                  </span>
-                  <span class="np-icon-btn" aria-hidden="true">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9" /><path d="M3 11V9a4 4 0 0 1 4-4h14" /><polyline points="7 23 3 19 7 15" /><path d="M21 13v2a4 4 0 0 1-4 4H3" /></svg>
-                  </span>
-                </div>
-
-                <div class="np-pills">
-                  <span class="np-pill">Lyrics</span>
-                  <span class="np-pill is-lit">EQ · Active</span>
-                  <span class="np-pill">1.0x</span>
-                  <span class="np-pill">Queue</span>
-                </div>
-              </div>
-
-              <!-- VIEW 2: SYNCHRONIZED BETTERLYRICS KARAOKE -->
-              <div id="view-lyrics" class="phone-view">
-                <div class="np-topbar">
-                  <span style="font-family: var(--font-mono); font-size: 0.68rem; color: rgba(255,255,255,0.65);">BETTERLYRICS SYNC</span>
-                  <span class="np-pill is-lit">Word-Sync</span>
-                </div>
-                <div class="lyrics-card">
-                  <div class="lyrics-toolbar">
-                    <span class="lyrics-chip is-active">Karaoke</span>
-                    <span class="lyrics-chip">Translate</span>
-                    <span class="lyrics-chip">Romaji</span>
-                    <span class="lyrics-chip">Story Card (4)</span>
-                  </div>
-                  <div class="lyrics-lines">
-                    <div class="lyric-line">Signal climbing through the quiet dark</div>
-                    <div class="lyric-line is-active">
-                      <span id="karaokeWord" class="lyric-karaoke-word">Every harmonic crystal clear in air</span>
-                      <span class="lyric-sub">Word-level millisecond sweep · Tap any line to seek</span>
-                    </div>
-                    <div class="lyric-line">Zero noise between the kick and snare</div>
-                    <div class="lyric-line">Holding steady on the midnight arc</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- VIEW 3: CLASSIC MINIPLAYER & SWIPE-DOWN DISMISSAL -->
-              <div id="view-miniplayer" class="phone-view">
-                <div class="mini-demo-list">
-                  <div class="mini-demo-heading">Your Library</div>
-                  <div class="mini-demo-row">
-                    <div class="mini-demo-thumb" style="background: linear-gradient(135deg, #2979ff, #1e3a8a);"></div>
-                    <div class="mini-demo-meta">
-                      <strong>Liked Songs</strong>
-                      <span>148 tracks · Stored locally</span>
-                    </div>
-                  </div>
-                  <div class="mini-demo-row">
-                    <div class="mini-demo-thumb" style="background: linear-gradient(135deg, #0ea5e9, #0f172a);"></div>
-                    <div class="mini-demo-meta">
-                      <strong>Offline Downloads</strong>
-                      <span>/Sine-Music/ · Embedded ID3</span>
-                    </div>
-                  </div>
-                  <div class="mini-demo-row">
-                    <div class="mini-demo-thumb" style="background: linear-gradient(135deg, #475569, #111827);"></div>
-                    <div class="mini-demo-meta">
-                      <strong>Late Night Drive</strong>
-                      <span>32 tracks · JSON export ready</span>
-                    </div>
-                  </div>
-                  <button id="miniDismissTestBtn" type="button" class="btn btn-secondary btn-sm" style="margin-top: 8px; width: 100%; font-size: 0.72rem;">
-                    Simulate Swipe-Down Dismiss
-                  </button>
-                </div>
-
-                <div id="phoneMiniPlayer" class="phone-miniplayer">
-                  <div class="mini-pill-bar"></div>
-                  <div class="mini-body">
-                    <div class="mini-demo-thumb" style="width: 34px; height: 34px; background: linear-gradient(135deg, #1d4ed8, #0284c7);"></div>
-                    <div class="mini-demo-meta">
-                      <strong>Midnight Telemetry</strong>
-                      <span>Daft Signal</span>
-                    </div>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="#ffffff"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg>
-                  </div>
-                  <div class="mini-progress"><div class="mini-progress-bar"></div></div>
-                </div>
-
-                <div class="phone-nav-bar">
-                  <span>Home</span>
-                  <span>Search</span>
-                  <span class="is-current">Your Library</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="showcase-tabs" role="tablist" aria-label="Device preview screens">
-            <button type="button" class="showcase-tab is-active" role="tab" aria-selected="true" data-view="player">Now Playing</button>
-            <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-view="lyrics">Karaoke Lyrics</button>
-            <button type="button" class="showcase-tab" role="tab" aria-selected="false" data-view="miniplayer">MiniPlayer</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- 3. CORE ENGINEERING CAPABILITIES                                      -->
-    <!-- ===================================================================== -->
-    <section id="capabilities" class="section">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="section-eyebrow">Engine Capabilities</div>
-          <h2 class="section-title">Engineered for listeners who care about latency, fidelity, and control.</h2>
-          <p class="section-lead">
-            Every subsystem in Sine is built from first principles around native Android media pipelines — never wrapped webviews, never bloated ad SDKs.
-          </p>
-        </div>
-
-        <div class="features-grid reveal">
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></svg>
-            </div>
-            <h3 class="feature-title">Instant InnerTube Extraction</h3>
-            <p class="feature-desc">
-              Resolves direct YouTube Opus (160 kbps) and AAC (128 kbps) streams via NewPipe-inspired InnerTube clients with automatic zemer-cipher n-sig unthrottling and Piped proxy failover.
-            </p>
-            <div class="feature-spec">ANDROID_VR · IOS · PIPED FAILOVER</div>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" /><line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" /><line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" /><line x1="1" y1="14" x2="7" y2="14" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="17" y1="16" x2="23" y2="16" /></svg>
-            </div>
-            <h3 class="feature-title">True 6-Band Hardware DSP</h3>
-            <p class="feature-desc">
-              Touch-draggable Bezier equalizer mapped via log-frequency interpolation to Android's native AudioEffect Equalizer (priority 1000), persisting seamlessly across Bluetooth &amp; route switches.
-            </p>
-            <div class="feature-spec">25 OG PRESETS · LOG-FREQ MAPPING · ANTI-CLIP</div>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="3" /></svg>
-            </div>
-            <h3 class="feature-title">Perceptual Cover Aurora &amp; 120 FPS</h3>
-            <p class="feature-desc">
-              A 36-bucket circular hue quantizer reads center-cropped album pixels (honoring monochrome artwork faithfully) to drive C&infin; seamless fluid shaders and zero-blur GPU ambient halos.
-            </p>
-            <div class="feature-spec">36-BUCKET QUANTIZER · SWIPE-DOWN SHEET</div>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-            </div>
-            <h3 class="feature-title">BetterLyrics Karaoke &amp; Story Cards</h3>
-            <p class="feature-desc">
-              Millisecond-accurate word-sync karaoke, instant translation &amp; romaji toggle, tap-to-seek lines, and exportable 4-line Lyric Story Cards saved straight to your Android Gallery.
-            </p>
-            <div class="feature-spec">LRCLIB · BETTERLYRICS · 4-LINE STORY EXPORT</div>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>
-            </div>
-            <h3 class="feature-title">SponsorBlock, Stems &amp; Car Mode</h3>
-            <p class="feature-desc">
-              Skip non-music intros, sponsors, and outros automatically. Isolate Vocals or Karaoke backing tracks, control playback from a 4&times;2 home widget, or switch to high-contrast Driving Mode.
-            </p>
-            <div class="feature-spec">SPONSORBLOCK · AI STEMS · 4×2 WIDGET</div>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
-            </div>
-            <h3 class="feature-title">Sovereign Offline &amp; JSON Backups</h3>
-            <p class="feature-desc">
-              Download tracks with embedded ID3 tags and cover art to /Sine-Music/. Export or restore your entire library, individual playlists, and all 23 app settings as portable JSON files.
-            </p>
-            <div class="feature-spec">LOCAL STORAGE · UNIFIED JSON · PIN LOCK</div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- 4. INTERACTIVE 6-BAND HARDWARE EQUALIZER LAB                          -->
-    <!-- ===================================================================== -->
-    <section id="sound-engine" class="section">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="section-eyebrow">Interactive Hardware DSP Preview</div>
-          <h2 class="section-title">Drag the curve. Watch the hardware bands respond.</h2>
-          <p class="section-lead">
-            In v1.4.2, Sine maps its 6-band interactive spline directly onto your Android device's real hardware center frequencies using log-frequency interpolation — so every band, including 400 Hz, actively shapes your audio.
-          </p>
-        </div>
-
-        <div class="eq-lab reveal">
-          <div class="panel">
-            <div class="eq-top-bar">
-              <div class="eq-title-group">
-                <h3>6-Band Bezier Graphic Equalizer</h3>
-                <p>Drag any node vertically (-12 to +12 dB) · Double-click any node to zero</p>
-              </div>
-              <div class="eq-toggle-row">
-                <span id="eqStateLabel">Hardware DSP Active</span>
-                <button id="eqPowerSwitch" type="button" class="switch" role="switch" aria-checked="true" aria-label="Toggle Hardware Equalizer"></button>
-              </div>
-            </div>
-
-            <div class="eq-canvas-shell">
-              <canvas id="eqCanvas" class="eq-canvas" aria-label="Interactive 6-band equalizer graph"></canvas>
-              <div class="eq-freq-labels" aria-hidden="true">
-                <span>60 Hz</span>
-                <span>150 Hz</span>
-                <span>400 Hz</span>
-                <span>1 kHz</span>
-                <span>2.4 kHz</span>
-                <span>15 kHz</span>
-              </div>
-            </div>
-
-            <div class="eq-hw-readout">
-              <div class="eq-hw-header">
-                <span>Live 5-Band Android Hardware Output (Log-Freq Interpolated)</span>
-                <span>Priority 1000</span>
-              </div>
-              <div class="eq-hw-grid">
-                <div class="eq-hw-cell">
-                  <span class="eq-hw-freq">60 Hz</span>
-                  <span id="hwBand0" class="eq-hw-val">+8.3 dB</span>
-                </div>
-                <div class="eq-hw-cell">
-                  <span class="eq-hw-freq">230 Hz</span>
-                  <span id="hwBand1" class="eq-hw-val">+4.3 dB</span>
-                </div>
-                <div class="eq-hw-cell">
-                  <span class="eq-hw-freq">910 Hz</span>
-                  <span id="hwBand2" class="eq-hw-val">+0.2 dB</span>
-                </div>
-                <div class="eq-hw-cell">
-                  <span class="eq-hw-freq">3.6 kHz</span>
-                  <span id="hwBand3" class="eq-hw-val">+0.6 dB</span>
-                </div>
-                <div class="eq-hw-cell">
-                  <span class="eq-hw-freq">14 kHz</span>
-                  <span id="hwBand4" class="eq-hw-val">+1.0 dB</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel eq-sidebar">
-            <div>
-              <div class="section-eyebrow" style="margin-bottom: 12px;">OG Studio Presets (25 Built-In)</div>
-              <div class="preset-grid" role="group" aria-label="Equalizer Presets">
-                <button type="button" class="preset-btn" data-preset="Flat">Flat</button>
-                <button type="button" class="preset-btn is-active" data-preset="Bass Boost">Bass Boost</button>
-                <button type="button" class="preset-btn" data-preset="Vocal Booster">Vocal Booster</button>
-                <button type="button" class="preset-btn" data-preset="Electronic">Electronic</button>
-                <button type="button" class="preset-btn" data-preset="Rock">Rock</button>
-                <button type="button" class="preset-btn" data-preset="Acoustic">Acoustic</button>
-                <button type="button" class="preset-btn" data-preset="Jazz">Jazz</button>
-                <button type="button" class="preset-btn" data-preset="Late Night">Late Night</button>
-              </div>
-            </div>
-
-            <div class="slider-block">
-              <div class="slider-meta">
-                <span>Hearth Bass Boost</span>
-                <output id="bassBoostOutput" for="bassBoostSlider">25%</output>
-              </div>
-              <input id="bassBoostSlider" class="range-input" type="range" min="0" max="100" value="25" aria-label="Hearth Bass Boost percentage" />
-            </div>
-
-            <div class="telemetry-box">
-              <div class="telemetry-row">
-                <span>Active Profile</span>
-                <strong id="activePresetReadout">Bass Boost</strong>
-              </div>
-              <div class="telemetry-row">
-                <span>Preamp Headroom</span>
-                <strong id="headroomReadout">-1.46 dB (Anti-Clip)</strong>
-              </div>
-              <div class="telemetry-row">
-                <span>Audio Offload</span>
-                <strong>Disabled (DSP Safe)</strong>
-              </div>
-              <div class="telemetry-row">
-                <span>Session Retention</span>
-                <strong>Bluetooth &amp; Route Safe</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- 5. ARCHITECTURE PIPELINE & FACTUAL COMPARISON                         -->
-    <!-- ===================================================================== -->
-    <section id="architecture" class="section">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="section-eyebrow">System Architecture</div>
-          <h2 class="section-title">Transparent end-to-end audio pipeline.</h2>
-          <p class="section-lead">
-            Every track flows directly from stream resolution to Media3 ExoPlayer and Android's hardware audio mixer — zero cloud middlemen, zero tracking beacons.
-          </p>
-        </div>
-
-        <div class="pipeline-track reveal">
-          <div class="pipeline-step">
-            <div class="pipeline-index">01 / RESOLVE</div>
-            <h4>InnerTube + Cipher</h4>
-            <p>Queries direct audio manifests with remote zemer-cipher n-sig unthrottling and instant Piped fallback.</p>
-          </div>
-          <div class="pipeline-step">
-            <div class="pipeline-index">02 / DECODE</div>
-            <h4>Media3 ExoPlayer</h4>
-            <p>Hardware Opus/AAC decoding with AudioOffload disabled so native Android DSP filters stay active.</p>
-          </div>
-          <div class="pipeline-step">
-            <div class="pipeline-index">03 / SHAPE</div>
-            <h4>Hardware Equalizer</h4>
-            <p>Log-frequency 6-band curve bound at priority 1000 with transparent logarithmic headroom protection.</p>
-          </div>
-          <div class="pipeline-step">
-            <div class="pipeline-index">04 / RENDER</div>
-            <h4>120 FPS Flutter UI</h4>
-            <p>Surgical Provider selectors, isolated RepaintBoundaries, and zero-blur radial aurora shaders.</p>
-          </div>
-        </div>
-
-        <div class="compare-wrap reveal">
-          <table class="compare-table">
-            <thead>
-              <tr>
-                <th>Capability</th>
-                <th>Sine v1.5.5 (Open Source)</th>
-                <th>Typical Freemium Streaming Apps</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Ad Interruptions &amp; Sponsor Reads</td>
-                <td><span class="check-mark">&check;</span>None · Automatic SponsorBlock skip</td>
-                <td>Pre-roll &amp; mid-roll audio/video ads</td>
-              </tr>
-              <tr>
-                <td>Account &amp; Telemetry</td>
-                <td><span class="check-mark">&check;</span>Zero sign-in · Zero analytics SDKs</td>
-                <td>Mandatory account · Behavioral profiling</td>
-              </tr>
-              <tr>
-                <td>Background &amp; Lock-Screen Play</td>
-                <td><span class="check-mark">&check;</span>Included natively + 4&times;2 home widget</td>
-                <td>Locked behind monthly subscription</td>
-              </tr>
-              <tr>
-                <td>Hardware Equalizer &amp; Sound Shaping</td>
-                <td><span class="check-mark">&check;</span>6-band log-freq DSP + pitch &amp; speed</td>
-                <td>Basic presets or omitted on mobile</td>
-              </tr>
-              <tr>
-                <td>Offline Downloads &amp; Data Portability</td>
-                <td><span class="check-mark">&check;</span>Local /Sine-Music/ + full JSON export</td>
-                <td>Encrypted DRM cache · No export</td>
-              </tr>
-              <tr>
-                <td>License &amp; Auditability</td>
-                <td><span class="check-mark">&check;</span>GNU GPL-3.0 · Public CI/CD builds</td>
-                <td>Closed-source proprietary binaries</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- 6. RELEASE CHANGELOG                                                  -->
-    <!-- ===================================================================== -->
-    <section id="changelog" class="section">
-      <div class="container">
-        <div class="section-header reveal">
-          <div class="section-eyebrow">Release History</div>
-          <h2 class="section-title">Shipped openly via GitHub Actions CI/CD.</h2>
-          <p class="section-lead">
-            Every release runs automated unit &amp; widget test suites before compiling and signing the Android APK directly in the cloud.
-          </p>
-        </div>
-
-        <div class="changelog-list reveal">
-          <article class="changelog-item is-latest">
-            <div>
-              <div class="changelog-ver">v1.5.5</div>
-              <span class="changelog-tag">Latest Release</span>
-              <span class="changelog-build">Build 56</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Zero Compilation Spam, Live FLAC Radio Thumbnails, Full-Volume EQ &amp; Cross-Device UI Consistency</h4>
-              <ul>
-                <li>Expanded category compilation filtering to reject <code>Top 10</code>, <code>Top 20</code>, <code>Top 50</code>, <code>Top 100</code>, spelled-out countdowns, <code>Greatest Hits</code>, playlists, 30-min mixes, and mixtapes, and renamed <code>Global Top 50</code> to <code>Popular Hits</code>.</li>
-                <li>Hydrated Radio Paradise FLAC stations with live album covers from <code>api.radioparadise.com/api/now_playing</code>, replaced the shut-down Mother Earth Radio stream with JB Radio-2 (FLAC), improved Internet Archive cover selection with iTunes fallback, and added <code>User-Agent</code> headers to <code>SongArtwork</code>.</li>
-                <li>Fixed EQ dimming by computing true peak gain per frequency band instead of summing non-overlapping bass &amp; vocal boosts, capping preamp attenuation at a gentle −1.5 dB max (0.84x).</li>
-                <li>Clamped global <code>MediaQuery.textScaler</code> (0.90–1.15), standardized Material 3 density in <code>EmberTheme</code>, and constrained docked <code>MiniPlayer</code> width on tablets/foldables.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.5.4</div>
-              <span class="changelog-build">Build 55</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Background Recents Playback, Local Library Artwork, Lossless FLAC/ALAC Streaming &amp; Editorial UI Polish</h4>
-              <ul>
-                <li>Active playback now continues when swiping Sine away from Android Recents (while paused/idle sessions shut down cleanly), with a <code>Keep Playing When Closed from Recents</code> toggle in Settings.</li>
-                <li>Added native Android and pure-Dart embedded artwork extraction (FLAC, MP3 ID3v2, M4A/ALAC, MediaStore &amp; folder covers) via the unified <code>SongArtwork</code> widget across Device Library, Downloads, History, Mini Player, Now Playing, Notifications, and the 4x2 Home Widget.</li>
-                <li>Introduced Lossless FLAC &amp; ALAC streaming via Internet Archive's public catalog, 16-bit &amp; 24-bit/96kHz FLAC audiophile radio, self-hosted Navidrome / OpenSubsonic bit-perfect raw streaming, and direct lossless stream URLs with honest codec specs.</li>
-                <li>Refined UI copy and surfaces by removing fake codec badges, neon session banners, and AI-buzzword labels while keeping Pure Black <code>#000000</code>, accent colors, Romaji lyrics, and Walkman-grade DSP controls.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.5.3</div>
-              <span class="changelog-build">Build 54</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Precision Touch Isolation, Nested Scroll Hardening &amp; Widget Lifecycle Fixes</h4>
-              <ul>
-                <li>Migrated <code>SpotifyGraphEqualizer</code> to GestureArena <code>GestureDetector</code> handling, locked DSP/pitch/speed/crossfade/Car Mode sliders to <code>SliderInteraction.slideThumb</code>, and blocked unintended Mini Player &amp; Car Mode touch bleed-through.</li>
-                <li>Filtered vertical root scroll notifications across Home, Search, and Category sheets, unified <code>PlaylistDetailSheet</code> into a single <code>CustomScrollView</code> + <code>SliverReorderableList</code>, and fixed synchronized lyrics centering &amp; standalone song loading.</li>
-                <li>Committed playlist/download mutations synchronously before async I/O, added <code>TextControllerBuilder</code> safe dialog controller lifecycles, fixed scrubber/animation/overlay disposal, and resolved scanner, app-lock, and sheet layout overflows.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.5.2</div>
-              <span class="changelog-build">Build 53</span>
-            </div>
-            <div class="changelog-content">
-              <h4>True Playlist vs. Mix Classification, Overlay Notifications &amp; Real Trending English Hits</h4>
-              <ul>
-                <li>Added modern YouTube <code>lockupViewModel</code> and YouTube Music <code>musicResponsiveListItemRenderer</code> playlist parsing and strictly separated finite playlists (<code>PL...</code>, <code>OLAK5uy_...</code>, <code>RDCLAK5uy_...</code>) from endless YouTube Mixes (<code>RD...</code> / <code>UL...</code>).</li>
-                <li>Moved modal &amp; sheet notifications to root-Overlay <code>SineToast</code> above opened playlist screens and enforced <code>PlusJakartaSans</code> font loading on <code>SnackBarThemeData</code> and <code>DialogThemeData</code>.</li>
-                <li>Routed Home front-page feeds through official English YouTube Music charts with strict filtering rejecting remixes, AI-generated songs, and non-English uploads.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.5.1</div>
-              <span class="changelog-build">Build 52</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Metrolist + NewPipe VISIONOS Sound Engine, 512 KiB Anti-Throttle Chunking &amp; Restored Fonts</h4>
-              <ul>
-                <li>Replaced failing 403-limited <code>ANDROID</code>/<code>IOS</code>/<code>ANDROID_VR</code> Tier-0 extractors with concurrent <code>VISIONOS 0.1</code> (Metrolist + <code>visitorData</code>) &amp; <code>VISIONOS 1.04</code> (NewPipeExtractor) + <code>ANDROID_KIDS</code> fallback delivering 48 kHz OPUS (<code>itag 251</code>) &amp; AAC (<code>itag 140</code>) streams.</li>
-                <li>Added <code>GoogleVideoChunkedDataSource</code> (512 KiB bounded HTTP Range chunking matching Metrolist/InnerTune) in ExoPlayer + <code>DownloadService</code> so playback &amp; downloads bypass YouTube's ~28 KiB/s throttle at 300–550+ KiB/s.</li>
-                <li>Reverted app typography back to <code>v1.4.10</code> (<code>GoogleFonts</code> + <code>monospace</code>), isolated clean ExoPlayer CDN headers for <code>VISIONOS</code> streams, and hardened <code>MediaCodecAudioRenderer</code> + <code>PreSonicHeadroomAudioProcessor</code> frame alignment.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.5.0</div>
-              <span class="changelog-build">Build 51</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Instant Stream Pipeline, Zero-Clip Pitch/Slowed DSP &amp; Mix Differentiation</h4>
-              <ul>
-                <li>Accelerated song startup via keep-alive TLS warmup, sticky fastest-client + concurrent <code>ANDROID</code>/<code>IOS</code> InnerTube race, pure AAC/Opus audio ordering, and a <code>750ms</code> ExoPlayer buffer target.</li>
-                <li>Eliminated slowed &amp; pitch-shift distortion using Media3 <code>SonicAudioProcessor</code>, a pre-Sonic <code>PreSonicHeadroomAudioProcessor</code> (-3.1 dB headroom before WSOLA/PICOLA math), persistent semitone storage, and clean post-Sonic EQ headroom.</li>
-                <li>Bundled static <code>Sora</code>, <code>PlusJakartaSans</code>, and <code>SpaceGrotesk</code> fonts locally, clearly differentiated standard Playlists vs. Infinite YouTube Mixes, removed Home speaker overlays, strictly blocked 1-hour compilations &amp; Top-10 videos, and resolved Acapella/Karaoke &amp; crossfade bugs.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.10</div>
-              <span class="changelog-build">Build 50</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Newer Android (13–16) EQ Playback &amp; System Hardening</h4>
-              <ul>
-                <li>Fixed EQ preventing song playback on Android 13–16 AIDL Audio HALs: deferred eager effect activation until playback starts, protected all native <code>Equalizer</code> / <code>LoudnessEnhancer</code> / <code>BassBoost</code> / deprecated <code>Virtualizer</code> IPC calls, and added automatic <code>TYPE_RENDERER</code> DSP fallback recovery.</li>
-                <li>Bounded DSP parameter synchronization inside <code>SineAudioHandler</code> so slow binder queries never block track startup, while keeping non-disruptive hardware EQ binding on <code>STATE_READY</code>.</li>
-                <li>Fixed Android 12–16 widget cold-launch crashes, bounded widget artwork bitmap decoding, added Android 13+ <code>POST_NOTIFICATIONS</code> onboarding, filtered pending/trashed MediaStore entries with SD-card <code>VOLUME_NAME</code> URI resolution, and unified Android 15/16 edge-to-edge system bars.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.9</div>
-              <span class="changelog-build">Build 49</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Clean Background Shutdown &amp; Rock-Solid EQ Persistence</h4>
-              <ul>
-                <li>Fixed background service remaining active when closed from Recents: enabled <code>stopWithTask=&quot;true&quot;</code>, <code>androidStopForegroundOnPause: true</code>, and explicit <code>onTaskRemoved()</code> / <code>onNotificationDeleted()</code> teardown.</li>
-                <li>Fixed intermittent EQ dropouts by preventing empty-band parameter latching in <code>just_audio</code>, adding <code>hasControl()</code> integrity recovery, and registering Android <code>AudioDeviceCallback</code> route re-arming for Bluetooth/headphone switches.</li>
-                <li>Flushed EQ, Hearth Bass, and Vocal Clarity state immediately on release/backgrounding and kept Equalizer curves live-synchronized across sheets.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.8</div>
-              <span class="changelog-build">Build 48</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Studio-Grade Hearth Bass, Crystal Vocals &amp; Live Hardware DSP</h4>
-              <ul>
-                <li>Wired native Android hardware <code>BassBoost</code> (&lt; 110 Hz sub-bass shelf) and <code>Virtualizer</code> (3D soundstage) stages per <code>audioSessionId</code> directly inside Sine's vendored <code>just_audio</code> bridge.</li>
-                <li>Fixed legacy Hearth Bass from bleeding +4.5 dB at 230 Hz into vocals; Hearth Bass now lifts sub-bass punch cleanly while carving ~280 Hz vocal mud.</li>
-                <li>Added dedicated <strong>Vocal Clarity &amp; Presence</strong> control (290 Hz mud carve, 1 kHz body, 2.85 kHz presence + air), wired live Harmonic Bass Exciter &amp; 3D Soundstage DSP shaping, 1-tap Mastering Profiles, and a real-time composite <strong>Live DSP Output</strong> EQ curve overlay.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.7</div>
-              <span class="changelog-build">Build 47</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Classic Sine Song Fetch &amp; Audio Config Restoration + All v1.4.6 Fixes</h4>
-              <ul>
-                <li>Reverted the Metrolist Tier-0 song fetch override and restored Sine's proven multi-client YoutubeExplode extraction cascade (progressive itag 18 MP4 &rarr; AAC itag 140 &rarr; Opus itag 251) with full n-sig unthrottling and Piped/Invidious failover for rock-solid playback.</li>
-                <li>Restored classic Sine audio handler settings (1200ms initial playback buffer, 2000ms rebuffer duration, synchronous DSP restore before play, and concurrent microtask SponsorBlock lookup).</li>
-                <li>Retained all v1.4.6 unified UI/theme consistency, Pitch Black OLED mode, Flutter 3.47.9 Material tile fixes, Android 10+ Scoped Storage publishing, AppLock transient flow protection, and race-condition guards.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.6</div>
-              <span class="changelog-build">Build 46</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Unified Theme Consistency, Metrolist Sub-Second Playback &amp; Scoped Storage Hardening</h4>
-              <ul>
-                <li>Unified every screen, AlertDialog, bottom sheet, switch, floating SnackBar, button contrast (EmberColors.onAccent), and custom painter under one reactive theme and Pitch Black OLED / Obsidian Dark mode while preserving Sine's classic v1.4.3 aesthetic and OG MiniPlayer.</li>
-                <li>Implemented Metrolist-style persistent HTTP keep-alive connection pooling and Tier 0 direct InnerTube extraction prioritizing Opus/AAC audio-only streams with 400ms ExoPlayer buffering and non-blocking DSP apply.</li>
-                <li>Fixed Android 10–15 Scoped Storage publishing without cold-start MANAGE_EXTERNAL_STORAGE prompts, hardened AppLock against OS file pickers and brief background switches, deduplicated local audio scans, decoded HTML entities on external imports, and eliminated category/search race conditions.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.5</div>
-              <span class="changelog-build">Build 45</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Original OG MiniPlayer + Swipes, NewPipe Infinite Pagination, SAF JSON &amp; MediaStore Audio</h4>
-              <ul>
-                <li>Reverted to Sine's clean v1.4.3 aesthetic and restored the original pre-color-coded OG MiniPlayer (surfaceContainerLow + untinted VinylDisc) upgraded with 120 FPS swipe gestures.</li>
-                <li>Implemented NewPipe-style infinite pagination across Search, Home Genre Pills, Browse Categories, YouTube Playlists, and sliding-window YouTube Mixes.</li>
-                <li>Added native Android SAF Save-As, File Picker, and Share Sheet for Playlist/Backup/NewPipe JSON export &amp; import, plus MediaStore ContentResolver local audio indexing.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.3</div>
-              <span class="changelog-build">Build 43</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Classic MiniPlayer Restoration &amp; App-Wide Legacy UI Overhaul</h4>
-              <ul>
-                <li>Restored Sine's classic signature MiniPlayer featuring rotating VinylDisc album art, 2.5px top progress indicator, animated heart favorite, circular glowing play/pause, and responsive skip controls.</li>
-                <li>Overhauled PulsePipe Home Tab with per-tile surgical selectors (_HomeTrackTile) for silky 120 FPS scrolling and zero unused variable overhead.</li>
-                <li>Modernized CategoryDetailSheet, AppLockScreen, TrackMetadataSheet, and DiagnosticsLogScreen with dynamic theme primary accent colors and native OLED pitch-black styling.</li>
-                <li>Upgraded TrackMetadataSheet to offline CachedNetworkImage rendering and hardened modal dismissals against async gaps.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.2</div>
-              <span class="changelog-build">Build 42</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Hardware Equalizer Overhaul, Vivid Fluid Aurora &amp; Zero-Lag UI</h4>
-              <ul>
-                <li>Fixed 7 deep Equalizer pipeline issues: isolated pointerDown double-tap from drag, replaced blocking play() awaits, added log-frequency 6&rarr;5 hardware interpolation (restoring 400 Hz), and hardened native AudioPlayer.java with priority 1000 &amp; live session state retention.</li>
-                <li>Restored clearly visible 4-wave cover-color fluid aurora with C&infin; seamless integer-harmonic loops and replaced per-frame Gaussian BoxShadows in AmbientGlow with zero-blur GPU RadialGradient shaders.</li>
-                <li>Added buttery bottom-up player expansion with interactive swipe-down-to-minimize on NowPlayingScreen while preserving Sine's clean signature MiniPlayer surface.</li>
-                <li>Eliminated Settings jank via cached GoogleFonts TextThemes, lazy ListView.builder, surgical selectors, and app-wide bug fixes across Track Options, Queue, Lyrics, Library, and Car Mode.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.1</div>
-              <span class="changelog-build">Build 41</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Perceptual Album Cover Quantizer &amp; Swipe-Down MiniPlayer</h4>
-              <ul>
-                <li>Introduced 36-bucket circular hue quantization on center-cropped 32&times;32 bitmaps with YouTube letterbox rejection and authentic monochrome B&amp;W detection.</li>
-                <li>Added tactile vertical swipe-down MiniPlayer dismissal with zero snap-back bounce and synchronous playback teardown.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="changelog-item">
-            <div>
-              <div class="changelog-ver">v1.4.0</div>
-              <span class="changelog-build">Build 40</span>
-            </div>
-            <div class="changelog-content">
-              <h4>Unified 23-Setting JSON Backup &amp; 4-Tier Storage Engine</h4>
-              <ul>
-                <li>Fixed EQ map JSON serialization and built unified library, playlist, and 23-setting JSON backup &amp; live restore across resilient Android storage paths.</li>
-                <li>Introduced surgical context.select rebuild boundaries across core playback tabs and controls.</li>
-              </ul>
-            </div>
-          </article>
-        </div>
-
-        <div style="margin-top: 24px;">
-          <a href="https://github.com/taezeem14/Sine/releases" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">
-            <span>Browse all releases on GitHub</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7" /><polyline points="7 7 17 7 17 17" /></svg>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- 7. INSTALLATION & INDEPENDENT SUPPORT                                 -->
-    <!-- ===================================================================== -->
-    <section id="install" class="section">
-      <div class="container">
-        <div class="install-grid reveal">
-          <div class="panel">
-            <div class="section-eyebrow">Install on Android</div>
-            <h3 class="section-title" style="font-size: 1.55rem;">Ready in under 30 seconds.</h3>
-            <p class="section-lead" style="margin-top: 8px; font-size: 0.92rem;">
-              Sine is distributed directly as a signed universal Android APK from GitHub Releases — no Play Store account required.
-            </p>
-
-            <div class="steps-list">
-              <div class="step-row">
-                <span class="step-num">1</span>
-                <div>
-                  <strong>Download the signed release APK</strong>
-                  <p>Grab <code>Sine-v1.5.5.apk</code> directly from the latest verified GitHub Release.</p>
-                </div>
-              </div>
-              <div class="step-row">
-                <span class="step-num">2</span>
-                <div>
-                  <strong>Install on Android 8.0 or newer</strong>
-                  <p>Open the APK in your file manager and allow "Install unknown apps" for your browser if prompted.</p>
-                </div>
-              </div>
-              <div class="step-row">
-                <span class="step-num">3</span>
-                <div>
-                  <strong>Or deploy directly via ADB</strong>
-                  <p>Updating an existing Sine install preserves your playlists, favorites, downloads, and EQ settings.</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="code-bar">
-              <div><span class="code-prompt">$</span><code>adb install -r Sine-v1.5.5.apk</code></div>
-              <button type="button" class="btn btn-secondary btn-sm" data-copy="adb install -r Sine-v1.5.5.apk" data-copy-label="ADB command copied">Copy</button>
-            </div>
-
-            <div style="margin-top: 20px; display: flex; flex-wrap: wrap; gap: 10px;">
-              <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk" class="btn btn-primary">
-                Download Sine-v1.5.5.apk
-              </a>
-              <a href="https://github.com/taezeem14/Sine/issues" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">
-                Report an Issue
-              </a>
-            </div>
-          </div>
-
-          <div id="support" class="panel support-card">
-            <div>
-              <div class="section-eyebrow">Independent Development</div>
-              <h3 class="section-title" style="font-size: 1.55rem;">Free forever. Built independently.</h3>
-              <p class="section-lead" style="margin-top: 10px; font-size: 0.92rem;">
-                Sine is architected and maintained independently by <strong style="color: var(--ink-primary);">Muhammad Taezeem Tariq</strong> (<a href="https://github.com/taezeem14" target="_blank" rel="noopener noreferrer" style="color: var(--accent-hi);">@taezeem14</a>) with zero ads, zero venture investors, and zero paywalls.
-              </p>
-              <p class="section-lead" style="margin-top: 10px; font-size: 0.9rem;">
-                If Sine has replaced a paid subscription for you, starring the repository or contributing via UPI helps keep builds and stream extractors maintained.
-              </p>
-            </div>
-
-            <div style="display: grid; gap: 12px;">
-              <div class="upi-box">
-                <div>
-                  <div class="upi-label">Direct UPI Support (India)</div>
-                  <div class="upi-id">7006616470@fam</div>
-                </div>
-                <button type="button" class="btn btn-secondary btn-sm" data-copy="7006616470@fam" data-copy-label="UPI ID copied: 7006616470@fam">Copy UPI</button>
-              </div>
-
-              <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-                <a href="upi://pay?pa=7006616470@fam&pn=Muhammad%20Taezeem%20Tariq&cu=INR&tn=Support%20Sine%20Music%20App" class="btn btn-accent btn-sm" style="flex: 1;">
-                  Open UPI App
-                </a>
-                <a href="https://github.com/taezeem14/Sine" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="flex: 1;">
-                  Star on GitHub
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Open-Source GPL-3.0 Attribution Strip -->
-        <div class="attributions reveal">
-          <span>Open-source GPL-3.0 credits &amp; upstream ecosystems:</span>
-          <div class="attribution-links">
-            <a href="https://github.com/AudileTeam/Audile" target="_blank" rel="noopener noreferrer">Audile</a>
-            <a href="https://github.com/ZemerTeam/zemer-cipher" target="_blank" rel="noopener noreferrer">zemer-cipher</a>
-            <a href="https://github.com/boidushya/better-lyrics" target="_blank" rel="noopener noreferrer">BetterLyrics</a>
-            <a href="https://github.com/MetrolistGroup/Metrolist" target="_blank" rel="noopener noreferrer">Metrolist</a>
-            <a href="https://github.com/TeamNewPipe/NewPipeExtractor" target="_blank" rel="noopener noreferrer">NewPipeExtractor</a>
-            <a href="https://github.com/z-huang/InnerTune" target="_blank" rel="noopener noreferrer">InnerTune</a>
-            <a href="https://github.com/OuterTune/OuterTune" target="_blank" rel="noopener noreferrer">OuterTune</a>
-            <a href="https://github.com/anandnet/Harmony-Music" target="_blank" rel="noopener noreferrer">Harmony-Music</a>
-            <a href="https://github.com/maxrave-dev/SimpMusic" target="_blank" rel="noopener noreferrer">SimpMusic</a>
-            <a href="https://github.com/LuanRT/YouTube.js" target="_blank" rel="noopener noreferrer">YouTube.js</a>
-            <a href="https://github.com/pear-devs/pear-desktop" target="_blank" rel="noopener noreferrer">pear-desktop</a>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
+  </section>
 
   <!-- ======================================================================= -->
-  <!-- 8. ARCHITECTURAL FOOTER                                                 -->
+  <!-- BAND 3: A MARK WITH WEIGHT — VINYL STRIP + SYSTEM CHARACTERISTICS       -->
   <!-- ======================================================================= -->
-  <footer class="footer">
-    <div class="container footer-inner">
-      <div>
-        <div class="brand">
-          <img src="assets/icon/sine_logo.png" alt="Sine logo" class="brand-icon" width="28" height="28" />
-          <span class="brand-name">Sine</span>
-          <span class="version-pill">v1.5.5 · Build 56</span>
-        </div>
-        <p class="footer-meta">
-          Crafted by Muhammad Taezeem Tariq (@taezeem14) · Released under the GNU General Public License v3.0.
+  <section class="mark-band" id="mark">
+    <div class="band-inner">
+      <div class="mark-header reveal">
+        <h2 class="mark-title">
+          A MARK WITH<br />
+          WEIGHT.
+        </h2>
+        <p class="mark-meta-copy">
+          Designed around pure OLED black (<code>#000000</code>), customizable accent themes,
+          and physical hardware controls — stripped of fake badges and bloated AI jargon.
+          Every surface exists to serve playback.
         </p>
       </div>
 
-      <div class="footer-links">
-        <a href="https://github.com/taezeem14/Sine" target="_blank" rel="noopener noreferrer">Source Code</a>
-        <a href="https://github.com/taezeem14/Sine/releases" target="_blank" rel="noopener noreferrer">Releases</a>
-        <a href="https://github.com/taezeem14/Sine/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0 License</a>
-        <a href="https://github.com/taezeem14/Sine/issues" target="_blank" rel="noopener noreferrer">Issues</a>
-        <a href="sitemap.xml">Sitemap</a>
+      <div class="mark-split reveal">
+        <!-- Left 60%: Distressed Vinyl Strip + 3 Copyable Color Swatch Pills -->
+        <div class="mark-left">
+          <div class="vinyl-frame">
+            <img src="site/assets/vinyl-strip.jpg" alt="Distressed black and hot-pink vinyl records collage representing Sine's tactile audio aesthetic" class="vinyl-img" />
+            <div class="vinyl-stamp" aria-hidden="true">
+              <span>SINE</span>
+            </div>
+          </div>
+
+          <div class="swatch-row" role="group" aria-label="Brand color palette swatches">
+            <button type="button" class="swatch-pill swatch-black" data-copy="#080808" data-copy-label="Copied #080808">
+              <span>#080808</span>
+            </button>
+            <button type="button" class="swatch-pill swatch-pink" data-copy="#FF4D88" data-copy-label="Copied #FF4D88">
+              <span>#FF4D88</span>
+            </button>
+            <button type="button" class="swatch-pill swatch-white" data-copy="#F2EFEA" data-copy-label="Copied #F2EFEA">
+              <span>#F2EFEA</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right 40%: Solid Hot-Pink System Characteristics Panel -->
+        <aside class="characteristics-panel rivet-box">
+          <span class="rivet-b" aria-hidden="true"></span>
+          <h3 class="char-title">
+            SYSTEM<br />
+            CHARACTERISTICS
+          </h3>
+
+          <div class="char-list">
+            <div class="char-row">
+              <div class="char-key">
+                <span class="char-dot" aria-hidden="true"></span>
+                <span>RAW</span>
+              </div>
+              <div class="char-val">
+                Direct audio extraction &amp; raw bit-perfect FLAC/ALAC streams with zero ads or sign-in walls.
+              </div>
+            </div>
+
+            <div class="char-row">
+              <div class="char-key">
+                <span class="char-dot" aria-hidden="true"></span>
+                <span>PERSISTENT</span>
+              </div>
+              <div class="char-val">
+                Survives Android Recents swipe when playing, keeps DSP locked across tracks, scales cleanly on every screen.
+              </div>
+            </div>
+
+            <div class="char-row">
+              <div class="char-key">
+                <span class="char-dot" aria-hidden="true"></span>
+                <span>OPEN</span>
+              </div>
+              <div class="char-val">
+                100% auditable GNU GPL-3.0 Flutter &amp; Kotlin codebase built by Muhammad Taezeem Tariq.
+              </div>
+            </div>
+          </div>
+        </aside>
       </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- BAND 4: DISTORTION WITH DISCIPLINE — TORN PINK RIFT & 4 CALLOUT NODES   -->
+  <!-- ======================================================================= -->
+  <section class="discipline-band" id="discipline">
+    <div class="band-inner discipline-header reveal">
+      <h2 class="discipline-title">
+        PRECISION<br />
+        WITH POWER
+      </h2>
+      <p class="discipline-subcopy">
+        Four engineered audio layers running beneath the noise — keeping every stream fast,
+        loud, clean, and locked to your device without draining battery or hijacking your data.
+      </p>
+    </div>
+
+    <div class="rift-stage reveal">
+      <img src="site/assets/pink-rift.png" alt="" class="rift-img" aria-hidden="true" />
+
+      <!-- SVG leader lines connecting the 4 callout cards to widely spaced anchor nodes along the diagonal pink rift -->
+      <svg class="rift-lines" viewBox="0 0 1440 620" preserveAspectRatio="none" aria-hidden="true">
+        <polyline points="355,145 430,145 504,282" fill="none" stroke="#FF4D88" stroke-width="1.35" stroke-opacity="0.88" />
+        <polyline points="1085,195 1030,195 994,358" fill="none" stroke="#FF4D88" stroke-width="1.35" stroke-opacity="0.88" />
+        <polyline points="405,495 520,495 628,318" fill="none" stroke="#FF4D88" stroke-width="1.35" stroke-opacity="0.88" />
+        <polyline points="1015,475 900,475 820,342" fill="none" stroke="#FF4D88" stroke-width="1.35" stroke-opacity="0.88" />
+      </svg>
+
+      <!-- Black square anchor nodes positioned right on the pink diagonal slash -->
+      <span class="rift-node node-1" aria-hidden="true"></span>
+      <span class="rift-node node-2" aria-hidden="true"></span>
+      <span class="rift-node node-3" aria-hidden="true"></span>
+      <span class="rift-node node-4" aria-hidden="true"></span>
+
+      <div class="rift-cards-grid">
+        <article class="rift-card card-tl rivet-box">
+          <span class="rivet-b" aria-hidden="true"></span>
+          <span class="rift-card-idx">NODE 01 // DSP</span>
+          <h3>PLAY IT LOUD</h3>
+          <p>
+            Hardware 6-band EQ with Hearth Bass, Vocal Clarity, Harmonic Exciter, and true
+            per-band peak headroom capped at -1.5&nbsp;dB max so newer Android HALs stay punchy.
+          </p>
+        </article>
+
+        <article class="rift-card card-tr rivet-box">
+          <span class="rivet-b" aria-hidden="true"></span>
+          <span class="rift-card-idx">NODE 02 // SOURCE</span>
+          <h3>BREAK THE STREAM</h3>
+          <p>
+            Concurrent VISIONOS Opus 48&nbsp;kHz + AAC extraction, 512&nbsp;KiB HTTP Range anti-throttle
+            chunking, Internet Archive lossless catalog, JB Radio-2 FLAC, and Navidrome support.
+          </p>
+        </article>
+
+        <article class="rift-card card-bl rivet-box">
+          <span class="rivet-b" aria-hidden="true"></span>
+          <span class="rift-card-idx">NODE 03 // LIBRARY</span>
+          <h3>CONTROL THE CHAIN</h3>
+          <p>
+            Pure-Dart &amp; Android native cover extraction for local FLAC, MP3 ID3v2, and M4A/ALAC
+            files, unified across Device Library, Mini Player, Notifications, and the 4×2 Home Widget.
+          </p>
+        </article>
+
+        <article class="rift-card card-br rivet-box">
+          <span class="rivet-b" aria-hidden="true"></span>
+          <span class="rift-card-idx">NODE 04 // PLAYBACK</span>
+          <h3>LET SOUND BREATHE</h3>
+          <p>
+            Zero compilation/Top-10 junk in categories, word-synced Romaji &amp; translated lyrics,
+            background Recents survival, gapless queue, SponsorBlock skipping, and cross-device scaling.
+          </p>
+        </article>
+      </div>
+    </div>
+
+    <!-- Subtle Brutalist Action Strip right below the rift -->
+    <div class="discipline-actions reveal">
+      <button type="button" class="outline-chip" data-open-modal="modal-eq">
+        <span>OPEN LIVE 6-BAND EQ PREVIEW →</span>
+      </button>
+      <button type="button" class="outline-chip" data-open-modal="modal-changelog">
+        <span>READ v1.5.5 CHANGELOG →</span>
+      </button>
+      <button type="button" class="outline-chip" data-open-modal="modal-install">
+        <span>ADB INSTALL GUIDE →</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- BAND 5: FULL-BLEED HOT-PINK STAGE FINALE ("STEP INTO THE SOUND.")       -->
+  <!-- ======================================================================= -->
+  <section class="finale-band" id="install">
+    <div class="finale-bg" aria-hidden="true">
+      <img src="site/assets/stage-finale.jpg" alt="" class="finale-img" />
+      <div class="finale-ghost-type">SINE</div>
+      <div class="finale-scrim"></div>
+    </div>
+
+    <div class="finale-content reveal">
+      <h2 class="finale-title">STEP INTO THE SOUND.</h2>
+      <p class="finale-subcopy">
+        Sine <strong>v1.5.5</strong> · Build <strong>56</strong> · Universal Android APK (82.51&nbsp;MB) ·
+        Open source under GNU GPL-3.0.<br />
+        No ads. No account walls. No background trackers.
+      </p>
+
+      <div class="finale-cta-row">
+        <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk" class="tag-btn tag-btn-primary">
+          <span>[ ↓ DOWNLOAD SINE-V1.5.5.APK ]</span>
+        </a>
+      </div>
+
+      <div class="finale-sublinks">
+        <button type="button" class="finale-micro" data-copy="adb install -r Sine-v1.5.5.apk" data-copy-label="ADB command copied">
+          COPY: adb install -r Sine-v1.5.5.apk
+        </button>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="finale-micro" data-open-modal="modal-changelog">
+          CHANGELOG
+        </button>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/taezeem14/Sine/releases/latest" target="_blank" rel="noopener" class="finale-micro">
+          GITHUB RELEASES
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================= -->
+  <!-- BAND 6: BRUTALIST FOOTER + COLOSSAL EDGE-TO-EDGE SINE WORDMARK          -->
+  <!-- ======================================================================= -->
+  <footer class="footer-band">
+    <div class="footer-meta-row">
+      <div class="footer-col-left">
+        <span>MUHAMMAD TAEZEEM TARIQ</span>
+        <span>OPEN SOURCE · GNU GPL-3.0</span>
+      </div>
+
+      <nav class="footer-nav" aria-label="Footer Navigation">
+        <a href="#manifesto">MANIFESTO</a>
+        <a href="#capabilities">FEATURES</a>
+        <a href="#mark">IDENTITY</a>
+        <a href="#discipline">ENGINE</a>
+        <button type="button" data-open-modal="modal-changelog">CHANGELOG</button>
+        <button type="button" data-open-modal="modal-install">INSTALL</button>
+        <a href="https://github.com/taezeem14/Sine" target="_blank" rel="noopener">GITHUB</a>
+      </nav>
+
+      <div class="footer-col-right">
+        <span>SINE MUSIC CLIENT</span>
+        <span>ANDROID 8.0+ · LOCAL-FIRST</span>
+      </div>
+    </div>
+
+    <div class="footer-wordmark-wrap" aria-hidden="true">
+      <div class="footer-wordmark">SINE</div>
+    </div>
+
+    <div class="footer-bottom-bar">
+      <span>SINE v1.5.5 · BUILD 56 · RELEASED 2026</span>
+      <span>CREDITS: NEWPIPE · METROLIST · BETTERLYRICS · LRCLIB · OPENSUBSONIC</span>
+      <span>ZERO ADS · ZERO TELEMETRY</span>
     </div>
   </footer>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- ======================================================================= -->
+  <!-- INTERACTIVE BRUTALIST DRAWER MODALS (CHANGELOG · ADB INSTALL · 6-B EQ)  -->
+  <!-- ======================================================================= -->
 
-  <script src="site/app.js" defer></script>
+  <!-- Modal 1: Changelog -->
+  <div class="brutal-modal" id="modal-changelog" role="dialog" aria-modal="true" aria-labelledby="modal-changelog-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-panel rivet-box">
+      <span class="rivet-b" aria-hidden="true"></span>
+      <div class="modal-head">
+        <div>
+          <span class="modal-eyebrow">RELEASE ARCHIVE // GIT TAGS</span>
+          <h3 id="modal-changelog-title">CHANGELOG</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="modal-body changelog-entries">
+        <article class="cl-entry is-latest">
+          <div class="cl-ver-row">
+            <span class="cl-ver">v1.5.5</span>
+            <span class="cl-tag">LATEST</span>
+            <span class="cl-build">BUILD 56</span>
+          </div>
+          <h4>Zero Compilations, Live FLAC Radio Covers, Full-Volume EQ &amp; Cross-Device UI</h4>
+          <ul>
+            <li>Blocked <code>Top 10</code>, <code>Top 20</code>, <code>Top 50</code>, <code>Top 100</code>, spelled-out countdowns, playlists, mixes, and mixtapes from categories; renamed <code>Global Top 50</code> to <code>Popular Hits</code>.</li>
+            <li>Replaced shut-down Mother Earth Radio with global <strong>JB Radio-2 (FLAC)</strong>, hydrated live Radio Paradise covers from <code>api.radioparadise.com/api/now_playing</code>, added iTunes artwork fallback for Archive items, and added HTTP <code>User-Agent</code> headers to <code>SongArtwork</code>.</li>
+            <li>Fixed EQ volume dimming by measuring true peak gain per frequency band instead of summing separate bass &amp; vocal boosts, capping headroom attenuation at a gentle <strong>-1.5 dB max (0.84×)</strong>.</li>
+            <li>Clamped global <code>MediaQuery.textScaler</code> (0.90–1.15), locked Material 3 <code>VisualDensity.standard</code>, and constrained docked <code>MiniPlayer</code> width on tablets/foldables.</li>
+          </ul>
+        </article>
+
+        <article class="cl-entry">
+          <div class="cl-ver-row">
+            <span class="cl-ver">v1.5.4</span>
+            <span class="cl-build">BUILD 55</span>
+          </div>
+          <h4>Background Recents Playback, Local Artwork, Lossless FLAC/ALAC &amp; Editorial Polish</h4>
+          <ul>
+            <li>Active playback survives swiping Sine away from Android Recents (while paused/idle sessions shut down cleanly), with a Settings toggle.</li>
+            <li>Added native Android &amp; pure-Dart embedded cover extraction (FLAC, MP3 ID3v2, M4A/ALAC, MediaStore &amp; folder art) across Device Library, Mini Player, Now Playing, Notifications, and the 4×2 Widget.</li>
+            <li>Introduced Lossless FLAC &amp; ALAC streaming via Internet Archive, public FLAC radio, OpenSubsonic/Navidrome raw streams, and direct URLs.</li>
+          </ul>
+        </article>
+
+        <article class="cl-entry">
+          <div class="cl-ver-row">
+            <span class="cl-ver">v1.5.3</span>
+            <span class="cl-build">BUILD 54</span>
+          </div>
+          <h4>Touch Isolation, Nested Scroll Hardening &amp; Safe Lifecycles</h4>
+          <ul>
+            <li>Migrated <code>SpotifyGraphEqualizer</code> to GestureArena-aware handling, locked sliders to <code>SliderInteraction.slideThumb</code>, unified <code>PlaylistDetailSheet</code> scrolling, and fixed dialog controller disposal.</li>
+          </ul>
+        </article>
+
+        <article class="cl-entry">
+          <div class="cl-ver-row">
+            <span class="cl-ver">v1.5.2</span>
+            <span class="cl-build">BUILD 53</span>
+          </div>
+          <h4>Playlist vs. Infinite Mix Separation, Top-Layer Toasts &amp; Real Trending English</h4>
+          <ul>
+            <li>Separated finite YouTube playlists from endless <code>RD*</code> Mixes, lifted notifications above open sheets via root-Overlay <code>SineToast</code>, and filtered Home strictly to genuine trending English tracks.</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="modal-foot">
+        <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk" class="tag-btn tag-btn-primary">
+          <span>[ ↓ DOWNLOAD SINE-V1.5.5.APK ]</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Install / ADB -->
+  <div class="brutal-modal" id="modal-install" role="dialog" aria-modal="true" aria-labelledby="modal-install-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-panel rivet-box">
+      <span class="rivet-b" aria-hidden="true"></span>
+      <div class="modal-head">
+        <div>
+          <span class="modal-eyebrow">DEPLOYMENT // ANDROID 8.0+</span>
+          <h3 id="modal-install-title">INSTALL SINE</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="modal-body install-steps">
+        <div class="install-step">
+          <span class="step-num">01</span>
+          <div>
+            <h4>Download the Universal APK</h4>
+            <p>Grab <code>Sine-v1.5.5.apk</code> (Build 56 · 82.51&nbsp;MB · signed in GitHub Actions CI).</p>
+          </div>
+        </div>
+        <div class="install-step">
+          <span class="step-num">02</span>
+          <div>
+            <h4>Install via Android or ADB</h4>
+            <p>Tap the APK on-device (allow Unknown Apps once) or push cleanly over USB without wiping playlists or EQ presets:</p>
+            <div class="code-strip">
+              <code>adb install -r Sine-v1.5.5.apk</code>
+              <button type="button" class="copy-mini" data-copy="adb install -r Sine-v1.5.5.apk" data-copy-label="ADB command copied">COPY</button>
+            </div>
+          </div>
+        </div>
+        <div class="install-step">
+          <span class="step-num">03</span>
+          <div>
+            <h4>Optional: Connect Lossless Server</h4>
+            <p>Internet Archive &amp; FLAC radio work out of the box in <code>Search → Lossless</code>. Add a self-hosted Navidrome / OpenSubsonic server in Settings for raw bit-perfect streaming.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <a href="https://github.com/taezeem14/Sine/releases/latest/download/Sine-v1.5.5.apk" class="tag-btn tag-btn-primary">
+          <span>[ ↓ DOWNLOAD SINE-V1.5.5.APK ]</span>
+        </a>
+        <a href="https://github.com/taezeem14/Sine/releases/latest" target="_blank" rel="noopener" class="tag-btn tag-btn-secondary">
+          <span>[ RELEASE PAGE ]</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Interactive 6-Band Brutalist EQ Preview -->
+  <div class="brutal-modal" id="modal-eq" role="dialog" aria-modal="true" aria-labelledby="modal-eq-title" hidden>
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-panel rivet-box">
+      <span class="rivet-b" aria-hidden="true"></span>
+      <div class="modal-head">
+        <div>
+          <span class="modal-eyebrow">HARDWARE DSP // PREVIEW</span>
+          <h3 id="modal-eq-title">6-BAND GRAPH EQ</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="eq-note">
+          Interactive preview of Sine's real 6-band Android AudioEffect curve. Gentle per-band peak headroom stays capped at <strong>-1.5&nbsp;dB max</strong> so EQ stays loud across every phone.
+        </p>
+
+        <div class="eq-presets" role="group" aria-label="EQ Presets">
+          <button type="button" class="eq-preset-btn is-active" data-preset="hearth">HEARTH + VOCALS</button>
+          <button type="button" class="eq-preset-btn" data-preset="deep">DEEP HEARTH</button>
+          <button type="button" class="eq-preset-btn" data-preset="vocal">CRYSTAL VOCALS</button>
+          <button type="button" class="eq-preset-btn" data-preset="air">3D STUDIO AIR</button>
+          <button type="button" class="eq-preset-btn" data-preset="flat">FLAT</button>
+        </div>
+
+        <div class="eq-canvas-box">
+          <svg id="eq-svg" viewBox="0 0 600 180" class="eq-svg" aria-label="6-band equalizer frequency curve">
+            <line x1="0" y1="90" x2="600" y2="90" stroke="#333" stroke-dasharray="4 4" />
+            <line x1="0" y1="45" x2="600" y2="45" stroke="#1b1b1b" />
+            <line x1="0" y1="135" x2="600" y2="135" stroke="#1b1b1b" />
+            <path id="eq-fill" d="" fill="rgba(255, 77, 136, 0.22)" />
+            <path id="eq-line" d="" fill="none" stroke="#FF4D88" stroke-width="3.5" stroke-linejoin="round" />
+            <g id="eq-nodes"></g>
+          </svg>
+
+          <div class="eq-sliders" id="eq-sliders">
+            <label class="eq-col">
+              <input type="range" min="-10" max="10" step="0.5" value="4.5" data-band="0" aria-label="60 Hz" />
+              <span class="eq-db" data-db="0">+4.5</span>
+              <span class="eq-hz">60HZ</span>
+            </label>
+            <label class="eq-col">
+              <input type="range" min="-10" max="10" step="0.5" value="3.5" data-band="1" aria-label="230 Hz" />
+              <span class="eq-db" data-db="1">+3.5</span>
+              <span class="eq-hz">230HZ</span>
+            </label>
+            <label class="eq-col">
+              <input type="range" min="-10" max="10" step="0.5" value="0.5" data-band="2" aria-label="910 Hz" />
+              <span class="eq-db" data-db="2">+0.5</span>
+              <span class="eq-hz">910HZ</span>
+            </label>
+            <label class="eq-col">
+              <input type="range" min="-10" max="10" step="0.5" value="3.0" data-band="3" aria-label="3.6 kHz" />
+              <span class="eq-db" data-db="3">+3.0</span>
+              <span class="eq-hz">3.6KHZ</span>
+            </label>
+            <label class="eq-col">
+              <input type="range" min="-10" max="10" step="0.5" value="2.5" data-band="4" aria-label="7.5 kHz" />
+              <span class="eq-db" data-db="4">+2.5</span>
+              <span class="eq-hz">7.5KHZ</span>
+            </label>
+            <label class="eq-col">
+              <input type="range" min="-10" max="10" step="0.5" value="2.0" data-band="5" aria-label="14 kHz" />
+              <span class="eq-db" data-db="5">+2.0</span>
+              <span class="eq-hz">14KHZ</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="eq-telemetry">
+          <span>PEAK BOOST: <strong id="eq-peak">+4.5 dB</strong></span>
+          <span>PREAMP HEADROOM: <strong id="eq-headroom">-0.08 dB (0.99×)</strong></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Copy Toast -->
+  <div class="brutal-toast" id="brutal-toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="site/app.js"></script>
 </body>
 </html>
